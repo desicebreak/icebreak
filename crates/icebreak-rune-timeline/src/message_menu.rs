@@ -5,10 +5,6 @@
 use crate::message_quick::WindowMessageQuick;
 use icebreak_app_account::prelude::*;
 use icebreak_rune_composer::picker::WindowPicker2;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use std::borrow::Cow;
@@ -16,7 +12,7 @@ use std::borrow::Cow;
 use icebreak_app_state::{Action, CommandTarget, OverlayAction, PickerAction, ThreadFrom};
 use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
 use icebreak_text::i18n::tr;
-use rune::{Align, El, Side, Tx, col, el, row, text};
+use rune::Tx;
 
 mod saved;
 mod share;
@@ -24,11 +20,12 @@ mod share;
 use super::message_extras::{EPHEMERAL, LOADING};
 use icebreak_rune_composer::picker::PickerTarget;
 pub use icebreak_rune_kit::ui::message_menu::Menu;
-use icebreak_rune_kit::{icons, look::type_, window::Window};
+use icebreak_rune_kit::{icons, window::Window};
 
 mod read_report;
+mod view;
 
-const WIDTH: f32 = 222.0;
+pub use view::view;
 
 /// What a row does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -313,137 +310,6 @@ fn apps(w: &Window, room: &str) -> Vec<(String, String, String)> {
         .into_iter()
         .map(|command| (command.command, command.name, command.app_name))
         .collect()
-}
-
-pub fn view(w: &Window, menu: &Menu) -> El {
-    let look = &w.look;
-    let state = w.client.state();
-    let Some(message) = state.message(&menu.item) else {
-        return el();
-    };
-    let mut list = col().w_full();
-    if let Some(quick) = super::message_quick::view(w, &menu.item, &menu.quick) {
-        list = list.child(quick);
-    }
-    for (index, entry) in rows(w, message).into_iter().enumerate() {
-        if index > 0 && entry.separated {
-            list = list.child(el().w_full().h(1.0).my(8.0).fill(look.line));
-        }
-        let (act, item) = (entry.act, menu.item.clone());
-        let plugin = entry.plugin.clone();
-        let ink = if entry.danger { look.danger } else { look.text };
-        let mut line = row()
-            .key(format!("message-menu/{}", entry.key))
-            .role("menuitem")
-            .label(entry.label.as_ref())
-            .focusable(true)
-            .w_full()
-            .min_h(36.0)
-            .px(8.0)
-            .items_center()
-            .radius(8.0)
-            .hover(if entry.danger {
-                look.danger.alpha(0.15)
-            } else {
-                look.active
-            })
-            .gap(8.0)
-            .children(entry.icon.map(|icon| {
-                let ink = if entry.danger { ink } else { look.secondary };
-                rune::icon(icon, 20.0).color(ink)
-            }))
-            .child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .child(
-                        text(entry.label.to_string())
-                            .font(type_::CONTEXT)
-                            .color(ink)
-                            .truncate(),
-                    )
-                    .children(entry.subtitle.as_ref().map(|credit| {
-                        text(credit.clone())
-                            .font(type_::SMALL)
-                            .color(look.muted)
-                            .truncate()
-                    })),
-            );
-        if matches!(act, Act::AddReaction | Act::Apps | Act::Remind) {
-            let chevron = if act == Act::Apps && menu.apps || act == Act::Remind && menu.remind {
-                &icons::CHEVRON_DOWN
-            } else {
-                &icons::CHEVRON_RIGHT
-            };
-            line = line.child(icons::draw(chevron, 16.0, look.secondary));
-        }
-        list = list.child(line.on_press(move |w: &mut Window, tx: &mut Tx| {
-            if act == Act::Plugin {
-                w.areas.messages.menu = None;
-                w.plugin_menu_row(&plugin);
-            } else {
-                run(w, tx, act, &item);
-            }
-        }));
-        if act == Act::Apps && menu.apps {
-            list = list.child(app_rows(w, &menu.item));
-        }
-        if act == Act::Remind && menu.remind {
-            list = list.child(saved::reminder_rows(w, &menu.item));
-        }
-    }
-    // Where it was opened, sliding up as far as it takes to show whole.
-    let list = icebreak_rune_kit::widgets::menu_panel(look, "message-menu", WIDTH, list);
-    let at = menu.at;
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("message-menu/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.areas.messages.menu = None)
-                .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.menu = None),
-        )
-        .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
-}
-
-/// The apps' commands, under the Apps row.
-fn app_rows(w: &Window, item: &str) -> El {
-    let look = &w.look;
-    let mut list = col().w_full().pl(12.0).gap(2.0);
-    let Some(room) = w.client.state().selected.as_deref() else {
-        return list;
-    };
-    for (command, name, app) in apps(w, room) {
-        let target = item.to_owned();
-        let key = command.clone();
-        list = list.child(
-            row()
-                .key(format!("message-menu/app/{command}"))
-                .role("menuitem")
-                .label(&name)
-                .focusable(true)
-                .w_full()
-                .h(32.0)
-                .px(8.0)
-                .gap(8.0)
-                .items_center()
-                .radius(4.0)
-                .hover(look.active)
-                .child(text(name).font(type_::ROW).color(look.text).truncate())
-                .child(text(app).font(type_::SMALL).color(look.muted).truncate())
-                .on_press(move |w: &mut Window| {
-                    w.areas.messages.menu = None;
-                    w.dispatch(Action::Overlay(OverlayAction::RunAppCommand {
-                        command: key.clone(),
-                        target: Some(target.clone()),
-                    }));
-                }),
-        );
-    }
-    list
 }
 
 /// A row was pressed, or its key.

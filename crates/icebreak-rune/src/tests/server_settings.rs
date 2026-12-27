@@ -3,13 +3,13 @@
 //! Escape's order, Members' rows and Bans' dialog.
 
 use icebreak_app_state::{
-    BansPage, MembersPage, PersonAsk, PersonDialog, PictureEdit, ProfilePage, ServerSettings,
-    SettingsPage,
+    AuditKind, AuditLogPage, AuditRow, AuditWords, BansPage, InviteDialog, MembersPage, PersonAsk,
+    PersonDialog, PictureEdit, ProfilePage, ServerSettings, SettingsPage,
 };
 use icebreak_protocol::chat::{Ban, ListedMember, RoleMember, ServerProfile, SettingsSection};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
-use super::{press, preview};
+use super::{mobile_nav::phone, press, preview};
 use crate::window::Window;
 
 const SERVER: &str = "1400000000000000100";
@@ -220,4 +220,101 @@ fn a_ban_opens_its_dialog_and_done_closes_it() {
     press(&mut runtime, "server-settings/ban-dialog/done");
     assert!(runtime.find("server-settings/ban-dialog").is_none());
     assert!(runtime.find("server-settings").is_some());
+}
+
+#[test]
+fn the_invite_window_stands_over_the_settings_it_opens_from() {
+    let mut runtime = preview();
+    open(&mut runtime, SettingsSection::Profile, profile());
+    runtime.state.client.app.state.invite = Some(InviteDialog {
+        server: "Rune Club".into(),
+        room: "c1".into(),
+        channel: "general".into(),
+        voice: false,
+        max_age: 604_800,
+        max_uses: 0,
+        link: Some("https://discord.gg/rune".into()),
+        making: false,
+        invited: Vec::new(),
+        error: None,
+    });
+    runtime.invalidate();
+    settle(&mut runtime);
+    // A press reaches it only where nothing covers it.
+    press(&mut runtime, "invite/close");
+    assert!(runtime.state.client.state().invite.is_none());
+    assert!(runtime.state.client.state().server_settings.is_some());
+}
+
+/// Where the element `key`, or the one saying it, is drawn.
+fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
+    let elements = runtime.elements();
+    let found = elements
+        .iter()
+        .find(|e| e.key.as_deref() == Some(key) || e.text.as_deref() == Some(key));
+    found.unwrap_or_else(|| panic!("no element {key}")).rect
+}
+
+#[test]
+fn on_a_phone_an_audit_rows_words_wrap_inside_its_card_and_the_filters_fit() {
+    let mut runtime = phone();
+    let said = "somebody_with_a_name created a voice channel A room with a rather long name";
+    let page = AuditLogPage {
+        rows: vec![AuditRow {
+            id: 1,
+            actor: None,
+            title: AuditWords(said.into()),
+            start: 1_700_000_000,
+            end: 1_700_000_000,
+            kind: AuditKind::Create,
+            lines: Vec::new(),
+        }],
+        ..Default::default()
+    };
+    runtime.state.mobile.detail = true;
+    open(
+        &mut runtime,
+        SettingsSection::AuditLog,
+        SettingsPage::AuditLog(Box::new(page)),
+    );
+    let ([_, top, _, high], [_, y, _, h]) = (
+        rect(&runtime, "server-settings/audit/0"),
+        rect(&runtime, said),
+    );
+    assert!(h > 30.0, "two lines or more: {h}");
+    assert!(
+        (y - top - 12.0).abs() < 1.0,
+        "from the card's top: {y} {top}"
+    );
+    assert!(y + h < top + high - 12.0, "the time is under it");
+    let [x, _, w, _] = rect(&runtime, "Filter by Action");
+    assert!(x + w < 390.0, "the second filter ends at {}", x + w);
+}
+
+#[test]
+fn a_phones_members_have_no_column_headings() {
+    let listed = ListedMember {
+        person: person("11", "Ada"),
+        roles: Vec::new(),
+        joined: 1_700_000_000_000,
+        timed_out_until: 0,
+        unusual_dms: false,
+        spammer: false,
+        quarantined: false,
+        joined_by: Default::default(),
+        bot: false,
+    };
+    let shown = |mut runtime: Runtime<Window>| {
+        let page = MembersPage::new(vec![listed.clone()], Some(1));
+        runtime.state.mobile.detail = true;
+        let page = SettingsPage::Members(Box::new(page));
+        open(&mut runtime, SettingsSection::Members, page);
+        assert!(runtime.find("server-settings/member/11").is_some());
+        let elements = runtime.elements();
+        elements
+            .iter()
+            .any(|e| e.text.as_deref() == Some("JOINED DISCORD"))
+    };
+    assert!(shown(preview()));
+    assert!(!shown(phone()));
 }

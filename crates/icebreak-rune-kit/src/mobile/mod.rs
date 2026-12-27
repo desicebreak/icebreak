@@ -23,7 +23,7 @@ use crate::{
 };
 
 pub use bar::{TAP, back, header, tools};
-pub use pages::sections;
+pub use pages::{section_list, sections};
 pub use sheet::bottom as bottom_sheet;
 pub use swipe::{Swipe, over, under};
 

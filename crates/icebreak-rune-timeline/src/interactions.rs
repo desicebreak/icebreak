@@ -120,7 +120,7 @@ fn card_view(w: &Window, message: &ChatMessage, ci: usize, card: &Card) -> El {
             return row()
                 .key(spoiler_key)
                 .role("button")
-                .label("Spoiler")
+                .label(tr("Spoiler"))
                 .focusable(true)
                 .px(10.0)
                 .py(6.0)
@@ -128,7 +128,7 @@ fn card_view(w: &Window, message: &ChatMessage, ci: usize, card: &Card) -> El {
                 .fill(look.raised)
                 .hover(look.hover)
                 .child(
-                    text("Reveal spoiler card")
+                    text(tr("Reveal spoiler card"))
                         .font(type_::SMALL)
                         .color(look.muted),
                 )
@@ -199,7 +199,7 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
             let item = message.item.clone();
             let cid = custom_id.clone();
             let display = if label.is_empty() {
-                "Make a selection".to_owned()
+                tr("Make a selection").to_owned()
             } else {
                 label.clone()
             };

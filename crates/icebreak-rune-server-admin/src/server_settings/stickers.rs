@@ -58,16 +58,8 @@ pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
             .w_full()
             .gap(8.0)
             .items_center()
-            .child(
-                text(if card.unlocked {
-                    title
-                } else {
-                    format!("🔒 {title}")
-                })
-                .font(type_::NAME)
-                .color(look.text)
-                .grow(1.0),
-            )
+            .children((!card.unlocked).then(|| icons::draw(&icons::LOCK, 16.0, look.secondary)))
+            .child(text(title).font(type_::NAME).color(look.text).grow(1.0))
             .child(text(status).font(type_::SMALL).color(look.secondary));
         let mut group = col()
             .w_full()

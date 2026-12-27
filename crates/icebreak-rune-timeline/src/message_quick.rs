@@ -9,8 +9,10 @@ use std::{collections::HashSet, sync::Arc};
 use icebreak_app_state::Action;
 use rune::{El, Tx, row, text};
 
+use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};
 pub use icebreak_rune_kit::ui::message_quick::Quick;
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, window::Window};
+use icebreak_text::i18n::tr;
 
 /// How many quick reactions the menu offers.
 pub(super) const QUICK: usize = 4;
@@ -91,6 +93,7 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
     }
     let look = &w.look;
     let digits = w.prefs.flag("reaction_digits", false);
+    let compact = w.compact();
     let mut line = row()
         .key("message-menu/quick")
         .w_full()
@@ -132,7 +135,34 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
                     .absolute(SIDE - 12.0, SIDE - 16.0),
             );
         }
-        line = line.child(button);
+        line = line.child(if compact {
+            // Across the sheet, as wide as each other.
+            button.w(0.0).grow(1.0)
+        } else {
+            button
+        });
+    }
+    if compact {
+        let item = item.to_owned();
+        line = line.child(
+            row()
+                .key("message-menu/add-reaction")
+                .role("button")
+                .label(tr("Add Reaction"))
+                .focusable(true)
+                .h(SIDE)
+                .w(0.0)
+                .grow(1.0)
+                .center()
+                .radius(8.0)
+                .fill(look.active)
+                .hover(look.lift(look.active))
+                .child(icons::draw(&icons::SMILE_PLUS, FACE, look.secondary))
+                .on_press(move |w: &mut Window| {
+                    w.areas.messages.menu = None;
+                    w.open_emoji_picker_for(PickerTarget::React(item.clone()));
+                }),
+        );
     }
     Some(line)
 }

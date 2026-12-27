@@ -29,30 +29,29 @@ use icebreak_rune_kit::{look::type_, window::Window};
 /// What a menu draws over its rows.
 type Head = fn(&Window) -> El;
 
-/// How wide a menu is, at least and at most: as wide as its longest row
-/// needs in between, as Discord's are.
+/// How wide a menu is at least.
 const WIDTH: f32 = 198.0;
-const WIDEST: f32 = 320.0;
 /// The Back row over a submenu's page on a phone.
 const BACK: f32 = 48.0;
 
 /// The width `rows` need for their labels to show whole.
 fn width(rows: &[Row]) -> f32 {
-    let needed = rows.iter().map(|entry| {
-        let mut wide = rune::text::measure(&entry.label, &[], type_::CONTEXT, None).0;
-        if lead(entry).is_some() {
-            wide += 28.0;
-        }
-        if !matches!(entry.check, Check::None) {
-            wide += 28.0;
-        }
-        if !entry.submenu.is_empty() {
-            wide += 24.0;
-        }
-        // The menu's own padding and border, and the row's.
-        wide + 34.0
-    });
-    needed.fold(WIDTH, f32::max).min(WIDEST).ceil()
+    icebreak_rune_kit::widgets::menu_width(
+        WIDTH,
+        rows.iter().map(|entry| {
+            let mut beside = 0.0;
+            if lead(entry).is_some() {
+                beside += 28.0;
+            }
+            if !matches!(entry.check, Check::None) {
+                beside += 28.0;
+            }
+            if !entry.submenu.is_empty() {
+                beside += 24.0;
+            }
+            (entry.label.as_ref(), beside)
+        }),
+    )
 }
 
 /// The icon a row starts with.

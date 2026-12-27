@@ -61,7 +61,7 @@ fn row_face(w: &Window, found: &Row) -> El {
     };
     match found {
         Row::SearchFor(query) => row_of([
-            text("Search for ").font(type_::ROW).color(look.text),
+            text(tr("Search for")).font(type_::ROW).color(look.text),
             text(query.clone()).font(type_::NAME).color(look.text),
         ]),
         Row::Key {
@@ -93,12 +93,12 @@ fn row_face(w: &Window, found: &Row) -> El {
         },
         Row::MoreFilters => filter(
             &icons::FILTERS_HORIZONTAL,
-            "More filters",
+            tr("More filters"),
             hint(tr("dates, author type, and more").to_owned()),
         ),
         Row::AddFilters => row_of([
             text("+").font(type_::ROW).color(look.secondary),
-            label("Add search filters"),
+            label(tr("Add search filters")),
         ]),
         Row::History(query) => row_of([
             rune::icon(&icons::SEARCH, 16.0).color(look.muted),
@@ -192,8 +192,8 @@ pub fn overlay(w: &Window) -> Option<El> {
                             row()
                                 .key("search/popout/clear-history")
                                 .role("button")
-                                .label("Clear Search History")
-                                .help("Clear Search History")
+                                .label(tr("Clear Search History"))
+                                .help(tr("Clear Search History"))
                                 .focusable(true)
                                 .size(20.0, 20.0)
                                 .center()

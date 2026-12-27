@@ -50,7 +50,7 @@ Click a folder to show its servers on a strip of the folder's colour.
 Click again to close it. In a combined server tree, the same click
 shows or hides the folder's servers immediately, even when the selected
 channel stays open. A closed folder shows its first four servers'
-icons by default. With **Use plain folder icons** on in Appearance, it
+icons by default, with its colour around them. With **Use plain folder icons** on in Appearance, it
 shows the same coloured folder icon as an open folder. In either case,
 a closed folder shows the speaker only for the call this account is in.
 The icon rail builds rows near the visible area using the height and

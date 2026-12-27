@@ -3,6 +3,7 @@
 
 use chrono::{Datelike, NaiveDate};
 use icebreak_rune_kit::icons;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -40,9 +41,9 @@ pub(super) fn view(
             return el().size(24.0, 24.0);
         }
         let label = if by < 0 {
-            "Previous month"
+            tr("Previous month")
         } else {
-            "Next month"
+            tr("Next month")
         };
         row()
             .key(format!("{key}/month{by}"))

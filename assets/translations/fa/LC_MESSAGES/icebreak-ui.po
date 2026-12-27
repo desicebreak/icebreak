@@ -480,6 +480,10 @@ msgid "Add a theme from a URL"
 msgstr "اضافه کردن یک تیم از یک آدرس URL"
 
 #: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Add Account"
+msgstr "افزودن حساب"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
 msgid "Add an account"
 msgstr "افزودن حساب"
 
@@ -547,13 +551,17 @@ msgstr "اضافه کردن نوت"
 msgid "Add pronouns"
 msgstr "اضافه کردن علائم معرفی"
 
-#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/timeline.rs
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/message_quick.rs crates/icebreak-rune-timeline/src/timeline.rs
 msgid "Add Reaction"
 msgstr "واکنش اضافه کن"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Add Reactions"
 msgstr "اضافه کردن واکنش"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Add search filters"
+msgstr "افزودن فیلترهای جستجو"
 
 #: crates/icebreak-rune-people/src/friends_extra.rs
 msgid "Add someone with their Discord username."
@@ -635,6 +643,10 @@ msgstr "مجوزهای پیشرفته"
 msgid "Advanced Permissions"
 msgstr "مجوزهای پیشرفته"
 
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "After"
+msgstr "بعد از"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "After 10 minutes without using Icebreak, as in Discord."
 msgstr "پس از 10 دقیقه استفاده نکردن از Icebreak، مثل Discord"
@@ -674,6 +686,10 @@ msgstr "همه پیام‌ها"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "All messages will be filtered for sensitive image-based media."
 msgstr "تمام پیام‌ها برای محتوای مبتنی بر عکس حساس فیلتر خواهند شد."
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "All networks"
+msgstr "همهٔ شبکه‌ها"
 
 #: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "All Participants Are Popped Out"
@@ -770,6 +786,14 @@ msgstr "اجازه دهید کاربران در کانال‌های استیج �
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Allow users to join your activity in this server."
 msgstr "اجازه دهید کاربران شرکت در فعالیت شما در این سرور داشته باشند"
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Allowed files"
+msgstr "فایل‌های مجاز"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Allowed: shown as a game while it runs"
+msgstr "مجاز: هنگام اجرا به‌عنوان بازی نشان داده می‌شود"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in these channels. When disabled, the messages will be private."
@@ -1299,6 +1323,14 @@ msgstr "جواب‌ها"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "هر تغییری که انجام داده‌اید، اگر حالا خارج شوید، از بین می‌رود."
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Any content"
+msgstr "هر محتوایی"
+
+#: crates/icebreak-rune-server-admin/src/channel_settings/overview.rs
+msgid "Anyone in this channel will attempt to connect to the region you set, regardless of where they live. Regions affect voice and video quality. Leave it on Automatic and Discord will figure out what works best."
+msgstr "همهٔ افراد این کانال، هر کجا که زندگی کنند، سعی می‌کنند به منطقه‌ای که تعیین می‌کنید وصل شوند. منطقه بر کیفیت صدا و تصویر اثر می‌گذارد. آن را روی خودکار بگذارید تا Discord بهترین گزینه را پیدا کند."
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "هر کس توکن شما را داشته باشد می‌تواند از حسابتان استفاده کند. توکن را فقط اینجا جای‌گذاری کنید و هرگز آن را در اختیار دیگران قرار ندهید."
@@ -1331,7 +1363,7 @@ msgstr "آیکون برنامه"
 msgid "Applied theme"
 msgstr "تیم اعمال شده"
 
-#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Apply"
 msgstr "کاربرد"
 
@@ -1427,6 +1459,10 @@ msgstr "صدا"
 msgid "Audit Log"
 msgstr "جزئیات فعالیت"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Author Type"
+msgstr "نوع نویسنده"
+
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Authorized apps"
 msgstr "برنامه‌های مجاز"
@@ -1471,7 +1507,7 @@ msgstr "آواتار و دکوراسیون"
 msgid "Average ping:"
 msgstr "پیگیری متوسط:"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/report/mod.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-settings/src/accounts.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Back"
 msgstr "بازگشت"
 
@@ -1486,6 +1522,10 @@ msgstr "بازگشت به ویرایش"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "بازگشت به ورود"
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Back to {}"
+msgstr "بازگشت به {}"
 
 #: crates/icebreak-rune/src/background.rs
 msgid "Background connection"
@@ -1542,6 +1582,10 @@ msgstr "ممنوعیت‌ها"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "کنارگذاری‌های پیش‌فرض بر اساس حساب و آیپی است.\nیک کاربر می‌تواند با استفاده از پروکسی از کنارگذاری آیپی بگذرد.\nبا فعالسازی تأیید تلفن در تنظیمات امنیت، کنارگذاری می‌تواند بسیار دشوار شود."
+
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "Before"
+msgstr "قبل از"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Before searching, we need to index this server. Give us a bit."
@@ -1771,7 +1815,7 @@ msgstr "عکس پروفایل را تغییر دهید"
 msgid "Change Banner"
 msgstr "پیشخوان را تغییر دهید"
 
-#: crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Change custom status"
 msgstr "وضعیت شخصی را تغییر دهید"
 
@@ -1819,11 +1863,11 @@ msgstr "تغییر نام کاربری {}"
 msgid "Changes apply immediately"
 msgstr "تغییرات فوری اعمال می‌شوند"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-nav/src/switcher.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Channel"
 msgstr "کانال"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "channel"
 msgstr "کانال"
 
@@ -1927,6 +1971,14 @@ msgstr "یک چت شخصی یا کانال سرور انتخاب کنید تا �
 msgid "Choose a file"
 msgstr "فایلی را انتخاب کنید"
 
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose a game"
+msgstr "انتخاب بازی"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose a program never shown as a game"
+msgstr "برنامه‌ای را انتخاب کنید که هرگز به‌عنوان بازی نشان داده نشود"
+
 #: crates/icebreak-rune-people/src/profile_editor/servers.rs
 msgid "Choose a server"
 msgstr "سروری را انتخاب کنید"
@@ -1958,6 +2010,10 @@ msgstr "انتخاب فایل‌های فونت"
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Choose from detected games"
 msgstr "انتخاب از بازی‌های تشخیص داده شده"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose from detected games lists the programs Icebreak takes for games while Share the game you play is on."
+msgstr "«انتخاب از بازی‌های شناسایی‌شده» برنامه‌هایی را که Icebreak بازی می‌داند فهرست می‌کند، تا زمانی که اشتراک‌گذاری بازی روشن باشد."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Choose how to confirm it's you."
@@ -2011,6 +2067,14 @@ msgstr "پس از حذف"
 msgid "Clear all"
 msgstr "پاک کردن همه"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Clear Filters"
+msgstr "پاک کردن فیلترها"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Clear Filters ({})"
+msgstr "پاک کردن فیلترها ({})"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Clear permissions"
 msgstr "اجازه‌های را پاک کنید"
@@ -2018,6 +2082,10 @@ msgstr "اجازه‌های را پاک کنید"
 #: crates/icebreak-rune-timeline/src/chrome/search.rs
 msgid "Clear search"
 msgstr "پاک کردن جستجو"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Clear Search History"
+msgstr "پاک کردن سابقهٔ جستجو"
 
 #: crates/icebreak-rune-people/src/status/editor.rs
 msgid "Clear status"
@@ -2079,6 +2147,10 @@ msgstr "بستن جستجو"
 msgid "Close Settings"
 msgstr "بستن تنظیمات"
 
+#: crates/icebreak-rune-plugins-ui/src/tabs.rs
+msgid "Close tab · {}"
+msgstr "بستن زبانه · {}"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Close Thread"
 msgstr "بستن گفتگوی گروهی"
@@ -2139,9 +2211,17 @@ msgstr "کمیت"
 msgid "Compact puts each message on one line: the time, the name, then the text. A theme that lays messages out its own way keeps its layout."
 msgstr "ساختار کم‌مقدار: هر پیام را در یک خط نشان می‌دهد: زمان، نام، سپس متن. یک تیمی که به خودش روش نمایش دادن پیام‌ها را دارد، ساختار خود را حفظ می‌کند."
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Competing in {}"
+msgstr "در حال رقابت در {}"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Complete"
 msgstr "کامل شد"
+
+#: crates/icebreak-rune-plugins-ui/src/tree.rs
+msgid "Configure this plugin in Settings → Plugins."
+msgstr "این افزونه را در تنظیمات ← افزونه‌ها پیکربندی کنید."
 
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-settings/src/mfa.rs
 msgid "Confirm"
@@ -2271,7 +2351,7 @@ msgstr "کپی متن"
 msgid "Copy Thread ID"
 msgstr "کپی ID گفتگو"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/actions.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr "کپی شناسه کاربر"
 
@@ -2367,7 +2447,7 @@ msgstr "منابع صوتی دسترسی پیدا نشدند."
 msgid "Couldn’t load regions"
 msgstr "نمی‌تواند مناطق را بارگذاری کند"
 
-#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Create"
 msgstr "ایجاد"
 
@@ -2615,6 +2695,10 @@ msgstr "کاپی"
 msgid "Dark"
 msgstr "تاریک"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Date"
+msgstr "تاریخ"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Date and time"
 msgstr "تاریخ و زمان"
@@ -2683,7 +2767,7 @@ msgstr "DeepFilterNet هم سایر نویسی و نویسی ناگهانی را
 msgid "Default"
 msgstr "پیش فرض"
 
-#: crates/icebreak-rune-calls/src/call/popups/device.rs
+#: crates/icebreak-rune-kit/src/device_menu.rs
 msgid "Default ({})"
 msgstr "پیش فرض ({})"
 
@@ -2871,7 +2955,7 @@ msgstr "دستگاه‌ها"
 msgid "Didn’t receive a code or it expired? Resend it."
 msgstr "کد دریافت نشد یا منقضی شد؟ مجدد ارسال کنید."
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Direct message"
 msgstr "پیام مستقیم"
 
@@ -3094,6 +3178,10 @@ msgstr "نقش تکراری"
 #: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "DURATION"
 msgstr "مدت زمان"
+
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "During"
+msgstr "در طول"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs
 msgid "e.g.: Airhorn"
@@ -3531,6 +3619,10 @@ msgstr "ابراز"
 msgid "Extra formatting"
 msgstr "قالب‌بندی اضافه"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "False"
+msgstr "نادرست"
+
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji_cache.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
 msgstr "علاقه‌مندی‌ها"
@@ -3575,9 +3667,17 @@ msgstr "فیلتر پیام‌های اعضای سرور بدون نقش"
 msgid "Filter messages from server members you may not know."
 msgstr "پیام‌ها را از اعضای سروری که شما آنها را نمی‌شناسید فیلتر کنید."
 
-#: crates/icebreak-rune-timeline/src/chrome/search.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Filter options"
+msgstr "فیلتر کردن گزینه‌ها"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Filters"
 msgstr "فیلترها"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs
+msgid "Filters ({})"
+msgstr "فیلترها ({})"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Find a conversation"
@@ -3831,6 +3931,14 @@ msgstr "دوستان"
 msgid "Friends Since"
 msgstr "دوستی از"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "From"
+msgstr "از"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "From a specific user"
+msgstr "از یک کاربر مشخص"
+
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From clipboard"
 msgstr "از کلیپبورد"
@@ -3838,6 +3946,10 @@ msgstr "از کلیپبورد"
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From file"
 msgstr "از فایل"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "From User"
+msgstr "از کاربر"
 
 #: crates/icebreak-rune-composer/src/picker/grid.rs
 msgid "from {}"
@@ -3931,9 +4043,13 @@ msgstr "گیگا"
 msgid "GIF"
 msgstr "GIF"
 
-#: crates/icebreak-rune-composer/src/picker/mod.rs
+#: crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-composer/src/picker/mod.rs
 msgid "GIFs"
 msgstr "GIFs"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Git URL"
+msgstr "نشانی Git"
 
 #: crates/icebreak-app-state/src/state/channel_settings/mod.rs
 msgid "Give it a name."
@@ -4035,6 +4151,10 @@ msgstr "در حال انجام"
 msgid "Hardware acceleration. Off, Icebreak draws on the processor, which uses about half the memory."
 msgstr "تقویت سخت‌افزاری. خاموش، Icebreak روی پردازنده کار می‌کند که حدود نیمی از حافظه را مصرف می‌کند."
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Has"
+msgstr "دارای"
+
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Headbang"
 msgstr "چرخاندن سر"
@@ -4054,6 +4174,10 @@ msgstr "لینک در اینجا "
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Hidden by streamer mode"
 msgstr "توسط حالت استریم مخفی شده است"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Hidden: never shown as a game"
+msgstr "پنهان: هرگز به‌عنوان بازی نشان داده نمی‌شود"
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "Hide Activity Cards"
@@ -4114,6 +4238,10 @@ msgstr "بالاترین"
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
 msgstr "به مسیریاب شما اعلام می‌کند که بسته‌های صوتی اولویت بالایی دارند. برخی مسیریاب‌ها یا ارائه‌دهندگان اینترنت ممکن است با فعال بودن آن درست کار نکنند. پس از پیوستن دوباره به تماس اعمال می‌شود."
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "History"
+msgstr "سابقه"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -4226,6 +4354,10 @@ msgstr "Icebreak نمی‌تواند به پوشه خود نوشته شود."
 #: src/update/install.rs
 msgid "Icebreak can't write to the AppImage's folder."
 msgstr "Icebreak نمی‌تواند به پوشه AppImage نوشته شود."
+
+#: crates/icebreak-rune-kit/src/dialogs.rs
+msgid "Icebreak could not read {}."
+msgstr "Icebreak نتوانست {} را بخواند."
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak couldn't watch keys in other apps"
@@ -4347,6 +4479,10 @@ msgstr "آیکون‌ها از Solar توسط 480 Design (CC BY 4.0)، بسیا�
 msgid "Idle"
 msgstr "غیرفعال"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "If the message is pinned or not"
+msgstr "اینکه پیام سنجاق شده است یا نه"
+
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "If you do not have access to any other methods, the button below will activate in {} seconds."
 msgstr "اگر دسترسی به روش دیگری ندارید، دکمه زیر در {} ثانیه فعال میشود."
@@ -4403,6 +4539,10 @@ msgstr "خبرهای مهم برای افراد داخل و خارج سرور"
 msgid "Imported {}."
 msgstr "تیم وارد شد {}."
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "In"
+msgstr "در"
+
 #: crates/icebreak-rune-timeline/src/message_menu/saved.rs
 msgid "In 1 Hour"
 msgstr "۱ ساعت دیگر"
@@ -4418,6 +4558,10 @@ msgstr "۴ ساعت دیگر"
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "در یک کانال صوتی"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "In Channel"
+msgstr "در کانال"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
@@ -4467,6 +4611,14 @@ msgstr "شامل نسخه‌های شبیه‌سازی شده باشد"
 msgid "Include seconds in message timestamps."
 msgstr "نمایش ثانیه در زمان ارسال پیام‌ها."
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Includes a specific type of data"
+msgstr "شامل نوع مشخصی از داده"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Includes any of the selected types of data"
+msgstr "شامل هر یک از انواع دادهٔ انتخاب‌شده"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
 msgid "Incoming"
 msgstr "ورودی"
@@ -4514,6 +4666,10 @@ msgstr "نصب .js…"
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
 msgstr "نصب یک تیم از مخزن GitHub آن."
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Install plugin (.js)"
+msgstr "نصب افزونه (.js)"
 
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Install updates automatically"
@@ -4643,7 +4799,7 @@ msgstr "پیوستن به تماس"
 msgid "Join call"
 msgstr "پیوستن به تماس"
 
-#: crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Join calls deafened"
 msgstr "پیوستن به تماس با صدای قطع"
 
@@ -4726,6 +4882,10 @@ msgstr "جریان"
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "Jump"
 msgstr "رفتن به"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Jump to"
+msgstr "پرش به"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
 msgid "Jump to present"
@@ -4983,6 +5143,10 @@ msgstr "حساب Discord خود را وصل کنید تا سرورها و پیا
 msgid "Link your Discord account with your phone."
 msgstr "حساب دیسکورد خود را با تلفن خود اتصال دهید"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "link, embed or file"
+msgstr "پیوند، محتوای جاسازی‌شده یا فایل"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Linked Channel"
 msgstr "کانال متصل"
@@ -5003,6 +5167,10 @@ msgstr "نمایش لیست"
 msgid "Listening"
 msgstr "شنیدن"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Listening to {}"
+msgstr "در حال گوش دادن به {}"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "لیست اولیه هشت نفر در مکالمه شما در پایین سمت چپ نمایش داده می‌شود"
@@ -5019,7 +5187,7 @@ msgstr "آنلاین"
 msgid "Load More"
 msgstr "بارگذاری بیشتر"
 
-#: crates/icebreak-rune-timeline/src/forum/mod.rs
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/forum/mod.rs
 msgid "Load more"
 msgstr "بارگذاری بیشتر"
 
@@ -5111,6 +5279,10 @@ msgstr "در حال بارگذاری..."
 msgid "Loading…"
 msgstr "در حال بارگذاری…"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Local folder"
+msgstr "پوشهٔ محلی"
+
 #: crates/icebreak-rune-nav/src/account.rs
 msgid "Local only"
 msgstr "تنها در محل"
@@ -5126,6 +5298,14 @@ msgstr "لاگ"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Log level"
 msgstr "سطح لاگ"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Log out"
+msgstr "خروج از حساب"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Logging in to another account will let you easily switch between accounts on this device."
+msgstr "با ورود به حسابی دیگر می‌توانید در این دستگاه به‌راحتی بین حساب‌ها جابه‌جا شوید."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Long messages and code show their first lines, with Show more to see the rest."
@@ -5171,7 +5351,7 @@ msgstr "پروفایل اصلی"
 msgid "Mainframe"
 msgstr "میزبان اصلی"
 
-#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Make a selection"
 msgstr "انتخاب کنید"
 
@@ -5295,7 +5475,7 @@ msgstr "علامت‌گذاری به‌عنوان خوانده‌نشده"
 msgid "Mark {} as a spoiler"
 msgstr "{} را به عنوان یک نشانه اطلاعات مخفی نشان دهید"
 
-#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Marketplace"
 msgstr "بازار"
 
@@ -5427,9 +5607,21 @@ msgstr "نامشخص کنید که به کی پاسخ می‌دهید"
 msgid "MENTIONS"
 msgstr "ذکرها"
 
-#: crates/icebreak-rune-nav/src/inbox.rs
+#: crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Mentions"
 msgstr "ذکرها"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Mentions a specific user"
+msgstr "از کاربر مشخصی نام می‌برد"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Mentions any of the selected users"
+msgstr "از هر یک از کاربران انتخاب‌شده نام می‌برد"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Mentions User"
+msgstr "نام بردن از کاربر"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Menus"
@@ -5439,7 +5631,7 @@ msgstr "منوی‌ها"
 msgid "Menus offer Copy ID for servers, channels and people."
 msgstr "منوی‌ها، شناسه سرور، کانال و کاربران را کپی می‌کنند"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-timeline/src/aside.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/actions.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-timeline/src/aside.rs
 msgid "Message"
 msgstr "پیام"
 
@@ -5450,6 +5642,10 @@ msgstr "پیام #{}"
 #: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/profile_card.rs
 msgid "Message @{}"
 msgstr "پیام @{}"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Message Contains"
+msgstr "پیام شامل"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/requests.rs
 msgid "Message Requests"
@@ -5543,6 +5739,10 @@ msgstr "عملیات بیشتر"
 msgid "More channels with mentions"
 msgstr "کانالهای بیشتر با ذکر"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "More filters"
+msgstr "فیلترهای بیشتر"
+
 #: crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "گزینه‌های بیشتر"
@@ -5554,6 +5754,10 @@ msgstr "گزینه‌های بیشتر"
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "Most played: {}h"
 msgstr "بیشترین بازی: {}ساعت"
+
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Most Relevant"
+msgstr "مرتبط‌ترین"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Motion"
@@ -5739,6 +5943,10 @@ msgstr "نیون"
 msgid "Networks"
 msgstr "شبکه‌ها"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Networks · {}"
+msgstr "شبکه‌ها · {}"
+
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
 msgstr "هرگز"
@@ -5767,6 +5975,10 @@ msgstr "جدید"
 msgid "New Category"
 msgstr "دسته جدید"
 
+#: crates/icebreak-rune-nav/src/channels/direct.rs
+msgid "New DM"
+msgstr "پیام خصوصی جدید"
+
 #: crates/icebreak-rune-people/src/friends/header.rs
 msgid "New Group DM"
 msgstr "گفتگوی گروهی جدید"
@@ -5787,7 +5999,11 @@ msgstr "پست جدید"
 msgid "New Role"
 msgstr "نقش جدید"
 
-#: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
+#: crates/icebreak-rune-plugins-ui/src/tabs.rs
+msgid "New tab · {}"
+msgstr "زبانهٔ جدید · {}"
+
+#: crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "New theme"
 msgstr "تیم جدید"
 
@@ -5803,9 +6019,17 @@ msgstr "ویب‌هوک جدید"
 msgid "Newer messages"
 msgstr "پیام‌های جدید"
 
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Newest"
+msgstr "جدیدترین"
+
 #: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Next"
 msgstr "بعدی"
+
+#: crates/icebreak-rune-timeline/src/search_filters/calendar.rs
+msgid "Next month"
+msgstr "ماه بعد"
 
 #: crates/icebreak-rune-timeline/src/message_menu/saved.rs
 msgid "Next Week"
@@ -5962,6 +6186,10 @@ msgstr "هیچ مکالمه‌ای یافت نشد."
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "No matching options."
 msgstr "گزینه‌ای یافت نشد."
+
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs
+msgid "No matching threads."
+msgstr "رشتهٔ منطبقی یافت نشد."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "No members match these search results."
@@ -6399,6 +6627,10 @@ msgstr "پست‌های قدیمی‌تر"
 msgid "OLDER THREADS"
 msgstr "تالارهای قدیمی‌تر"
 
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Oldest"
+msgstr "قدیمی‌ترین"
+
 #: crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "On"
 msgstr "روشن"
@@ -6495,7 +6727,7 @@ msgstr "لینک‌های دیسکورد را در Icebreak باز کنید"
 msgid "Open emoji picker"
 msgstr "باز کردن انتخابگر ایموجی"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Open GIF picker"
 msgstr "باز کردن انتخاب GIF"
 
@@ -6535,7 +6767,7 @@ msgstr "باز کردن سرور"
 msgid "Open Soundboard"
 msgstr "باز کردن صداهای متنی"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Open sticker picker"
 msgstr "باز کردن انتخاب استیکر"
 
@@ -6749,6 +6981,10 @@ msgstr "عکس‌ها"
 msgid "Pick a colour or a picture and Icebreak works out the rest, keeping text readable. Then shape it: message style, corners, fonts, glass. It's saved with your themes, and Export makes it a package you can share."
 msgstr "رنگ یا عکسی را انتخاب کنید و Icebreak باقی مانده‌ها را محاسبه می‌کند و متن قابل خواندن می‌ماند. سپس شکل دهید: سبک پیام، کناره‌ها، فونت، گلاس. با تیم‌های شما ذخیره می‌شود و اکسپورت آن را به یک بسته قابل به اشتراک گذاشتن تبدیل می‌کند."
 
+#: crates/icebreak-rune-timeline/src/conversation.rs
+msgid "Pick a conversation"
+msgstr "یک گفتگو انتخاب کنید"
+
 #: crates/icebreak-rune-composer/src/picker/emoji.rs
 msgid "Pick an emoji for your message."
 msgstr "یک ایموجی را برای پیام خود انتخاب کنید."
@@ -6796,6 +7032,14 @@ msgstr "سنجاق کردن پیام"
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Pin Messages"
 msgstr "سنجاق کردن پیام‌ها"
+
+#: crates/icebreak-rune-nav/src/plugins/fold.rs
+msgid "Pin open"
+msgstr "باز نگه داشتن"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Pinned"
+msgstr "سنجاق‌شده"
 
 #: crates/icebreak-rune-kit/src/sidebar_rows.rs
 msgid "PINNED CHANNELS"
@@ -6856,6 +7100,14 @@ msgstr "لطفاً مطمئن شوید که دستگاه ورود مناسب ر�
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Please only use numbers, letters, underscores _ , or periods."
 msgstr "فقط از اعداد، حروف، خط تیره _ یا نقطه استفاده کنید."
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Plugin helper running"
+msgstr "کمک‌کنندهٔ افزونه در حال اجراست"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Plugin helper running · {} MiB"
+msgstr "کمک‌کنندهٔ افزونه در حال اجراست · {} مبی‌بایت"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
 msgid "Plugin Settings"
@@ -6964,6 +7216,10 @@ msgstr "قبلی"
 #: crates/icebreak-rune-nav/src/switcher.rs
 msgid "PREVIOUS CHANNELS"
 msgstr "کانال‌های قبلی"
+
+#: crates/icebreak-rune-timeline/src/search_filters/calendar.rs
+msgid "Previous month"
+msgstr "ماه قبل"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs
 msgid "Primary"
@@ -7309,6 +7565,10 @@ msgstr "پیشخوان را حذف کنید"
 msgid "Remove Bookmark"
 msgstr "حذف نشانک"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "Remove date filter {}"
+msgstr "حذف فیلتر تاریخ {}"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Remove Friend"
 msgstr "حذف دوست"
@@ -7377,13 +7637,17 @@ msgstr "حذف رأی"
 msgid "Remove {0} from role {1}?"
 msgstr "حذف {0} از نقش {1}؟"
 
-#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-server-admin/src/channel_settings/permissions.rs
+#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-server-admin/src/channel_settings/permissions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Remove {}"
 msgstr "حذف {}"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Remove {} as a friend?"
 msgstr "{} را به عنوان دوست حذف کنید؟"
+
+#: crates/icebreak-rune-plugins-ui/src/look/rows.rs
+msgid "Renamed by the {} plugin"
+msgstr "افزونهٔ {} نام آن را تغییر داده است"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Render with the GPU"
@@ -7416,6 +7680,10 @@ msgstr "پاسخ دادن"
 #: crates/icebreak-rune-timeline/src/actions.rs
 msgid "Replying to {0}: {1}"
 msgstr "پاسخ به {0}: {1}"
+
+#: crates/icebreak-rune-timeline/src/aside.rs
+msgid "Replying to {}"
+msgstr "در حال پاسخ به {}"
 
 #: crates/icebreak-rune-timeline/src/message_menu/read_report.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Report Message"
@@ -7513,6 +7781,10 @@ msgstr "به Icebreak بازگردد"
 msgid "Return to the call"
 msgstr "بازگشت به تماس"
 
+#: crates/icebreak-rune-timeline/src/interactions.rs
+msgid "Reveal spoiler card"
+msgstr "نمایش کارت اسپویلر"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "بازگشت"
@@ -7569,7 +7841,7 @@ msgstr "نقش/اعضایی"
 msgid "ROLES"
 msgstr "نقش‌ها"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Roles"
 msgstr "نقش‌ها"
 
@@ -7612,6 +7884,10 @@ msgstr "ذخیره پیوست"
 #: crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Save Changes"
 msgstr "تغییرات را ذخیره کنید"
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Save file from {}"
+msgstr "ذخیرهٔ فایل از {}"
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Save game"
@@ -7709,6 +7985,10 @@ msgstr "جستجوی چت‌های شخصی با تب سریع"
 msgid "Search Favorites"
 msgstr "جستجو در علاقه‌مندی‌ها"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Search for"
+msgstr "جستجوی"
+
 #: crates/icebreak-rune-composer/src/app_launcher.rs
 msgid "Search for commands"
 msgstr "جستجوی دستورها"
@@ -7789,6 +8069,10 @@ msgstr "در حال جستجو..."
 msgid "Searching…"
 msgstr "جستجو در حال انجام است…"
 
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Search…"
+msgstr "جستجو…"
+
 #: crates/icebreak-matrix/src/session/store.rs
 msgid "Secret Service is unavailable. Credentials are in a private file readable by your Linux user."
 msgstr "خدمت مخفی در دسترس نیست. ورودی‌ها در یک فایل خصوصی ذخیره شده‌اند که توسط کاربر لینوکس شما قابل خواندن است."
@@ -7828,6 +8112,10 @@ msgstr "جابه‌جایی"
 #: crates/icebreak-rune/src/area/chrome.rs
 msgid "Select All"
 msgstr "تمام را انتخاب کن"
+
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Select an option"
+msgstr "یک گزینه انتخاب کنید"
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Select Friends"
@@ -7876,6 +8164,10 @@ msgstr "پیام خوش آمدگویی تصادفی را در زمان ورود 
 #: crates/icebreak-rune-people/src/friends_extra.rs
 msgid "Send Friend Request"
 msgstr "ارسال درخواست دوستی"
+
+#: crates/icebreak-rune-composer/src/picker/gifs.rs
+msgid "Send GIF"
+msgstr "فرستادن GIF"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Send helpful tips for server setup."
@@ -7957,9 +8249,25 @@ msgstr "فیلترهای محتوای حساس"
 msgid "Sent"
 msgstr "ارسال‌شده"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent by any of the selected types of author"
+msgstr "فرستاده‌شده توسط هر یک از انواع نویسندهٔ انتخاب‌شده"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent by any of the selected users"
+msgstr "فرستاده‌شده توسط هر یک از کاربران انتخاب‌شده"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Sent excessive DMs to non-friend server members in last 24 hrs"
 msgstr "ارسال پیام‌های خصوصی بیش از حد به اعضای سرورهای غیردوست در 24 ساعت گذشته"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Sent in a specific channel"
+msgstr "فرستاده‌شده در یک کانال مشخص"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent in any of the selected channels"
+msgstr "فرستاده‌شده در هر یک از کانال‌های انتخاب‌شده"
 
 #: crates/icebreak-rune-people/src/pending.rs
 msgid "Sent you a friend request"
@@ -7969,7 +8277,7 @@ msgstr "به شما درخواست دوستی ارسال کرد"
 msgid "Sent {} a friend request."
 msgstr "درخواست دوستی به {} ارسال شد."
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Server"
 msgstr "سرور"
 
@@ -8077,9 +8385,17 @@ msgstr "تنظیم وضعیت کانال صوتی"
 msgid "Settings"
 msgstr "تنظیمات"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Settings couldn't be loaded: {}"
+msgstr "تنظیمات بارگذاری نشد: {}"
+
 #: crates/icebreak-rune-timeline/src/media_menu.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Share"
 msgstr "هم‌رسانی"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+msgid "Share activity information from games and connected apps I use, including when and how I engage."
+msgstr "اطلاعات فعالیت بازی‌ها و برنامه‌های متصلی که استفاده می‌کنم، از جمله زمان و نحوهٔ استفاده، به اشتراک گذاشته شود."
 
 #: crates/icebreak-rune-timeline/src/message_menu/share.rs
 msgid "Share Message Link"
@@ -8129,7 +8445,7 @@ msgstr "واضح"
 msgid "Sharper, at twice the CPU"
 msgstr "واضح‌تر، با نیمی از مصرف CPU"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
+#: crates/icebreak-rune-people/src/profile_editor/actions.rs
 msgid "Shop"
 msgstr "فروشگاه"
 
@@ -8352,6 +8668,10 @@ msgstr "ورود به Icebreak"
 #: crates/icebreak-fluxer/src/network.rs
 msgid "Sign in to your Fluxer instance."
 msgstr "وارد نمونهٔ Fluxer خود شوید."
+
+#: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
+msgid "Sign in to {} for {}"
+msgstr "ورود به {} برای {}"
 
 #: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
@@ -8589,7 +8909,7 @@ msgstr "Spidey Bot"
 msgid "SPOILER"
 msgstr "سریع (سیم)"
 
-#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs
+#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "اسپویلر"
 
@@ -8709,7 +9029,7 @@ msgstr "نام استیکر"
 msgid "Sticker: {}"
 msgstr "استیکر: {}"
 
-#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Stickers"
 msgstr "استیکر"
 
@@ -8793,6 +9113,10 @@ msgstr "استریم به {0} · {1} مشاهده کننده"
 msgid "Streaming to {}"
 msgstr "استریم به {}"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Streaming {}"
+msgstr "در حال پخش زندهٔ {}"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Student Hub"
 msgstr "همایش دانشجویان"
@@ -8848,6 +9172,10 @@ msgstr "تغییر"
 #: crates/icebreak-rune-people/src/status/mod.rs
 msgid "Switch Accounts"
 msgstr "تغییر حساب"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Switch accounts, sign in, sign out, go wild."
+msgstr "حساب عوض کنید، وارد شوید، خارج شوید، راحت باشید."
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Switch channel"
@@ -9101,6 +9429,10 @@ msgstr "رمزگذار GPU شکست خورد"
 msgid "the graphics card's memory is full"
 msgstr "حافظهٔ کارت گرافیک پر است"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "The icebreak-plugins helper binary wasn't found beside Icebreak."
+msgstr "برنامهٔ کمکی icebreak-plugins کنار Icebreak پیدا نشد."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "ابزاری که صداهای Icebreak در آن اجرا می‌شود."
@@ -9176,6 +9508,10 @@ msgstr "عکس‌هایی که در اطراف عکس‌های افراد قرا
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The pictures behind people's rows in the member list and on your account card."
 msgstr "عکس‌های قرارداده شده در پس‌زمینه سطرهای اعضای لیست و در کارت حساب شما."
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "The plugin helper crashed repeatedly; plugins stay off until restart."
+msgstr "کمک‌کنندهٔ افزونه بارها از کار افتاد؛ افزونه‌ها تا راه‌اندازی دوباره خاموش می‌مانند."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "The recommended minimum size is 960x540 and recommended aspect ratio is 16:9."
@@ -9406,6 +9742,10 @@ msgid "This device"
 msgstr "این دستگاه"
 
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "This field type is not supported yet."
+msgstr "این نوع فیلد هنوز پشتیبانی نمی‌شود."
+
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "This form has a part Icebreak can't fill yet. Use it in Discord."
 msgstr "این فرم بخشی را که Icebreak هنوز نمی‌تواند پر کند، دارد. در Discord استفاده کنید."
 
@@ -9524,6 +9864,10 @@ msgstr "این نقش توسط یک ادغام به صورت خودکار مدی
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted."
 msgstr "این نقش توسط دیسکورد به صورت خودکار برای افزایش سرور مدیریت می‌شود. نمی‌توان آن را به اعضای دیگر اختصاص داد یا حذف کرد."
+
+#: crates/icebreak-rune-nav/src/inbox.rs
+msgid "This Server"
+msgstr "این سرور"
 
 #: crates/icebreak-app-state/src/state/server_settings/expressions.rs
 msgid "This server does not have any open emoji slots!"
@@ -9737,9 +10081,21 @@ msgstr "آیکون ترای"
 msgid "Trending GIFs"
 msgstr "گیف‌های محبوب"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "True"
+msgstr "درست"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs
+msgid "Try adding authorType: user to your search."
+msgstr "authorType: user را به جستجوی خود اضافه کنید."
+
 #: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "دوباره تلاش کنید"
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Try for 30 seconds"
+msgstr "۳۰ ثانیه امتحان کنید"
 
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "Try sending a new invite"
@@ -9748,6 +10104,10 @@ msgstr "تلاش کنید یک دعوت جدید ارسال کنید"
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Try the layout with sample conversations. Nothing leaves this device."
 msgstr "چیدمان را با گفت‌وگوهای نمونه امتحان کنید. هیچ چیز از این دستگاه خارج نمی‌شود."
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Trying {} · back in {} s"
+msgstr "در حال امتحان {} · بازگشت تا {} ثانیهٔ دیگر"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"
@@ -9797,6 +10157,10 @@ msgstr "میکروفون خود را در زمان ورود به ارتباط ف
 msgid "Turn them back on"
 msgstr "دوباره روشن کردن"
 
+#: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
+msgid "Turn {} off"
+msgstr "خاموش کردن {}"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Turning it off gives them back to the app that had them."
 msgstr "غیرفعال کردن آن آنها را به برنامه‌ای که آنها را داشتند بازگرداند."
@@ -9840,6 +10204,10 @@ msgstr "در دسترس نیست"
 #: crates/icebreak-rune-calls/src/call/popups/share.rs
 msgid "Unavailable application"
 msgstr "برنامه در دسترس نیست"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Unavailable · No linked account for {}"
+msgstr "در دسترس نیست · حساب پیوندشده‌ای برای {} وجود ندارد"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unban Member"
@@ -9957,7 +10325,7 @@ msgstr "فعال کردن اعلان‌های رشته‌گفتگو"
 msgid "Unmuting"
 msgstr "فعال کردن گفتگو"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/panels.rs
+#: crates/icebreak-rune-nav/src/plugins/fold.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/panels.rs
 msgid "Unpin"
 msgstr "برداشتن سنجاق"
 
@@ -9996,6 +10364,10 @@ msgstr "تا {}"
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Update"
 msgstr "به‌روزرسانی"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Update all ({})"
+msgstr "به‌روزرسانی همه ({})"
 
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Update and restart"
@@ -10185,6 +10557,10 @@ msgstr "کد ارسال شده به تلفن خود را استفاده کنید
 msgid "Use a passkey or security key"
 msgstr "کلید یا کلید امنیتی استفاده کنید"
 
+#: crates/icebreak-rune-kit/src/custom_sounds.rs
+msgid "Use a sound no longer than {} seconds."
+msgstr "از صدایی حداکثر {} ثانیه‌ای استفاده کنید."
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Use a token"
 msgstr "از یک توکن استفاده کنید"
@@ -10280,6 +10656,10 @@ msgstr "رمز عبور خود را استفاده کنید"
 #: crates/icebreak-rune-timeline/src/reply_line.rs
 msgid "used"
 msgstr "استفاده شده"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "user"
+msgstr "کاربر"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "User can't talk in server until they change their member name"
@@ -10557,6 +10937,10 @@ msgstr "این انتخاب را دیدن؟"
 msgid "Watching"
 msgstr "مشاهده"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Watching {}"
+msgstr "در حال تماشای {}"
+
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Watching: {}"
 msgstr "در حال دیدن: {}"
@@ -10648,6 +11032,10 @@ msgstr "وقتی دوست شما فعالیتی شروع می‌کند — مث�
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "When GIFs, stickers, emoji and other moving pictures play."
 msgstr "وقتی گیف، استیکر، ایموجی و تصاویر متحرک دیگری اجرا می‌شوند."
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "When the message was sent"
+msgstr "زمان فرستادن پیام"
 
 #: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "When you put a user in timeout they will not be able to send messages in chat, reply within threads, react to messages, or speak in voice or Stage channels."

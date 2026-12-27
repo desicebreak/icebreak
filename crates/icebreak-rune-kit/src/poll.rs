@@ -28,8 +28,14 @@ fn votes_text(votes: usize) -> String {
     i18n::trn("{n} vote", "{n} votes", votes)
 }
 
-/// How long a poll has left, as Discord's client says it.
+/// How long a poll has left, as Discord's client says it. Part of a minute
+/// counts as one, so a poll of a day starts at "1d left".
 fn time_left(seconds: u64) -> String {
+    let seconds = if seconds < 60 {
+        seconds
+    } else {
+        seconds.div_ceil(60) * 60
+    };
     match seconds {
         86_400.. => i18n::fill(tr("{}d left"), &[&(seconds / 86_400)]),
         3_600.. => i18n::fill(tr("{}h left"), &[&(seconds / 3_600)]),
@@ -387,4 +393,18 @@ fn found_footer(w: &Window, closed: bool, total: usize) -> El {
         );
     }
     footer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::time_left;
+
+    #[test]
+    fn part_of_a_minute_counts_as_one() {
+        assert_eq!(time_left(86_399), "1d left");
+        assert_eq!(time_left(86_340), "23h left");
+        assert_eq!(time_left(3_541), "1h left");
+        assert_eq!(time_left(61), "2m left");
+        assert_eq!(time_left(59), "< 1m left");
+    }
 }

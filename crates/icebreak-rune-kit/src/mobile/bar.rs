@@ -10,11 +10,11 @@ use crate::window::Window;
 pub const TAP: f32 = 44.0;
 
 /// The conversation header's actions (Threads, Pins, Members and the rest):
-/// a row side by side on the desktop, and in the compact layout a row that
-/// wraps, for the sheet to hold.
+/// side by side on the desktop, and in the compact layout one under the
+/// other, for the sheet to hold.
 pub fn tools(w: &Window) -> El {
     if w.compact() {
-        row().gap(8.0).flex_wrap()
+        col().w_full()
     } else {
         row().gap(8.0).items_center()
     }
@@ -42,9 +42,9 @@ pub fn back(w: &Window, key: &str) -> El {
     })
 }
 
-/// The compact header: Back, the name, and More, which opens `tools` in a
-/// sheet. The sheet's actions are the desktop header's own buttons.
-pub fn header(w: &Window, title: El, tools: El) -> El {
+/// The compact header: Back, the name, the `calls` it may start, and More,
+/// which opens `tools` in a sheet. They are the desktop header's own actions.
+pub fn header(w: &Window, title: El, calls: Vec<El>, tools: El) -> El {
     *w.mobile.tools.borrow_mut() = Some(tools);
     row()
         .key("conversation/header")
@@ -55,6 +55,7 @@ pub fn header(w: &Window, title: El, tools: El) -> El {
         .items_center()
         .child(back(w, "mobile/back"))
         .child(title.grow(1.0))
+        .children(calls)
         .child(
             button(w, "mobile/more", tr("More"), &crate::icons::ELLIPSIS)
                 .on_press(|w: &mut Window| w.mobile.more_open = !w.mobile.more_open),

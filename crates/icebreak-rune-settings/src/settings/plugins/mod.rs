@@ -57,7 +57,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         actions = actions.child(small_button(
             look,
             "settings/plugins/update-all",
-            format!("Update all ({updatable})"),
+            icebreak_text::i18n::fill(tr("Update all ({})"), &[&updatable]),
             Kind::Plain,
             |w| w.plugin_request(Request::UpdateAll),
         ));
@@ -174,17 +174,22 @@ fn helper_banner(look: &Look, helper: &Helper) -> Option<El> {
         } => {
             let mib = (*bytes as f64) / (1024.0 * 1024.0);
             (
-                format!("Plugin helper running · {mib:.1} MiB"),
+                icebreak_text::i18n::fill(
+                    tr("Plugin helper running · {} MiB"),
+                    &[&format!("{mib:.1}")],
+                ),
                 look.secondary,
             )
         }
-        Helper::Running { memory: None } => ("Plugin helper running".to_owned(), look.secondary),
+        Helper::Running { memory: None } => {
+            (tr("Plugin helper running").to_owned(), look.secondary)
+        }
         Helper::Missing => (
-            "The icebreak-plugins helper binary wasn't found beside Icebreak.".to_owned(),
+            tr("The icebreak-plugins helper binary wasn't found beside Icebreak.").to_owned(),
             look.danger,
         ),
         Helper::Crashed => (
-            "The plugin helper crashed repeatedly; plugins stay off until restart.".to_owned(),
+            tr("The plugin helper crashed repeatedly; plugins stay off until restart.").to_owned(),
             look.danger,
         ),
     };
@@ -195,7 +200,7 @@ fn helper_banner(look: &Look, helper: &Helper) -> Option<El> {
             .radius(8.0)
             .fill(look.raised)
             .border(1.0, look.line)
-            .child(text(label).font(type_::SMALL).color(color).wrap()),
+            .child(text(label).font(type_::SMALL).color(color).w_full().wrap()),
     )
 }
 
@@ -289,15 +294,18 @@ fn networks(w: &Window, plugin: &Installed) -> El {
         });
         let names = ids.join(", ");
         if available {
-            (format!("Networks · {names}"), w.look.secondary)
+            (
+                icebreak_text::i18n::fill(tr("Networks · {}"), &[&names]),
+                w.look.secondary,
+            )
         } else {
             (
-                format!("Unavailable · No linked account for {names}"),
+                icebreak_text::i18n::fill(tr("Unavailable · No linked account for {}"), &[&names]),
                 w.look.muted,
             )
         }
     } else {
-        ("All networks".to_owned(), w.look.secondary)
+        (tr("All networks").to_owned(), w.look.secondary)
     };
     text(label)
         .key(format!("settings/plugins/networks/{}", plugin.id))

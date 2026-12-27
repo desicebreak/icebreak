@@ -76,7 +76,7 @@ pub fn bots(w: &Window, search: &Search) -> Option<El> {
                         w.dispatch(Action::Place(PlaceAction::Search(query.clone())));
                     })
                     .child(
-                        text("Try adding authorType: user to your search.")
+                        text(tr("Try adding authorType: user to your search."))
                             .font(type_::SMALL)
                             .color(look.accent),
                     ),
@@ -112,7 +112,7 @@ pub fn filters(w: &Window, search: &Search) -> El {
     let label = if set == 0 {
         tr("Filters").to_owned()
     } else {
-        format!("Filters ({set})")
+        i18n::fill(tr("Filters ({})"), &[&set])
     };
     row()
         .key("search/filters-open")

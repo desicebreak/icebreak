@@ -33,7 +33,7 @@ mod voice;
 
 use icebreak_app_state::Action;
 use icebreak_text::i18n::tr;
-use rune::{El, ScrollSpec, Tx, col, row, text};
+use rune::{El, Tx, col, row, text};
 
 #[cfg(any(test, feature = "testing"))]
 pub use catalog::Key;
@@ -162,17 +162,10 @@ pub fn view(w: &Window) -> El {
     let mut nav = sheet::sidebar(w)
         .child(identity(w))
         .child(search::field(w))
-        .child(
-            col()
-                .key("settings/nav")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(list),
-        );
+        .child(icebreak_rune_kit::mobile::section_list(
+            "settings/nav",
+            list,
+        ));
     if let Some(notice) = about::update_notice(w) {
         nav = nav.child(notice);
     }

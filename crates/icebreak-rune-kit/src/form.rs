@@ -207,11 +207,11 @@ pub fn options(look: &Look, key: &str, choices: Vec<Choice>, chosen: Option<usiz
 }
 
 /// Choices side by side in one card, the chosen one filled.
-pub fn segments(look: &Look, key: &str, labels: &[&str], chosen: usize, actions: Vec<Press>) -> El {
+pub fn segments(w: &Window, key: &str, labels: &[&str], chosen: usize, actions: Vec<Press>) -> El {
     let segments = labels.iter().enumerate().map(|(index, label)| {
         crate::segments::Segment::new(format!("{key}/{index}"), *label, index == chosen)
     });
-    crate::segments::wide(look, segments, move |w, at| {
+    crate::segments::wide(w, segments, move |w, at| {
         if let Some(action) = actions.get(at) {
             w.dispatch(action());
         }

@@ -484,18 +484,19 @@ The pages, from the bottom:
 - **Conversation** (`Pane::Conversation`): the open room, or the Friends,
   Browse Channels, Discover or onboarding screen that takes its place. Its
   header is `view::mobile::header`: Back, the name and a More button. More
-  opens a bottom sheet holding the desktop header's own buttons (Threads,
-  Pins, Members, Search, Inbox, Call), so each keeps its own conditions and
+  opens a bottom sheet holding the desktop header's own buttons (Search,
+  Threads, Notification Settings, Pins, Members, Inbox) as rows with their
+  names, so each keeps its own conditions and
   press; the sheet closes once what it opened shows, on its scrim and on
-  Back.
+  Back. A DM's call buttons stay in the header.
 - **A panel** (Inbox, a profile, Pins, Search, a thread, the thread list, a
   new thread, the members) is a layer over the conversation that the core and
   `roster.open` already keep. In the compact layout it takes the whole page,
   in place of the conversation (`mobile::panel_open`, `Window::side` for its
   width). A panel added to the workspace in `view::view` is added to
-  `panel_open` too. Each panel's own titled header
-  starts with Back (`.children(w.back_lead())`, nothing on the desktop); a new
-  panel header does the same.
+  `panel_open` too. Each panel's own header is `Window::panel_head`, which
+  starts with Back on a phone, and ends in `Window::panel_close`, the
+  desktop's X, which a phone's has not; a new panel header does the same.
 - **A dialog** never draws wider than the window, scrolls where it is taller
   than what shows, and has its own button that closes it, since iOS has no
   Back (the desktop's outside click is not enough). It takes one of
@@ -522,16 +523,22 @@ The pages, from the bottom:
   bar (`view::mobile::sections`): the list of sections, then the chosen
   section's page. A section row sets `mobile.detail` (`show_section` for
   Settings), and Back returns to the list through each screen's own Escape
-  (`mobile_detail_back`), then closes the screen. Keybinds, Window and Games
+  (`mobile_detail_back`), then closes the screen. The list is
+  `mobile::section_list`, which Back finds scrolled to where it was left.
+  A page has no X on a phone, and the list doesn't open a page's parts under
+  its row. Keybinds, Window and Games
   are not listed on a phone. A server's unsaved changes stay in its draft while its
   list shows, and leaving still nudges the bar once the list is left.
 - **A menu** (`crates/icebreak-rune-people/src/menu`) is a sheet from the bottom with the rows across the
   window, 44 points high; a row's submenu replaces the rows under a Back row,
   opened by a press and not by hovering, and Back (Escape) leaves it before it
   closes the menu. The call's popups are such sheets too
-  ([calls.md](calls.md#on-a-phone)). The other popovers (the account card, the
-  server menu, the header's bell, the info cards) still open beside what they
-  are anchored to.
+  ([calls.md](calls.md#on-a-phone)), and so are a message's and a picture's
+  menus, the composer's +, the account card, the microphone's and headphones'
+  devices and the header's bell (`mobile::bottom_sheet`; a press on the scrim
+  over it closes it). The emoji, GIF and sticker picker and the app launcher
+  take the window's width at its foot. The info cards still open beside what
+  they are anchored to.
 
 `view::view` builds the same workspace in both layouts and asks
 `view::mobile` at each piece (`home`, `skip_main`, `under`, `over`, `frame`), so a feature

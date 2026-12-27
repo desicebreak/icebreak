@@ -10,6 +10,7 @@
 //! a click takes one. A filter, or a person or channel for the word, goes
 //! into the box; an answer, a day or a history row searches at once.
 
+use icebreak_text::i18n::tr;
 use std::ops::Range;
 
 use icebreak_app_state::{AppState, Place};
@@ -127,7 +128,7 @@ pub fn shown(text: &str, caret: usize, state: &AppState, history: &[String]) -> 
             let mut groups = vec![filters(server.is_some())];
             if !history.is_empty() {
                 groups.push(Group {
-                    heading: Some("History"),
+                    heading: Some(tr("History")),
                     clears: true,
                     rows: history.iter().cloned().map(Row::History).collect(),
                 });
@@ -174,23 +175,23 @@ fn words(text: &str, at: Range<usize>, state: &AppState, server: Option<&str>) -
                 id: room.id.clone(),
                 name: room.name.clone(),
                 detail: if room.direct {
-                    "Direct message"
+                    tr("Direct message")
                 } else {
-                    "Channel"
+                    tr("Channel")
                 },
                 avatar: room.direct.then(|| room.avatar.clone()).flatten(),
             },
             Place::Server(server) => Row::Jump {
                 id: server.id.clone(),
                 name: server.name.clone(),
-                detail: "Server",
+                detail: tr("Server"),
                 avatar: server.icon.clone(),
             },
         })
         .collect();
     if !jumps.is_empty() {
         groups.push(Group {
-            heading: Some("Jump to"),
+            heading: Some(tr("Jump to")),
             clears: false,
             rows: jumps,
         });
@@ -211,15 +212,15 @@ fn words(text: &str, at: Range<usize>, state: &AppState, server: Option<&str>) -
             face: face.clone(),
         };
         let lists = [
-            ("From User", Filter::From, found.clone()),
+            (tr("From User"), Filter::From, found.clone()),
             (
-                "In Channel",
+                tr("In Channel"),
                 Filter::In,
                 server
                     .map(|server| channels(state, server, word, SUGGESTED))
                     .unwrap_or_default(),
             ),
-            ("Mentions User", Filter::Mentions, found),
+            (tr("Mentions User"), Filter::Mentions, found),
         ];
         for (heading, filter, found) in lists {
             if !found.is_empty() {
@@ -248,29 +249,29 @@ fn words(text: &str, at: Range<usize>, state: &AppState, server: Option<&str>) -
 fn filters(server: bool) -> Group {
     let mut rows = vec![Row::Key {
         key: "from:",
-        label: "From a specific user",
-        hint: "user",
+        label: tr("From a specific user"),
+        hint: tr("user"),
     }];
     if server {
         rows.push(Row::Key {
             key: "in:",
-            label: "Sent in a specific channel",
-            hint: "channel",
+            label: tr("Sent in a specific channel"),
+            hint: tr("channel"),
         });
     }
     rows.push(Row::Key {
         key: "has:",
-        label: "Includes a specific type of data",
-        hint: "link, embed or file",
+        label: tr("Includes a specific type of data"),
+        hint: tr("link, embed or file"),
     });
     rows.push(Row::Key {
         key: "mentions:",
-        label: "Mentions a specific user",
-        hint: "user",
+        label: tr("Mentions a specific user"),
+        hint: tr("user"),
     });
     rows.push(Row::MoreFilters);
     Group {
-        heading: Some("Filters"),
+        heading: Some(tr("Filters")),
         clears: false,
         rows,
     }
@@ -303,20 +304,20 @@ fn answers(filter: Filter, typed: &str, state: &AppState, server: Option<&str>) 
             found.extend(people(state, word, ANSWERS));
             found.truncate(ANSWERS);
             let heading = if filter == Filter::From {
-                "From User"
+                tr("From User")
             } else {
-                "Mentions User"
+                tr("Mentions User")
             };
             (Some(heading), found)
         }
         Filter::In => (
-            Some("In Channel"),
+            Some(tr("In Channel")),
             server
                 .map(|server| channels(state, server, typed, ANSWERS))
                 .unwrap_or_default(),
         ),
         Filter::Has => (
-            Some("Message Contains"),
+            Some(tr("Message Contains")),
             listed(&search::HAS.map(|(name, _)| name)),
         ),
         Filter::AuthorType => (None, listed(&search::AUTHOR_TYPES.map(|(name, _)| name))),
@@ -372,7 +373,7 @@ mod tests {
     fn listed_answers_keep_a_negation() {
         let state = AppState::default();
         let (heading, found) = answers(Filter::Has, "-li", &state, None);
-        assert_eq!(heading, Some("Message Contains"));
+        assert_eq!(heading, Some(tr("Message Contains")));
         let values: Vec<_> = found.iter().map(|(value, _)| value.as_str()).collect();
         assert_eq!(values, ["-link"]);
         let (_, found) = answers(Filter::From, "m", &state, None);

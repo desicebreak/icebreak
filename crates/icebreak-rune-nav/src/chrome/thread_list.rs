@@ -4,7 +4,6 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, PickerAction, ThreadFrom, ThreadList};
 use icebreak_model::chat::ListedThread;
-use icebreak_rune_kit::icons;
 use icebreak_text::{
     clock,
     i18n::{self, tr},
@@ -26,20 +25,13 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
     let can_create = w.client.app.can_start_threads();
     let now = clock::now_ms();
 
-    let mut header = row()
-        .w_full()
-        .h(48.0)
-        .px(12.0)
-        .gap(8.0)
-        .items_center()
-        .children(w.back_lead())
-        .child(
-            text(tr("Threads"))
-                .font(type_::TITLE)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
-        );
+    let mut header = w.panel_head().child(
+        text(tr("Threads"))
+            .font(type_::TITLE)
+            .color(look.text)
+            .grow(1.0)
+            .truncate(),
+    );
     if can_create {
         header = header.child(small_button(
             look,
@@ -49,14 +41,9 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
             create,
         ));
     }
-    header = header.child(icons::icon_button(
-        look,
-        "threads/close",
-        &icons::X,
-        tr("Close"),
-        Kind::Plain,
-        |w| w.dispatch(Action::Picker(PickerAction::ShowThreads(false))),
-    ));
+    header = header.children(w.panel_close("threads/close", tr("Close"), |w| {
+        w.dispatch(Action::Picker(PickerAction::ShowThreads(false)));
+    }));
 
     let search_bar = row().w_full().px(12.0).py(8.0).gap(6.0).child(
         text_input(&w.threads_ui.search, type_::SMALL)
@@ -92,7 +79,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
             }
             Some(Ok(found)) if found.is_empty() => {
                 body = body.child(
-                    text("No matching threads.")
+                    text(tr("No matching threads."))
                         .font(type_::ROW)
                         .color(look.muted),
                 );
@@ -142,7 +129,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
             body = body.child(small_button(
                 look,
                 "threads/more",
-                "Load more",
+                tr("Load more"),
                 Kind::Plain,
                 |w| w.dispatch(Action::Picker(PickerAction::MoreThreads)),
             ));

@@ -29,27 +29,29 @@ impl Segment {
 /// the one pressed. They keep to their words' width, and wrap where the row
 /// is too narrow for them all.
 pub fn bar(
-    look: &Look,
+    w: &Window,
     segments: impl IntoIterator<Item = Segment>,
     press: impl Fn(&mut Window, usize) + Clone + 'static,
 ) -> El {
-    card(look).children(segments.into_iter().enumerate().map(|(at, segment)| {
+    card(&w.look).children(segments.into_iter().enumerate().map(|(at, segment)| {
         let press = press.clone();
-        face(look, segment).on_press(move |w: &mut Window| press(w, at))
+        face(w, segment).on_press(move |w: &mut Window| press(w, at))
     }))
 }
 
-/// A [`bar`] as wide as what it's in, its segments sharing the width.
+/// A [`bar`] as wide as what it's in, its segments sharing the width, and
+/// closer together, so that a phone's row holds more of them.
 pub fn wide(
-    look: &Look,
+    w: &Window,
     segments: impl IntoIterator<Item = Segment>,
     press: impl Fn(&mut Window, usize) + Clone + 'static,
 ) -> El {
-    card(look)
+    card(&w.look)
         .w_full()
         .children(segments.into_iter().enumerate().map(|(at, segment)| {
             let press = press.clone();
-            face(look, segment)
+            face(w, segment)
+                .px(6.0)
                 .grow(1.0)
                 .on_press(move |w: &mut Window| press(w, at))
         }))
@@ -67,7 +69,8 @@ fn card(look: &Look) -> El {
         .border(1.0, look.line)
 }
 
-fn face(look: &Look, segment: Segment) -> El {
+fn face(w: &Window, segment: Segment) -> El {
+    let look = &w.look;
     let Segment { key, label, chosen } = segment;
     let (ground, ink) = if chosen {
         (look.accent, look.on_accent)
@@ -79,7 +82,7 @@ fn face(look: &Look, segment: Segment) -> El {
         .role("radio")
         .label(label.as_str())
         .focusable(true)
-        .h(28.0)
+        .h(w.tap(28.0))
         .px(12.0)
         .center()
         .radius(6.0)

@@ -37,7 +37,10 @@ pub fn decode(slot: SoundSlot, file: &Path) -> Result<Arc<[i16]>, String> {
         .map_err(|error| fill(tr("The selected file {}."), &[&error]))?;
     let longest = slot.longest();
     if media::seconds(&samples) > longest {
-        return Err(format!("Use a sound no longer than {longest} seconds."));
+        return Err(fill(
+            tr("Use a sound no longer than {} seconds."),
+            &[&longest],
+        ));
     }
     Ok(samples.into())
 }

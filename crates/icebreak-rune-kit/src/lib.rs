@@ -7,6 +7,7 @@
 pub mod activation;
 pub mod appearance;
 pub mod apply;
+pub mod banners;
 pub mod call_watch;
 pub mod category_folds;
 pub mod chrome;

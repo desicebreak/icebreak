@@ -8,9 +8,9 @@ use icebreak_text::{
     link_host::{self, Destination},
     links,
 };
-use rune::{El, TextHelp, col, text};
+use rune::{El, TextHelp, col, row, text};
 
-use crate::{look::type_, window::Window};
+use crate::{icons, look::type_, window::Window};
 
 /// How soon the tooltip over a link opens, in seconds: sooner than a
 /// button's, as the host is what the reader hovers to see.
@@ -157,15 +157,23 @@ pub fn leaving(w: &Window, id: &str) -> El {
     ];
     for (index, warning) in report.iter().flat_map(|r| &r.warnings).enumerate() {
         parts.push(
-            text(format!("⚠ {warning}"))
+            row()
                 .key(format!("leaving/warning/{index}"))
-                .font(type_::NAME)
-                .color(look.on_danger)
-                .wrap()
                 .w_full()
                 .padding(8.0)
+                .gap(8.0)
+                .items_center()
                 .fill(look.danger)
-                .radius(6.0),
+                .radius(6.0)
+                .child(icons::draw(&icons::TRIANGLE_ALERT, 18.0, look.on_danger))
+                .child(
+                    text(warning.clone())
+                        .font(type_::NAME)
+                        .color(look.on_danger)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                ),
         );
     }
     let shown = text(address.to_owned())

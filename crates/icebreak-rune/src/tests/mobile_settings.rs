@@ -103,3 +103,41 @@ fn server_settings_is_a_list_then_a_page() {
     back(&mut runtime);
     assert!(runtime.state.client.state().server_settings.is_none());
 }
+
+/// Where the row `key` is drawn.
+fn top_of(runtime: &Runtime<Window>, key: &str) -> f32 {
+    let elements = runtime.elements();
+    let row = elements.iter().find(|e| e.key.as_deref() == Some(key));
+    row.expect(key).rect[1]
+}
+
+#[test]
+fn back_finds_the_list_of_sections_where_it_was_left() {
+    let mut runtime = phone();
+    runtime.state.open_settings();
+    settle(&mut runtime);
+    let start = top_of(&runtime, "settings/nav/about");
+    runtime.wheel(195.0, 500.0, -300.0);
+    settle(&mut runtime);
+    let left = top_of(&runtime, "settings/nav/about");
+    assert!(left < start - 100.0, "the list scrolled: {start} to {left}");
+    press(&mut runtime, "settings/nav/about");
+    back(&mut runtime);
+    settle(&mut runtime);
+    let found = top_of(&runtime, "settings/nav/about");
+    assert!(
+        (found - left).abs() < 1.0,
+        "left at {left}, found at {found}"
+    );
+    // Settings opened anew starts at the top.
+    back(&mut runtime);
+    assert!(!runtime.state.settings.open);
+    for _ in 0..60 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert!(!shows(&runtime, "settings/nav"));
+    runtime.state.open_settings();
+    settle(&mut runtime);
+    let anew = top_of(&runtime, "settings/nav/about");
+    assert!((anew - start).abs() < 1.0, "{anew}, not {start}");
+}

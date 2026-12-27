@@ -92,7 +92,7 @@ fn a_panel_is_not_swiped_and_the_inbox_opens_over_home() {
     assert!(!shows(&runtime, "rail/list"), "the inbox takes the page");
     swipe(&mut runtime, (320.0, 500.0), (60.0, 500.0), 0.4, 1.0);
     assert!(runtime.state.inbox_ui.open);
-    press(&mut runtime, "inbox/close");
+    press(&mut runtime, "mobile/back");
     assert!(shows(&runtime, "rail/list"), "and gives it back");
 }
 

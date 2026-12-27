@@ -389,13 +389,13 @@ fn mark(activity: &Activity) -> Option<&str> {
 fn doing(activity: &Activity) -> String {
     match activity.kind {
         ActivityKind::Playing | ActivityKind::Hang => activity.name.to_string(),
-        ActivityKind::Streaming => format!(
-            "Streaming {}",
-            activity.details.as_deref().unwrap_or(&activity.name)
+        ActivityKind::Streaming => i18n::fill(
+            tr("Streaming {}"),
+            &[&activity.details.as_deref().unwrap_or(&activity.name)],
         ),
-        ActivityKind::Listening => format!("Listening to {}", activity.name),
-        ActivityKind::Watching => format!("Watching {}", activity.name),
-        ActivityKind::Competing => format!("Competing in {}", activity.name),
+        ActivityKind::Listening => i18n::fill(tr("Listening to {}"), &[&activity.name]),
+        ActivityKind::Watching => i18n::fill(tr("Watching {}"), &[&activity.name]),
+        ActivityKind::Competing => i18n::fill(tr("Competing in {}"), &[&activity.name]),
     }
 }
 

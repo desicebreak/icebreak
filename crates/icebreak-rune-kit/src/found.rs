@@ -49,10 +49,19 @@ impl<'a> Places<'a> {
     /// The line over a message: its channel, then its server; a DM's name.
     pub fn heading(&self, w: &Window, id: &str) -> Option<El> {
         let room = self.room(id)?;
-        let name = if room.direct {
-            room.name.clone()
-        } else {
-            format!("#{}", room.name)
+        let thread = room.parent.is_some().then_some(room.name.as_str());
+        self.heading_of(w, id, thread)
+    }
+
+    /// The same over a message of `thread`, whose own room may not be held:
+    /// `id` is then the channel it is in.
+    pub fn heading_of(&self, w: &Window, id: &str, thread: Option<&str>) -> Option<El> {
+        let room = self.room(id);
+        let name = match (thread, room) {
+            (Some(name), _) => name.to_owned(),
+            (None, Some(room)) if room.direct => room.name.clone(),
+            (None, Some(room)) => format!("#{}", room.name),
+            (None, None) => return None,
         };
         let look = &w.look;
         let mut line = row()
@@ -60,6 +69,9 @@ impl<'a> Places<'a> {
             .min_w(0.0)
             .gap(6.0)
             .items_center()
+            .children(
+                thread.map(|_| crate::icons::draw(&crate::icons::THREAD, 14.0, look.secondary)),
+            )
             .child(text(name).font(type_::HEADING).color(look.text).truncate());
         if let Some(server) = self.server(id) {
             line = line.child(

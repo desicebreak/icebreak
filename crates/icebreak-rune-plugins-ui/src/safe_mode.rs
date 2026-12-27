@@ -150,7 +150,7 @@ fn crash_dialog(w: &Window, crash: &icebreak_plugins_store::safe_mode::Crash) ->
         answers = answers.child(small_button(
             look,
             "plugin-crash/turn-off",
-            format!("Turn {name} off"),
+            icebreak_text::i18n::fill(tr("Turn {} off"), &[&name]),
             Kind::Primary,
             |w| w.dispatch(Action::Plugin(PluginAction::Crash(CrashAnswer::TurnOff))),
         ));
@@ -330,11 +330,14 @@ fn sign_in_dialog(
         .w_full()
         .gap(12.0)
         .child(
-            text(format!("Sign in to {provider} for {name}"))
-                .font(type_::TITLE)
-                .color(look.text)
-                .w_full()
-                .wrap(),
+            text(icebreak_text::i18n::fill(
+                tr("Sign in to {} for {}"),
+                &[&provider, &name],
+            ))
+            .font(type_::TITLE)
+            .color(look.text)
+            .w_full()
+            .wrap(),
         )
         .child(
             text_input(&w.plugins_ui.sign_in_input, type_::ROW)

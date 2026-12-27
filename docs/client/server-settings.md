@@ -55,7 +55,8 @@ dialog over the page, then the settings.
   click opens the member's profile over the settings, More Options and a
   right click their menu; Escape closes either before the settings, and
   the composer under them doesn't take the keys back. The footer: the
-  page size, how many in all, and the pager.
+  page size, how many in all, and the pager. A phone has no column
+  headings: a row is the avatar, the names, the roles and the signals.
 - Invites: Pause or Enable Invites (Security Actions: how long, invites,
   DMs, Save once changed), Create Invite Link (the invite dialog), and
   the invites with their inviter, code, uses, a countdown read each

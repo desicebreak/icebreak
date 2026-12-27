@@ -40,8 +40,7 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
         .placeholder(tr("Search by username or id"), look.faint)
         .align_y(Align::Center)
         .color(look.text)
-        .w(240.0)
-        .h(40.0)
+        .h(w.tap(40.0))
         .px(12.0)
         .radius(6.0)
         .fill(look.field)
@@ -69,24 +68,28 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
             .collect(),
         true,
     );
-    let mut parts = col().w_full().gap(14.0).child(
+    let title = text(if page.searched() {
+        tr("Search Results")
+    } else {
+        tr("Recent Members")
+    })
+    .font(type_::TITLE)
+    .color(look.text);
+    let top = if w.compact() {
+        col()
+            .gap(10.0)
+            .child(title)
+            .child(search.w_full())
+            .child(sort)
+    } else {
         row()
-            .w_full()
             .gap(12.0)
             .items_center()
-            .child(
-                text(if page.searched() {
-                    tr("Search Results")
-                } else {
-                    tr("Recent Members")
-                })
-                .font(type_::TITLE)
-                .color(look.text)
-                .grow(1.0),
-            )
-            .child(search)
-            .child(col().w(240.0).child(sort)),
-    );
+            .child(title.grow(1.0))
+            .child(search.w(240.0))
+            .child(col().w(240.0).child(sort))
+    };
+    let mut parts = col().w_full().gap(14.0).child(top.w_full());
     if page.indexing {
         parts = parts.child(form::note(
             look,
@@ -110,7 +113,9 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
     } else {
         let roles = app.server_roles(&core.server);
         let now = clock::now_ms();
-        parts = parts.child(member_headings(look, join_method));
+        if !w.compact() {
+            parts = parts.child(member_headings(look, join_method));
+        }
         let mut list = col().key("server-settings/members").w_full().gap(2.0);
         for listed in shown {
             list = list.child(member_row(w, listed, &roles, join_method, now));
@@ -170,7 +175,8 @@ fn member_headings(look: &icebreak_rune_kit::look::Look, join_method: bool) -> E
 /// A member: their avatar, name in their highest coloured role's colour
 /// and username, when they joined here and Discord, how, their roles,
 /// Discord's safety signals, and More Options, which opens their
-/// moderation under the row.
+/// moderation under the row. A phone's row has room for the name, the
+/// roles and the signals; the profile it opens has the dates.
 fn member_row(
     w: &Window,
     listed: &ListedMember,
@@ -236,17 +242,21 @@ fn member_row(
                 .child(avatar(w, face, &person.name, 32.0, None, look.chat))
                 .child(names),
         )
-        .child(cell(
-            ago(now.saturating_sub(listed.joined) / 1000, false),
-            look.secondary,
-            1.5,
-        ))
-        .child(cell(
-            ago(now.saturating_sub(created) / 1000, true),
-            look.secondary,
-            1.5,
-        ));
-    if join_method {
+        .children((!w.compact()).then(|| {
+            cell(
+                ago(now.saturating_sub(listed.joined) / 1000, false),
+                look.secondary,
+                1.5,
+            )
+        }))
+        .children((!w.compact()).then(|| {
+            cell(
+                ago(now.saturating_sub(created) / 1000, true),
+                look.secondary,
+                1.5,
+            )
+        }));
+    if join_method && !w.compact() {
         let (method, unknown) = self::join_method(&listed.joined_by);
         cells = cells.child(cell(
             method,
@@ -278,12 +288,14 @@ fn member_row(
     }
     let signal_mark =
         (!signals.is_empty()).then(|| icons::draw(&icons::TRIANGLE_ALERT, 18.0, look.danger));
-    cells = cells.child(
-        row()
-            .children(signal_mark)
-            .w(SIGNALS_WIDTH)
-            .help(signals.join("\n")),
-    );
+    if !w.compact() || signal_mark.is_some() {
+        let mark = row().children(signal_mark).help(signals.join("\n"));
+        cells = cells.child(if w.compact() {
+            mark
+        } else {
+            mark.w(SIGNALS_WIDTH)
+        });
+    }
     let user = person.id.clone();
     let open = w.server_settings_ui.menu.as_deref() == Some(user.as_str());
     let profile_user = user.clone();

@@ -42,13 +42,8 @@ pub fn panel(w: &Window) -> El {
     let title = room.map_or(aside.room.as_str(), |r| r.name.as_str());
     let read_only = !state.can_write_in(&aside.room);
 
-    let header = row()
-        .w_full()
-        .h(48.0)
-        .px(12.0)
-        .gap(6.0)
-        .items_center()
-        .children(w.back_lead())
+    let header = w
+        .panel_head()
         .child(rune::icon(&icons::THREAD, 16.0).color(look.faint))
         .child(
             text(title.to_owned())
@@ -65,16 +60,9 @@ pub fn panel(w: &Window) -> El {
             Kind::Plain,
             |w| w.dispatch(Action::ExpandAside),
         ))
-        .child(icons::icon_button(
-            look,
-            "aside/close",
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            |w| {
-                w.dispatch(Action::CloseAside);
-            },
-        ));
+        .children(w.panel_close("aside/close", tr("Close"), |w| {
+            w.dispatch(Action::CloseAside);
+        }));
 
     let mut composer_box = col().w_full().px(8.0).pt(4.0).pb(8.0).gap(6.0);
     if let Some(Compose::Reply { author, .. }) = state.aside_compose() {
@@ -84,7 +72,7 @@ pub fn panel(w: &Window) -> El {
                 .items_center()
                 .gap(6.0)
                 .child(
-                    text(format!("Replying to {author}"))
+                    text(i18n::fill(tr("Replying to {}"), &[&author]))
                         .font(type_::SMALL)
                         .color(look.secondary)
                         .grow(1.0)

@@ -22,7 +22,7 @@ const CHECKBOX: u64 = 23;
 pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
     let look = &w.look;
     let title = if menu.label.is_empty() {
-        "Select an option".to_owned()
+        tr("Select an option").to_owned()
     } else {
         menu.label.clone()
     };
@@ -116,8 +116,8 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         .child(
             text_input(&w.interactions_ui.select_query, type_::ROW)
                 .key("select/search")
-                .label("Filter options")
-                .placeholder("Search…", look.faint)
+                .label(tr("Filter options"))
+                .placeholder(tr("Search…"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
                 .w_full()
@@ -384,7 +384,7 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
         }
         _ => {
             group = group.child(
-                text("This field type is not supported yet.")
+                text(tr("This field type is not supported yet."))
                     .font(type_::SMALL)
                     .color(look.danger),
             );

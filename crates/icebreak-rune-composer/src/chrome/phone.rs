@@ -67,7 +67,7 @@ pub(crate) fn rows(w: &Window, room: &ChatRoom) -> Vec<Row> {
     if state.can_pick_gifs() && !w.plugin_hides(Part::ComposerGif) {
         rows.push(Row {
             key: "composer/gif",
-            label: tr("Open GIF picker"),
+            label: tr("GIFs"),
             icon: &icons::GIF,
             press: |w| w.open_picker(PickerTab::Gifs),
         });
@@ -75,7 +75,7 @@ pub(crate) fn rows(w: &Window, room: &ChatRoom) -> Vec<Row> {
     if state.can_pick_stickers() && !w.plugin_hides(Part::ComposerSticker) {
         rows.push(Row {
             key: "composer/sticker",
-            label: tr("Open sticker picker"),
+            label: tr("Stickers"),
             icon: &icons::STICKER,
             press: |w| w.open_picker(PickerTab::Stickers),
         });

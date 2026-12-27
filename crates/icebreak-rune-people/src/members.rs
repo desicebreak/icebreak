@@ -103,13 +103,13 @@ pub fn view(w: &Window) -> El {
         .fill(if w.compact() { look.sidebar } else { look.chat })
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Members))
         .children(w.compact().then(|| {
-            row()
+            col()
                 .w_full()
-                .h(48.0)
-                .px(16.0)
-                .items_center()
-                .children(w.back_lead())
-                .child(text(tr("Members")).font(type_::TITLE).color(look.text))
+                .child(
+                    w.panel_head()
+                        .child(text(tr("Members")).font(type_::TITLE).color(look.text)),
+                )
+                .child(icebreak_rune_kit::widgets::line(look))
         }));
     if let Some(activity) = super::activity::panel(w) {
         panel = panel.child(activity);

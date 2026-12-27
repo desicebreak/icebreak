@@ -21,10 +21,17 @@ pub(super) fn select(
         .iter()
         .position(|device| chosen == Some(device.id.as_str()));
     let ids: Vec<String> = devices.iter().map(|device| device.id.clone()).collect();
-    let items = devices.iter().map(|device| dropdown::Item {
-        key: format!("settings/{prefix}/{}", device.id),
-        name: &device.name,
-    });
+    let names: Vec<String> = devices
+        .iter()
+        .map(|device| icebreak_rune_kit::device_menu::device_label(&device.name))
+        .collect();
+    let items = devices
+        .iter()
+        .zip(&names)
+        .map(|(device, name)| dropdown::Item {
+            key: format!("settings/{prefix}/{}", device.id),
+            name,
+        });
     Some(dropdown::view(
         w,
         id,

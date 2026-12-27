@@ -13,8 +13,14 @@ use icebreak_text::i18n::tr;
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::media_menu::Menu;
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{
+    look::type_,
+    mobile,
+    widgets::{menu_panel, menu_width},
+    window::Window,
+};
 
+/// How wide the menu is at least.
 const WIDTH: f32 = 200.0;
 
 /// `picture` with the menu opening on a right-click.
@@ -119,18 +125,24 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
 
 pub fn view(w: &Window, menu: &Menu) -> El {
     let look = &w.look;
+    let font = if w.compact() {
+        type_::MENU
+    } else {
+        type_::CONTEXT
+    };
     let Some(file) = file(w, menu) else {
         return el();
     };
-    let mut list = col()
-        .key("media-menu")
-        .w(WIDTH)
-        .padding(6.0)
-        .gap(2.0)
-        .radius(8.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line);
-    for (act, key, label) in rows(w, menu, file) {
+    let rows = rows(w, menu, file);
+    let added = w.plugin_media_rows(&menu.item, menu.index);
+    let width = menu_width(
+        WIDTH,
+        rows.iter()
+            .map(|(_, _, label)| (*label, 0.0))
+            .chain(added.iter().map(|row| (row.label.as_ref(), 28.0))),
+    );
+    let mut list = col().w_full();
+    for (act, key, label) in rows {
         let menu = menu.clone();
         list = list.child(
             row()
@@ -139,23 +151,19 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .label(label)
                 .focusable(true)
                 .w_full()
-                .h(32.0)
+                .h(w.tap(36.0))
                 .px(8.0)
                 .items_center()
-                .radius(4.0)
-                .hover(look.hover)
-                .child(text(label).font(type_::ROW).color(look.text).truncate())
+                .radius(8.0)
+                .hover(look.active)
+                .child(text(label).font(font).color(look.text).truncate())
                 .on_press(move |w: &mut Window, tx: &mut Tx| run(w, tx, act, &menu)),
         );
     }
     // What plugins add: a picture's, or a sticker's, under a line.
-    for (at, added) in w
-        .plugin_media_rows(&menu.item, menu.index)
-        .into_iter()
-        .enumerate()
-    {
+    for (at, added) in added.into_iter().enumerate() {
         if at == 0 {
-            list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
+            list = list.child(el().w_full().h(1.0).my(8.0).fill(look.line));
         }
         let key = added.key.clone();
         list = list.child(
@@ -165,12 +173,12 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .label(added.label.as_ref())
                 .focusable(true)
                 .w_full()
-                .min_h(32.0)
+                .min_h(w.tap(36.0))
                 .px(8.0)
                 .py(4.0)
                 .items_center()
-                .radius(4.0)
-                .hover(look.hover)
+                .radius(8.0)
+                .hover(look.active)
                 .gap(8.0)
                 .children(
                     added
@@ -183,7 +191,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                         .min_w(0.0)
                         .child(
                             text(added.label.to_string())
-                                .font(type_::ROW)
+                                .font(font)
                                 .color(look.text)
                                 .truncate(),
                         )
@@ -197,6 +205,13 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 }),
         );
     }
+    if w.compact() {
+        let list = list.key("media-menu").padding(8.0);
+        return mobile::bottom_sheet(w, "media-menu/sheet", list, |w| {
+            w.areas.messages.media = None;
+        });
+    }
+    let list = menu_panel(look, "media-menu", width, list);
     let at = menu.at;
     el().w_full()
         .h_full()

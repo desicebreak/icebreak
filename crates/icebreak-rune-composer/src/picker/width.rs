@@ -44,6 +44,10 @@ fn room(w: &Window) -> f32 {
 }
 
 pub(super) fn panel_width(w: &Window) -> f32 {
+    // Across a phone, as the sheet it is there.
+    if w.compact() {
+        return w.mobile.layout().width;
+    }
     let fits = (w.mobile.layout().width - 16.0).max(0.0);
     if !resizes(w) {
         let most = if w.picker.target == PickerTarget::Composer {

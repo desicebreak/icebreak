@@ -25,7 +25,10 @@ pub(super) fn page(w: &Window) -> El {
         let rows = (taps.settings)(network)
             .iter()
             .map(|spec| setting(w, network, spec))
-            .collect();
+            .collect::<Vec<_>>();
+        if rows.is_empty() {
+            continue;
+        }
         page = page.child(form::titled(w, info.name, rows));
     }
     page

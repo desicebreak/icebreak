@@ -14,9 +14,17 @@ use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, Icon, Side, Tx, col, el, row, text};
 
-use icebreak_rune_kit::{icons, look::type_, uploads::Place, widgets::menu_panel, window::Window};
+use icebreak_rune_kit::{
+    icons,
+    look::type_,
+    mobile,
+    uploads::Place,
+    widgets::{menu_panel, menu_width},
+    window::Window,
+};
 use icebreak_rune_plugins_ui::look::Surface;
 
+/// How wide the menu is at least.
 const WIDTH: f32 = 222.0;
 
 /// What a phone's + holds for the desktop's buttons beside the field.
@@ -63,12 +71,13 @@ pub fn press(w: &mut Window) {
     }
 }
 
-/// The menu, over the composer's left end.
+/// The menu, over the composer's left end; on a phone a sheet from the
+/// bottom.
 pub fn view(w: &Window) -> El {
     let app = &w.client.app;
-    let mut list = col().w_full();
+    let mut rows = Vec::new();
     if app.state.can_attach() {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/attach",
             tr("Upload a File"),
@@ -78,7 +87,7 @@ pub fn view(w: &Window) -> El {
         ));
     }
     if app.state.can_attach() && pictures(w) {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/photos",
             tr("Photos"),
@@ -86,7 +95,7 @@ pub fn view(w: &Window) -> El {
             Some(&icons::IMAGE),
             |w, _| w.pick_photos(Place::Channel),
         ));
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/take-photo",
             tr("Take Photo"),
@@ -96,7 +105,7 @@ pub fn view(w: &Window) -> El {
         ));
     }
     if app.can_start_threads() {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/create-thread",
             tr("Create Thread"),
@@ -112,7 +121,7 @@ pub fn view(w: &Window) -> El {
         ));
     }
     if app.can_create_polls() {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/create-poll",
             tr("Create Poll"),
@@ -122,7 +131,7 @@ pub fn view(w: &Window) -> El {
         ));
     }
     if app.can_record_voice_messages() {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             "composer/record",
             tr("Record Voice Message"),
@@ -132,7 +141,7 @@ pub fn view(w: &Window) -> El {
         ));
     }
     for row in phone_rows(w) {
-        list = list.child(entry(
+        rows.push(entry(
             w,
             row.key,
             row.label,
@@ -146,7 +155,7 @@ pub fn view(w: &Window) -> El {
         let added = w.plugin_surface_rows(Surface::Attach, room);
         for (at, added) in added.into_iter().enumerate() {
             let key = added.key;
-            list = list.child(entry(
+            rows.push(entry(
                 w,
                 &format!("composer/plugin/{at}"),
                 &added.label,
@@ -155,6 +164,16 @@ pub fn view(w: &Window) -> El {
                 move |w, _| w.plugin_menu_row(&key),
             ));
         }
+    }
+    let width = menu_width(WIDTH, rows.iter().map(|(label, _)| (label.as_str(), 28.0)));
+    let list = col()
+        .w_full()
+        .children(rows.into_iter().map(|(_, row)| row));
+    if w.compact() {
+        let list = list.key("composer/tools-menu").padding(8.0);
+        return mobile::bottom_sheet(w, "composer/tools-sheet", list, |w| {
+            w.composer_tools.tools_open = false;
+        });
     }
     let at = w.picker.composer_bounds.unwrap_or_default();
     el().w_full()
@@ -168,7 +187,7 @@ pub fn view(w: &Window) -> El {
                 .on_press(|w: &mut Window| w.composer_tools.tools_open = false),
         )
         .child(
-            menu_panel(&w.look, "composer/tools-menu", WIDTH, list).anchored_rect_fit(
+            menu_panel(&w.look, "composer/tools-menu", width, list).anchored_rect_fit(
                 at,
                 Side::Top,
                 Align::Start,
@@ -177,6 +196,7 @@ pub fn view(w: &Window) -> El {
         )
 }
 
+/// A row of the menu, after its label.
 fn entry(
     w: &Window,
     key: &str,
@@ -184,9 +204,9 @@ fn entry(
     credit: Option<String>,
     icon: Option<&'static Icon>,
     press: impl Fn(&mut Window, &mut Tx) + 'static,
-) -> El {
+) -> (String, El) {
     let look = &w.look;
-    row()
+    let line = row()
         .key(key)
         .role("menuitem")
         .label(label)
@@ -217,5 +237,6 @@ fn entry(
         .on_press(move |w: &mut Window, tx: &mut Tx| {
             w.composer_tools.tools_open = false;
             press(w, tx);
-        })
+        });
+    (label.to_owned(), line)
 }

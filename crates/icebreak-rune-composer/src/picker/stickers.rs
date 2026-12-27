@@ -185,17 +185,12 @@ fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
     let usable = item.usable;
     let send_id = id.clone();
     let fav_id = id.clone();
-    let label = if usable {
-        name.to_owned()
-    } else {
-        format!("🔒 {name}")
-    };
     let preview = match sticker_picture(w.client.state(), picture, moves) {
         Some(img) => img.size(TILE, TILE).radius(6.0).label(name),
         // Its name stands in for a picture that can't be had, not for one on
         // its way.
         None if w.client.app.absent_pictures.contains(picture) => {
-            placeholder_box(look, &label, TILE, TILE)
+            placeholder_box(look, name, TILE, TILE)
         }
         None => el().size(TILE, TILE),
     };
@@ -204,7 +199,7 @@ fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
         .role("button")
         .label(name)
         .focusable(usable)
-        .help(&label)
+        .help(name)
         .size(TILE, TILE)
         .center()
         .radius(6.0)
@@ -216,7 +211,7 @@ fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
             w.close_picker();
         });
     } else {
-        click = click.child(text("🔒").absolute(4., 4.));
+        click = click.child(super::locked(look).absolute(4., 4.));
     }
     col()
         .size(TILE, TILE)

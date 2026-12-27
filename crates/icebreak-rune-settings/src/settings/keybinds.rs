@@ -221,7 +221,7 @@ fn binding_card(w: &Window, binding: &Binding) -> El {
     let look = &w.look;
     let id = binding.id;
     let actions = segments::bar(
-        look,
+        w,
         Action::OFFERED.into_iter().map(|action| {
             Segment::new(
                 format!("settings/keybind/{id}/{action:?}"),

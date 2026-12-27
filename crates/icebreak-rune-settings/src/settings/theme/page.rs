@@ -56,7 +56,7 @@ pub(in crate::settings) fn page(w: &Window) -> El {
             tr("Installed"),
             tr("Marketplace"),
             tr("Add from URL"),
-            "Create",
+            tr("Create"),
         ],
         TABS.iter().position(|at| *at == tab),
         |w, at| {
@@ -96,7 +96,7 @@ fn installed_tab(w: &Window) -> Vec<El> {
             vec![
                 tab_button(w, "settings/themes/browse", tr("Browse the Marketplace"), Tab::Marketplace),
                 tab_button(w, "settings/themes/add", tr("Add from URL"), Tab::AddFromUrl),
-                tab_button(w, "settings/themes/create", "Create", Tab::Create),
+                tab_button(w, "settings/themes/create", tr("Create"), Tab::Create),
             ],
         ));
     }
@@ -106,7 +106,7 @@ fn installed_tab(w: &Window) -> Vec<El> {
             rows.push(row().w_full().px(12.0).py(6.0).child(small_button(
                 &w.look,
                 "settings/themes/back",
-                format!("Back to {name}"),
+                icebreak_text::i18n::fill(tr("Back to {}"), &[&name]),
                 Kind::Plain,
                 super::revert,
             )));
@@ -232,7 +232,7 @@ fn package_row(w: &Window, package: &Packaged) -> El {
             .child(small_button(
                 look,
                 format!("{key}/try"),
-                "Try for 30 seconds",
+                tr("Try for 30 seconds"),
                 Kind::Plain,
                 move |w| {
                     try_on(w, &tried);
@@ -241,7 +241,7 @@ fn package_row(w: &Window, package: &Packaged) -> El {
             .child(small_button(
                 look,
                 format!("{key}/apply"),
-                "Apply",
+                tr("Apply"),
                 Kind::Primary,
                 move |w| {
                     w.areas.themes.trial = None;
@@ -297,7 +297,7 @@ fn own_themes(w: &Window) -> El {
     head = head.child(small_button(
         look,
         "settings/themes/own/new",
-        "New theme",
+        tr("New theme"),
         Kind::Plain,
         super::editor::new_theme,
     ));
@@ -327,7 +327,7 @@ fn create_tab(w: &Window) -> El {
         vec![small_button(
             &w.look,
             "settings/themes/create/new",
-            "New theme",
+            tr("New theme"),
             Kind::Primary,
             super::editor::new_theme,
         )],
@@ -455,11 +455,14 @@ fn trial_banner(w: &Window, trial: &Trial) -> El {
         .radius(8.0)
         .fill(look.raised)
         .child(
-            text(format!("Trying {} · back in {left} s", trial.name))
-                .font(type_::NAME)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
+            text(icebreak_text::i18n::fill(
+                tr("Trying {} · back in {} s"),
+                &[&trial.name, &left],
+            ))
+            .font(type_::NAME)
+            .color(look.text)
+            .grow(1.0)
+            .truncate(),
         )
         .child(small_button(
             look,

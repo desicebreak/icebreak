@@ -63,9 +63,9 @@ pub(super) fn view(w: &Window, plugin: &Installed) -> El {
     );
 
     let origin_label = match plugin.origin {
-        Origin::Marketplace => "Marketplace",
-        Origin::Url => "Git URL",
-        Origin::Folder => "Local folder",
+        Origin::Marketplace => tr("Marketplace"),
+        Origin::Url => tr("Git URL"),
+        Origin::Folder => tr("Local folder"),
     };
     out = out.child(
         col()
@@ -204,11 +204,14 @@ pub(super) fn view(w: &Window, plugin: &Installed) -> El {
     // Settings form section
     if let Some(refused) = &plugin.settings_refused {
         out = out.child(
-            text(format!("Settings couldn't be loaded: {refused}"))
-                .font(type_::SMALL)
-                .color(look.danger)
-                .w_full()
-                .wrap(),
+            text(icebreak_text::i18n::fill(
+                tr("Settings couldn't be loaded: {}"),
+                &[&refused],
+            ))
+            .font(type_::SMALL)
+            .color(look.danger)
+            .w_full()
+            .wrap(),
         );
     } else if !plugin.settings.schema.settings.is_empty() {
         out = out.child(line(look)).child(settings_section(w, plugin));
@@ -380,7 +383,7 @@ fn render_setting(w: &Window, plugin: &Installed, setting: &Setting, enabled: bo
             let values: std::rc::Rc<[String]> =
                 options.iter().map(|opt| opt.value.clone()).collect();
             let (p, k) = (plugin_id.clone(), key.clone());
-            segments::bar(look, segments, move |w, at| {
+            segments::bar(w, segments, move |w, at| {
                 if enabled {
                     w.plugin_request(Request::Setting {
                         plugin: p.clone(),

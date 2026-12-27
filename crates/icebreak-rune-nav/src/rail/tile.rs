@@ -14,7 +14,7 @@ use icebreak_text::i18n::{self, tr};
 use super::{ICON, drag, press, press_home};
 use crate::inbox::WindowInbox;
 use icebreak_rune_kit::{
-    look::{Look, type_},
+    look::Look,
     rail::{Home, Item, Kind, Media, server_initials},
     widgets::{count_pill, group_avatar, initials},
     window::Window,
@@ -184,17 +184,21 @@ fn face(w: &Window, item: &Item) -> El {
     }
 }
 
+/// One server on a closed folder's tile, small enough for the folder's
+/// colour to show around the four.
+const PREVIEW: f32 = 14.0;
+
 /// A closed folder's first servers, two across.
 fn preview_grid(w: &Window, preview: &[(String, Option<String>)]) -> El {
     let cell = |(letters, icon): &(String, Option<String>)| {
-        w.icon(icon.as_deref(), 18.0, 6.0).unwrap_or_else(|| {
-            el().size(18.0, 18.0)
-                .radius(6.0)
+        w.icon(icon.as_deref(), PREVIEW, 4.5).unwrap_or_else(|| {
+            el().size(PREVIEW, PREVIEW)
+                .radius(4.5)
                 .fill(w.look.raised)
                 .center()
                 .child(
                     text(letters.chars().take(1).collect::<String>())
-                        .font(type_::SMALL)
+                        .font(rune::TextStyle::new(9.0, 600.0))
                         .color(w.look.text),
                 )
         })

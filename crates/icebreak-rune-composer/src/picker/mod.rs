@@ -335,17 +335,18 @@ pub(crate) fn panel_height(w: &Window, tall: f32) -> f32 {
 }
 
 /// `card`, `width` by `height`, over the right end of the composer at
-/// `anchor`; without one, centred on the dimmed window.
+/// `anchor`; without one, centred on the dimmed window, or on a phone at its
+/// foot, as Discord's app has it.
 pub(crate) fn over_composer(
-    w: &Window,
+    win: &Window,
     backdrop: &str,
     card: El,
     anchor: Option<[f32; 4]>,
     width: f32,
     height: f32,
 ) -> El {
-    let bar = w.areas.titlebar.height.get();
-    let layout = w.mobile.layout();
+    let bar = win.areas.titlebar.height.get();
+    let layout = win.mobile.layout();
     el().w_full()
         .h_full()
         .absolute(0.0, 0.0)
@@ -360,6 +361,13 @@ pub(crate) fn over_composer(
             let left =
                 (x + w - width::INSET - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
             card.absolute(left, (y - bar - height - 8.0).max(8.0))
+        } else if win.compact() {
+            let inset = layout.inset[2];
+            col()
+                .w_full()
+                .h_full()
+                .justify_end()
+                .child(card.h(height + inset).pb(inset).border(0.0, win.look.line))
         } else {
             el().w_full().h_full().center().child(card)
         })
@@ -424,6 +432,19 @@ pub(super) fn gif_pic(state: &icebreak_app_state::AppState, url: &str) -> Option
         GifPicture::Shown(picture) => image_kind(picture, rune::SurfaceFit::Fill, Kind::Gif),
         _ => None,
     }
+}
+
+/// The mark over an emoji or sticker this account can't use here.
+pub(super) fn locked(look: &icebreak_rune_kit::look::Look) -> El {
+    el().size(16.0, 16.0)
+        .radius(8.0)
+        .center()
+        .fill(look.sidebar)
+        .child(icebreak_rune_kit::icons::draw(
+            &icebreak_rune_kit::icons::LOCK,
+            10.0,
+            look.secondary,
+        ))
 }
 
 pub(super) fn placeholder_box(

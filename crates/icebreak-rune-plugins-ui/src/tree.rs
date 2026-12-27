@@ -7,6 +7,7 @@ use icebreak_plugins_ui::{
     slots::Slot,
     ui::{Cell, Kind, Row, Tone, Tree, Variant},
 };
+use icebreak_text::i18n::tr;
 use rune::{Color, El, col, el, row, text};
 
 use icebreak_rune_kit::{
@@ -276,7 +277,7 @@ fn render_cell(
             });
             let (p, s, id) = (plugin.to_owned(), subject.to_owned(), cell.id.clone());
             let values: std::rc::Rc<[_]> = cell.options.iter().cloned().collect();
-            icebreak_rune_kit::segments::bar(look, segments, move |w, at| {
+            icebreak_rune_kit::segments::bar(w, segments, move |w, at| {
                 emit(w, &p, slot, &s, &id, values[at].clone());
             })
         }
@@ -526,5 +527,5 @@ fn render_cell(
 }
 
 fn tr_settings_hint() -> &'static str {
-    "Configure this plugin in Settings → Plugins."
+    tr("Configure this plugin in Settings → Plugins.")
 }

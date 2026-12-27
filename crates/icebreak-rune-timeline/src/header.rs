@@ -19,10 +19,48 @@ use rune::{Align, El, Icon, Tx, el, row, text, text_input};
 
 use icebreak_rune_kit::{icons, look::type_, widgets::with_presence, window::Window};
 
+/// One of the conversation's actions: a button of the header, or on a phone
+/// a row of the sheet that More opens, its name beside its icon.
+fn tool(
+    w: &Window,
+    key: &'static str,
+    icon: &'static Icon,
+    label: &str,
+    lit: bool,
+    press: impl Fn(&mut Window, &mut Tx) + 'static,
+) -> El {
+    if !w.compact() {
+        return button(w, key, icon, label, lit, press);
+    }
+    let look = &w.look;
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .w_full()
+        .min_h(icebreak_rune_kit::mobile::TAP)
+        .px(8.0)
+        .gap(12.0)
+        .items_center()
+        .radius(8.0)
+        .hover(look.hover)
+        .child(icons::draw(icon, 20.0, look.secondary))
+        .child(
+            text(label.to_owned())
+                .font(type_::MENU)
+                .color(look.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .truncate(),
+        )
+        .on_press(press)
+}
+
 /// A header button: `icon` on its key, as the iced toolbar drew it, named
 /// `label` (its tip and what a screen reader says), lit while its panel is
 /// open, and what it does.
-fn tool(
+fn button(
     w: &Window,
     key: &'static str,
     icon: &'static Icon,
@@ -63,7 +101,7 @@ fn search_label(w: &Window, room: &ChatRoom) -> String {
 }
 
 /// The call buttons of a DM or group: join or start the voice call, and
-/// start one with video.
+/// start one with video. On a phone they stay in the bar, as Discord's do.
 fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
     let state = w.client.state();
     let here = state.voice.room.as_deref() == Some(room.id.as_str());
@@ -78,7 +116,7 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
     } else {
         tr("Start Voice Call")
     };
-    out.push(tool(
+    out.push(w.tapped(button(
         w,
         "conversation/call",
         &icons::PHONE,
@@ -89,12 +127,12 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
                 w.dispatch(Action::RequestJoinVoice(id.clone()));
             }
         },
-    ));
+    )));
     // No camera on a phone yet.
     let camera = !cfg!(any(target_os = "android", target_os = "ios"));
     if !going && camera {
         let id = room.id.clone();
-        out.push(tool(
+        out.push(w.tapped(button(
             w,
             "conversation/video",
             &icons::VIDEO,
@@ -105,7 +143,7 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
                     w.dispatch(Action::StartVideoCall(id.clone()));
                 }
             },
-        ));
+        )));
     }
 }
 
@@ -226,7 +264,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             move |w, _| w.dispatch(Action::ShowVoiceChat(!chat_open)),
         ));
     }
-    calls(w, room, &mut tools);
+    let mut called = Vec::new();
+    calls(w, room, &mut called);
+    if !w.compact() {
+        tools.append(&mut called);
+    }
     if state.threads_channel().is_some() {
         let open = state.thread_list().is_some();
         tools.push(tool(
@@ -258,7 +300,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             },
             label,
             bell_open,
-            |w, _| w.areas.messages.bell = !w.areas.messages.bell,
+            |w, _| {
+                w.areas.messages.bell = !w.areas.messages.bell;
+                // A phone's sheet makes way for the bell's own.
+                w.mobile.more_open = false;
+            },
         ));
     }
     if offers_pins(room) {
@@ -350,7 +396,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     // The compact layout shows the name beside Back, and the buttons in the
     // sheet that More opens.
     let title = w.compact().then(|| name.clone());
-    let mut header = if title.is_some() {
+    let header = if title.is_some() {
         icebreak_rune_kit::mobile::tools(w)
     } else {
         row()
@@ -365,9 +411,6 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             .child(name)
             .child(el().grow(1.0))
     };
-    for button in tools {
-        header = header.child(button);
-    }
     let search = state.search_place().is_some().then(|| {
         let words = search_label(w, room);
         // A trailing action overlays the reserved padding. Replacing the
@@ -425,7 +468,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     } else {
         (search, None)
     };
-    let header = header.children(search);
+    // The sheet's search is over its rows.
+    let header = header
+        .children(sheet_search)
+        .children(tools)
+        .children(search);
     // The title bar holds them while it shows Discord's parts (`view/title_bar.rs`).
     let header = if w.areas.titlebar.parts.get() {
         header
@@ -438,7 +485,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         .into_iter()
         .fold(header, |header, button| header.child(button));
     match title {
-        Some(title) => icebreak_rune_kit::mobile::header(w, title, header.children(sheet_search)),
+        Some(title) => icebreak_rune_kit::mobile::header(w, title, called, header),
         None => header,
     }
 }

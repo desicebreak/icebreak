@@ -2,7 +2,7 @@
 //! in use, whose press opens the list of them under it.
 
 use super::*;
-use rune::{el, row};
+use rune::{ScrollSpec, el, row};
 
 /// The most of the list that shows before it scrolls.
 const TALL: f32 = 300.0;

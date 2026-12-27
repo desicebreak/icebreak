@@ -2,7 +2,7 @@
 //! sections under a Back bar, then the open section's page, whose head has
 //! Back, each across the window. Settings, Server Settings and Channel Settings share it.
 
-use rune::{El, col, row};
+use rune::{El, ScrollSpec, Tx, col, row};
 
 use super::bar;
 use crate::window::Window;
@@ -28,4 +28,26 @@ pub fn sections(w: &Window, key: &str, title: &str, nav: El, right: El, detail: 
     } else {
         screen.child(bar::panel_bar(w, title)).child(page(nav))
     }
+}
+
+/// `list`, the sections, scrolling under `key`: Back from a section's page
+/// finds it where it was left.
+pub fn section_list(key: &'static str, list: El) -> El {
+    col()
+        .key(key)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .on_scroll_offset_state(move |w: &mut Window, at, tx: &mut Tx| {
+            tx.live_only();
+            if std::mem::take(&mut w.mobile.sections_back) {
+                tx.scroll_to_y(key, w.mobile.sections_at);
+            } else {
+                w.mobile.sections_at = at.offset[1];
+            }
+        })
+        .child(list)
 }

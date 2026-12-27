@@ -13,6 +13,7 @@ use rune::{El, col, el, row, text};
 
 use super::{lock_text, members};
 use icebreak_rune_kit::form;
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::{
     look::{Look, type_},
     widgets::{Kind, line, small_button, swatches},
@@ -197,11 +198,10 @@ fn display_tab(
                     .radius(6.0)
                     .fill(look.field)
                     .center()
-                    .child(
-                        text(draft.emoji.clone().unwrap_or_else(|| "★".into()))
-                            .font(type_::ROW)
-                            .color(look.text),
-                    )
+                    .child(match &draft.emoji {
+                        Some(emoji) => text(emoji.clone()).font(type_::ROW).color(look.text),
+                        None => icons::draw(&icons::STAR_FILLED, 18.0, look.secondary),
+                    })
             });
         let has_icon = page.open_role().is_some_and(|r| r.icon.is_some()) || draft.emoji.is_some();
         let mut side = col().grow(1.0).min_w(0.0).gap(8.0);

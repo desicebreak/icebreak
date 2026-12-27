@@ -73,7 +73,7 @@ fn time_row(key: String, label: &'static str, w: &Window) -> El {
         .label(label)
         .focusable(true)
         .w_full()
-        .h(32.0)
+        .h(w.tap(32.0))
         .px(8.0)
         .items_center()
         .radius(4.0)

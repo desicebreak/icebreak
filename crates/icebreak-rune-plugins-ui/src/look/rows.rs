@@ -4,6 +4,7 @@
 //! The place, person and message menus have their own row types; each gives
 //! [`Editable`] so one pass (`edit_rows`) serves them all.
 
+use icebreak_text::i18n::tr;
 use std::borrow::Cow;
 
 use icebreak_app_state::MenuChoice;
@@ -98,7 +99,10 @@ pub fn edit_rows<R: Editable>(
         if let Some(label) = &change.label
             && let Some(name) = overrides.plugins.get(*plugin)
         {
-            rows[at].relabel(label, format!("Renamed by the {} plugin", name.name));
+            rows[at].relabel(
+                label,
+                icebreak_text::i18n::fill(tr("Renamed by the {} plugin"), &[&name.name]),
+            );
         }
         if let Some(place) = &change.place {
             let (anchor, after) = match place {

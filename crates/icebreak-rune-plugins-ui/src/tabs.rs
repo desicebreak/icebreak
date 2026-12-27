@@ -6,7 +6,6 @@
 //! (`tab_select`, `tab_close`, `tab_reorder`, `tab_add`). A right click
 //! opens the plugin's rows on the `tab` menu target.
 
-#[cfg(feature = "plugins")]
 use crate::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::ChatRoom;
@@ -15,6 +14,8 @@ use icebreak_plugins_ui::{
     prefs::{Numbers, StripPlace, Tab, TabStrip},
     ui::{self, PluginName},
 };
+#[cfg(feature = "plugins")]
+use icebreak_text::i18n::tr;
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, el, row, text};
 
 use super::{kit_icons::kit_icon, look::Surface};
@@ -221,7 +222,7 @@ fn tab_view(w: &Window, plugin: &PluginName, strip: &TabStrip, index: usize, tab
         // width as the pointer passes.
         if strip.close_buttons && tab.closable {
             let id = tab.id.clone();
-            let label = format!("Close tab \u{b7} {}", plugin.name);
+            let label = icebreak_text::i18n::fill(tr("Close tab · {}"), &[&plugin.name]);
             inner = inner.child(
                 row()
                     .key(format!("plugin-tab/{}/close", tab.id))
@@ -394,7 +395,7 @@ impl WindowPluginsTabs for Window {
             );
         }
         if strip.add_button {
-            let label = format!("New tab \u{b7} {}", plugin.name);
+            let label = icebreak_text::i18n::fill(tr("New tab · {}"), &[&plugin.name]);
             tabs = tabs.child(
                 row()
                     .key("plugin-tabs/add")

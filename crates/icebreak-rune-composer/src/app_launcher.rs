@@ -61,9 +61,12 @@ pub fn view(w: &Window) -> El {
                 }
             }),
     );
-    let width = w
-        .card_width(picker::MODAL_W)
-        .min((w.mobile.layout().width - 16.0).max(0.0));
+    let room = w.mobile.layout().width;
+    let width = if w.compact() {
+        room
+    } else {
+        picker::MODAL_W.min((room - 16.0).max(0.0))
+    };
     let height = picker::panel_height(w, picker::MODAL_H);
     let card = col()
         .key("composer/apps-panel")

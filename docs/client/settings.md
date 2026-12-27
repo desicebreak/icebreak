@@ -16,10 +16,10 @@ has an icon and label. The section list scrolls independently of the page.
 The open page's groups are listed under its row where it has more than one:
 a press scrolls the page to that group, and the one being read is marked
 (`settings/anchors.rs`; Themes lists none). Pressing a page's row scrolls
-the list to show them.
+the list to show them. A phone's list has the pages alone.
 The title and Close Settings button stay above the page as it scrolls.
 On compact screens the section list and page open separately, the page with
-Back before its title, and Profiles has the card's preview over its form.
+Back before its title in place of Close Settings, and Profiles has the card's preview over its form.
 
 The gear opens the last section used, initially My Account. Voice Settings
 in a device menu opens Voice & Video. Escape closes an open dropdown or

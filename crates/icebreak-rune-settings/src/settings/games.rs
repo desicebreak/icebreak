@@ -316,7 +316,13 @@ fn custom(w: &Window) -> Vec<El> {
                 tr("Browse"),
                 Kind::Plain,
                 |w| {
-                    pick(w, Purpose::Game, "Choose a game", PROGRAMS.to_vec(), false);
+                    pick(
+                        w,
+                        Purpose::Game,
+                        tr("Choose a game"),
+                        PROGRAMS.to_vec(),
+                        false,
+                    );
                 },
             )),
     );
@@ -409,9 +415,9 @@ fn never(w: &Window, scanning: bool) -> Vec<El> {
                 },
             ));
         let hint = if entry.on {
-            "Hidden: never shown as a game"
+            tr("Hidden: never shown as a game")
         } else {
-            "Allowed: shown as a game while it runs"
+            tr("Allowed: shown as a game while it runs")
         };
         rows.push(form::line_row(
             w,
@@ -442,7 +448,7 @@ fn never(w: &Window, scanning: bool) -> Vec<El> {
                     pick(
                         w,
                         Purpose::NeverGame,
-                        "Choose a program never shown as a game",
+                        tr("Choose a program never shown as a game"),
                         PROGRAMS.to_vec(),
                         false,
                     );
@@ -519,7 +525,7 @@ fn never(w: &Window, scanning: bool) -> Vec<El> {
     if !scanning {
         rows.push(form::note(
             w,
-            "Choose from detected games lists the programs Icebreak takes for games while Share the game you play is on.",
+            tr("Choose from detected games lists the programs Icebreak takes for games while Share the game you play is on."),
         ));
     }
     rows

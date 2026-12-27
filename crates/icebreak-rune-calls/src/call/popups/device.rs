@@ -5,6 +5,7 @@ use icebreak_app_state::Action;
 use icebreak_audio::{meter::InputMeter, noise::Suppressor, volume::MAX_PERCENT};
 use icebreak_model::voice::Command;
 use icebreak_model::voice::{Device, NAMED};
+pub use icebreak_rune_kit::device_menu::device_label;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -50,13 +51,6 @@ pub fn device_rows(devices: &[Device], chosen: Option<&str>) -> (Vec<String>, Op
         ),
     };
     (rows, index)
-}
-
-pub fn device_label(name: &str) -> String {
-    match name.strip_prefix("default: ") {
-        Some(device) => i18n::fill(tr("Default ({})"), &[&device]),
-        None => name.to_owned(),
-    }
 }
 
 /// A device menu's volume: how loud calls send the microphone or play,

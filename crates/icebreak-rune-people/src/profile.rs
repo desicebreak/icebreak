@@ -14,11 +14,14 @@ use super::{
     profile_head::{names, roles, top},
     profile_tabs::{first_activity_card, voice_card},
 };
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{
+    look::{Look, type_},
+    window::Window,
+};
 use icebreak_rune_kit::{
     profile_look::friends_since,
     status_text,
-    widgets::{Kind, button, initials, server_icon, small_button},
+    widgets::{Kind, initials, server_icon, small_button},
 };
 
 /// What they say they're up to; none for a line about something they're
@@ -116,7 +119,8 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
         details = body(w, profile, view, details);
     }
     details = details.children(connections(w, profile));
-    if !view.large {
+    // One shares every server with oneself, so Discord lists none there.
+    if !view.large && state.discord().user.as_deref() != Some(profile.id.as_str()) {
         details = shared(w, profile, details);
     }
     if let Some(extra_section) = icebreak_rune_plugins_ui::plugin_profile_section(w, &profile.id) {
@@ -151,29 +155,18 @@ pub fn view(w: &Window, view: &ProfileView) -> El {
         .min_h(0.0)
         .fill(look.sidebar)
         .child(
-            row()
-                .w_full()
-                .h(48.0)
-                .px(12.0)
-                .items_center()
-                .children(w.back_lead())
+            w.panel_head()
                 .child(
                     text(tr("Profile"))
                         .font(type_::TITLE)
                         .color(look.text)
                         .grow(1.0),
                 )
-                .child(button(
-                    look,
-                    "profile/close",
-                    tr("Close"),
-                    Kind::Plain,
-                    Some(|w| {
-                        w.save_profile_note();
-                        w.profile_confirm = None;
-                        w.dispatch(Action::CloseProfile);
-                    }),
-                )),
+                .children(w.panel_close("profile/close", tr("Close"), |w| {
+                    w.save_profile_note();
+                    w.profile_confirm = None;
+                    w.dispatch(Action::CloseProfile);
+                })),
         )
         .child(
             col()
@@ -188,6 +181,15 @@ pub fn view(w: &Window, view: &ProfileView) -> El {
         )
 }
 
+/// A heading, its lines to follow, apart from what's over it.
+fn section(look: &Look, title: &str) -> El {
+    col()
+        .w_full()
+        .pt(6.0)
+        .gap(6.0)
+        .child(text(title).font(type_::HEADING).color(look.muted))
+}
+
 fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> El {
     let look = &w.look;
     if let Some(card) = first_activity_card(w, profile) {
@@ -197,13 +199,9 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
         details = details.child(bio(w, profile, view.large));
     }
     if profile.created.is_some() || profile.joined.is_some() {
-        details = details.child(
-            text(tr("Member Since"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        );
+        let mut since = section(look, tr("Member Since"));
         if let Some(created) = &profile.created {
-            details = details.child(text(created).font(type_::ROW).color(look.text));
+            since = since.child(text(created).font(type_::ROW).color(look.text));
         }
         if let Some(joined) = &profile.joined {
             let line = if profile.server_name.is_empty() {
@@ -211,23 +209,19 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
             } else {
                 format!("{} — {joined}", profile.server_name)
             };
-            details = details.child(text(line).font(type_::SMALL).color(look.secondary).wrap());
+            since = since.child(text(line).font(type_::SMALL).color(look.secondary).wrap());
         }
+        details = details.child(since);
     }
     let since = friends_since(w.client.state(), profile);
     if view.large && !since.is_empty() {
-        details = details
-            .child(
-                text(tr("Friends Since"))
-                    .font(type_::HEADING)
-                    .color(look.muted),
-            )
-            .child(text(since).font(type_::SMALL).color(look.secondary));
+        details = details.child(
+            section(look, tr("Friends Since"))
+                .child(text(since).font(type_::SMALL).color(look.secondary)),
+        );
     }
     if let Some(roles) = roles(w, profile) {
-        details = details
-            .child(text(tr("Roles")).font(type_::HEADING).color(look.muted))
-            .child(roles);
+        details = details.child(section(look, tr("Roles")).child(roles));
     }
     details
 }
@@ -238,11 +232,7 @@ pub(super) fn connections(w: &Window, profile: &Profile) -> Option<El> {
         return None;
     }
     let look = &w.look;
-    let mut list = col().w_full().gap(8.0).child(
-        text(tr("Connections"))
-            .font(type_::HEADING)
-            .color(look.muted),
-    );
+    let mut list = section(look, tr("Connections"));
     for conn in &profile.connections {
         let mut words = col().grow(1.0).min_w(0.0).child(
             text(&conn.name)
@@ -286,23 +276,19 @@ pub(super) fn connections(w: &Window, profile: &Profile) -> Option<El> {
 fn shared(w: &Window, profile: &Profile, mut details: El) -> El {
     let look = &w.look;
     if !profile.servers.is_empty() {
-        details = details.child(
-            text(tr("Mutual Servers"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        );
+        let mut list = section(look, tr("Mutual Servers")).gap(2.0);
         for server in &profile.servers {
             let id = server.id.clone();
             let icon = server_icon(w, server.icon.as_deref(), &server.name, 22.0);
-            details = details.child(
+            list = list.child(
                 row()
                     .key(format!("profile/server/{}", server.id))
                     .role("button")
                     .label(&server.name)
                     .focusable(true)
                     .w_full()
+                    .min_h(w.tap(30.0))
                     .px(6.0)
-                    .py(4.0)
                     .gap(8.0)
                     .items_center()
                     .radius(6.0)
@@ -322,27 +308,24 @@ fn shared(w: &Window, profile: &Profile, mut details: El) -> El {
                     }),
             );
         }
+        details = details.child(list);
     }
     if !profile.friends.is_empty() {
-        details = details.child(
-            text(tr("Mutual Friends"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        );
+        let mut list = section(look, tr("Mutual Friends")).gap(2.0);
         for friend in &profile.friends {
             let id = friend.id.clone();
             let icon = w
                 .icon(friend.avatar.as_deref(), 22.0, 11.0)
                 .unwrap_or_else(|| initials(look, &friend.name, 22.0));
-            details = details.child(
+            list = list.child(
                 row()
                     .key(format!("profile/friend/{}", friend.id))
                     .role("button")
                     .label(&friend.name)
                     .focusable(true)
                     .w_full()
+                    .min_h(w.tap(30.0))
                     .px(6.0)
-                    .py(4.0)
                     .gap(8.0)
                     .items_center()
                     .radius(6.0)
@@ -362,6 +345,7 @@ fn shared(w: &Window, profile: &Profile, mut details: El) -> El {
                     }),
             );
         }
+        details = details.child(list);
     }
     details
 }

@@ -71,6 +71,22 @@ pub fn play_mark() -> El {
         .child(crate::icons::draw(&crate::icons::PLAY, 28.0, rgb(0xffffff)))
 }
 
+/// How wide a menu is at most.
+const MENU_WIDEST: f32 = 320.0;
+
+/// How wide a menu of `rows` is, `least` or more: as its longest label needs,
+/// each given with the room its row's icon and mark take beside it.
+pub fn menu_width<'a>(least: f32, rows: impl IntoIterator<Item = (&'a str, f32)>) -> f32 {
+    rows.into_iter()
+        .map(|(label, beside)| {
+            // The menu's own padding and border, and the row's.
+            rune::text::measure(label, &[], type_::CONTEXT, None).0 + beside + 34.0
+        })
+        .fold(least, f32::max)
+        .min(MENU_WIDEST)
+        .ceil()
+}
+
 /// Rune sizes the outer menu to the room beside its anchor. Only the
 /// viewport shrinks, leaving every action at its natural height.
 pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {

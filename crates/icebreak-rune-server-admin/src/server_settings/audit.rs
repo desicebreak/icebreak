@@ -76,11 +76,14 @@ pub fn audit_log(w: &Window, page: &AuditLogPage) -> El {
         !fetching,
     );
     let filter = |label: &str, dropdown: El| {
-        col()
-            .w(220.0)
-            .gap(4.0)
-            .child(form::heading(look, label))
-            .child(dropdown)
+        let filter = col().gap(4.0);
+        if w.compact() {
+            filter.grow(1.0).w(0.0)
+        } else {
+            filter.w(220.0)
+        }
+        .child(form::heading(look, label))
+        .child(dropdown)
     };
     let mut parts = col().w_full().gap(14.0).child(
         row()
@@ -174,7 +177,7 @@ fn audit_row(w: &Window, page: &AuditLogPage, index: usize, now: u64) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .gap(2.0)
-                .child(words(look, &entry.title, look.secondary, now))
+                .child(words(look, &entry.title, look.secondary, now).w_full())
                 .child(text(time).font(type_::SMALL).color(look.muted)),
         );
     if expandable {
@@ -214,7 +217,11 @@ fn audit_row(w: &Window, page: &AuditLogPage, index: usize, now: u64) -> El {
                             .font(type_::NAME)
                             .color(colour),
                     )
-                    .child(words(look, &line.words, look.secondary, now)),
+                    .child(
+                        words(look, &line.words, look.secondary, now)
+                            .grow(1.0)
+                            .min_w(0.0),
+                    ),
             );
             for item in &line.items {
                 lines = lines.child(
@@ -253,10 +260,5 @@ fn words(look: &Look, sentence: &AuditWords, ink: rune::Color, now: u64) -> El {
         }
         whole.push_str(&part);
     }
-    rich(whole, spans)
-        .font(type_::ROW)
-        .color(ink)
-        .grow(1.0)
-        .min_w(0.0)
-        .wrap()
+    rich(whole, spans).font(type_::ROW).color(ink).wrap()
 }

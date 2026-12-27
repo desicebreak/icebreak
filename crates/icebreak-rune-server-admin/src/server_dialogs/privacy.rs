@@ -67,9 +67,9 @@ pub fn privacy_modal(w: &Window, dialog: &ServerPrivacyDialog) -> El {
             look,
             "privacy/activity-status",
             tr("Share my activity"),
-            Some(
+            Some(tr(
                 "Share activity information from games and connected apps I use, including when and how I engage.",
-            ),
+            )),
             privacy.activity_status,
             ready.then(|| {
                 let next = ServerPrivacy {

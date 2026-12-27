@@ -360,7 +360,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
             draft.duration == idx,
         )
     });
-    let durations = segments::wide(look, durations, |w, idx| {
+    let durations = segments::wide(w, durations, |w, idx| {
         w.dispatch(Action::EditPoll(PollEdit::Duration(idx)));
     });
 

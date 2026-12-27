@@ -15,7 +15,7 @@ use rune::{El, ScrollSpec, col, el, row, text, text_input};
 use super::{EditorUi, actions::own_actions, core, form, styles, tags::tag_picker, too_long};
 use icebreak_rune_kit::{
     form as kit_form,
-    look::{Look, rgb, type_},
+    look::{Look, type_},
     profile_kit::{self, modal},
     widgets::{Kind, small_button},
     window::Window,
@@ -84,13 +84,12 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
         .flatten()
         .or_else(|| core.profile.as_ref().and_then(|profile| profile.accent))
         .or_else(|| own.and_then(|own| own.accent));
-    let ground = core
-        .theme()
-        .ok()
-        .flatten()
-        .map(|theme| theme[0])
-        .or(accent)
-        .map_or(look.active, rgb);
+    let avatar = core
+        .profile
+        .as_ref()
+        .and_then(|profile| profile.avatar.as_deref())
+        .or_else(|| own.and_then(|own| own.avatar.as_deref()));
+    let ground = w.banner_ground(core.theme().ok().flatten(), accent, avatar);
     let banner = super::picture(
         w,
         core,

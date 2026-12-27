@@ -34,7 +34,7 @@ pub fn view(w: &Window, members: bool, roster: Option<El>) -> El {
             .center()
             .fill(look.chat)
             .child(
-                text("Pick a conversation")
+                text(tr("Pick a conversation"))
                     .font(type_::TITLE)
                     .color(look.muted),
             );

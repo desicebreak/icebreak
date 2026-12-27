@@ -347,7 +347,7 @@ pub(super) fn choice(
     current: Option<usize>,
     pick: impl Fn(&mut Window, usize) + Clone + 'static,
 ) -> El {
-    segments::bar(&w.look, choices(id, options, current), pick)
+    segments::bar(w, choices(id, options, current), pick)
 }
 
 /// A [`choice`] on a line of its own, its options sharing the width.
@@ -358,7 +358,7 @@ pub(super) fn choice_wide(
     current: Option<usize>,
     pick: impl Fn(&mut Window, usize) + Clone + 'static,
 ) -> El {
-    segments::wide(&w.look, choices(id, options, current), pick)
+    segments::wide(w, choices(id, options, current), pick)
 }
 
 fn choices(id: &str, options: &[&str], current: Option<usize>) -> impl Iterator<Item = Segment> {

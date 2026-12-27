@@ -229,7 +229,10 @@ fn nav(w: &Window, core: &ChannelSettingsScreen) -> El {
             }),
         );
     }
-    sheet::sidebar(w).key("channel-settings/nav").child(list)
+    sheet::sidebar(w).child(icebreak_rune_kit::mobile::section_list(
+        "channel-settings/nav",
+        list,
+    ))
 }
 
 fn bar(w: &Window, core: &ChannelSettingsScreen) -> El {

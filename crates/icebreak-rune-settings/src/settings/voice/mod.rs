@@ -203,12 +203,12 @@ fn input_card(w: &Window) -> El {
         form::line_row(
             w,
             "settings/deafen-on-join",
-            "Join calls deafened",
+            tr("Join calls deafened"),
             "",
             Some(form::pill(w, deafen)),
         )
         .role("button")
-        .label("Join calls deafened")
+        .label(tr("Join calls deafened"))
         .focusable(true)
         .hover(w.look.hover)
         .on_press(move |w: &mut Window| w.prefs.set_deafen_on_join(!deafen)),

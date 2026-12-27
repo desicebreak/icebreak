@@ -3,6 +3,7 @@ use super::*;
 use icebreak_app_state::{OverlayAction, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
 use icebreak_rune_people::members::tag_chip;
+use icebreak_text::i18n::tr;
 use icebreak_text::i18n::trn;
 
 pub(super) fn navigation(w: &Window) -> El {
@@ -88,7 +89,7 @@ pub(super) fn navigation(w: &Window) -> El {
                     row()
                         .key("dm/new")
                         .role("button")
-                        .label("New DM")
+                        .label(tr("New DM"))
                         .focusable(true)
                         .size(24., 24.)
                         .center()

@@ -69,15 +69,14 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
         .key("pins")
         .w(w.side(WIDTH))
         .min_h(0.0)
-        .fill(look.raised)
+        .fill(if w.compact() {
+            look.sidebar
+        } else {
+            look.raised
+        })
         .child(
-            row()
-                .w_full()
-                .h(56.0)
-                .px(12.0)
-                .items_center()
-                .gap(8.0)
-                .children(w.back_lead())
+            w.panel_head()
+                .min_h(if w.compact() { 0.0 } else { 56.0 })
                 .child(icons::draw(&icons::PIN, 24.0, look.secondary))
                 .child(
                     text(tr("Pinned Messages"))
@@ -234,11 +233,19 @@ pub fn search(w: &Window, search: &Search) -> El {
         .py(8.0)
         .gap(4.0)
         .items_center()
-        .child(sort_btn("search/sort-new", "Newest", SearchSort::Newest))
-        .child(sort_btn("search/sort-old", "Oldest", SearchSort::Oldest))
+        .child(sort_btn(
+            "search/sort-new",
+            tr("Newest"),
+            SearchSort::Newest,
+        ))
+        .child(sort_btn(
+            "search/sort-old",
+            tr("Oldest"),
+            SearchSort::Oldest,
+        ))
         .child(sort_btn(
             "search/sort-rel",
-            "Most Relevant",
+            tr("Most Relevant"),
             SearchSort::Relevant,
         ))
         .child(el().grow(1.0))
@@ -278,12 +285,7 @@ pub fn search(w: &Window, search: &Search) -> El {
             if under != Some(place) {
                 under = Some(place);
                 body = body.children(match &hit.thread {
-                    Some((name, _)) => Some(
-                        text(format!("#{name}"))
-                            .font(type_::HEADING)
-                            .color(look.text)
-                            .truncate(),
-                    ),
+                    Some((name, _)) => places.heading_of(w, &hit.room, Some(name)),
                     None => places.heading(w, &hit.room),
                 });
             }
@@ -331,12 +333,7 @@ pub fn search(w: &Window, search: &Search) -> El {
         .min_h(0.0)
         .fill(look.sidebar)
         .child(
-            row()
-                .w_full()
-                .h(48.0)
-                .px(12.0)
-                .items_center()
-                .children(w.back_lead())
+            w.panel_head()
                 .child(
                     text(tr("Search Results"))
                         .font(type_::TITLE)
@@ -344,17 +341,10 @@ pub fn search(w: &Window, search: &Search) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(icons::icon_button(
-                    look,
-                    "search/close",
-                    &icons::X,
-                    tr("Close search"),
-                    Kind::Plain,
-                    |w| {
-                        w.search_input.replace_text(String::new());
-                        w.dispatch(Action::Place(PlaceAction::Search(String::new())));
-                    },
-                )),
+                .children(w.panel_close("search/close", tr("Close search"), |w| {
+                    w.search_input.replace_text(String::new());
+                    w.dispatch(Action::Place(PlaceAction::Search(String::new())));
+                })),
         )
         .child(line(look))
         .child(sorts)

@@ -32,7 +32,7 @@ use icebreak_app_state::{
 };
 use icebreak_protocol::chat::SettingsSection;
 use icebreak_text::i18n::{self, tr};
-use rune::{El, ScrollSpec, col, row, text};
+use rune::{El, col, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
 use icebreak_rune_kit::{
@@ -251,17 +251,10 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
             ),
         );
     }
-    sheet::sidebar(w).child(
-        col()
-            .key("server-settings/nav")
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .scroll(ScrollSpec {
-                stick_bottom: false,
-            })
-            .child(list),
-    )
+    sheet::sidebar(w).child(icebreak_rune_kit::mobile::section_list(
+        "server-settings/nav",
+        list,
+    ))
 }
 
 /// Discord's bar: Reset and Save Changes, redder each time leaving was

@@ -11,6 +11,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_plugins_ui::prefs::{Fold, FoldPane};
+use icebreak_text::i18n::tr;
 use rune::{Curve, Easing, El, Shadow, el, row};
 
 use super::sliver;
@@ -278,7 +279,7 @@ fn watch(panel: El, pane: FoldPane, fold: &Fold) -> El {
 /// taking its room, Unpin lets it fold again.
 fn pin(w: &Window, pane: FoldPane, pinned: bool, full: f32) -> El {
     let look = &w.look;
-    let words = if pinned { "Unpin" } else { "Pin open" };
+    let words = if pinned { tr("Unpin") } else { tr("Pin open") };
     let face = match kit_icon(if pinned { "pin-off" } else { "pin" }) {
         Some(icon) => rune::icon(icon, 16.0).color(look.secondary),
         None => el().size(16.0, 16.0),

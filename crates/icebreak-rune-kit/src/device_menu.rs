@@ -3,10 +3,10 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::voice::{Command, Device};
-use icebreak_text::i18n::tr;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
-use crate::{icons, look::type_, ui::settings::Section, window::Window};
+use crate::{icons, look::type_, mobile, ui::settings::Section, window::Window};
 
 pub trait WindowDeviceMenu {
     /// The input or output menu opens, or closes when it's open.
@@ -46,7 +46,7 @@ pub fn overlay(w: &Window) -> Option<El> {
         .or_else(|| {
             devices
                 .iter()
-                .find(|device| device.name.starts_with("default: "))
+                .find(|device| device.name.starts_with(DEFAULT))
         })
         .map(|device| device.id.as_str());
     if used.is_none() {
@@ -88,7 +88,7 @@ pub fn overlay(w: &Window) -> Option<El> {
         .label(tr("Voice Settings"))
         .focusable(true)
         .w_full()
-        .h(36.0)
+        .h(w.tap(36.0))
         .px(10.0)
         .items_center()
         .radius(4.0)
@@ -106,13 +106,8 @@ pub fn overlay(w: &Window) -> Option<El> {
         .child(icons::draw(&icons::SETTINGS, 16.0, look.secondary));
     let menu = col()
         .key("account/device-menu")
-        .w(280.0)
-        .max_h(360.0)
         .padding(8.0)
         .gap(4.0)
-        .radius(8.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line)
         .child(
             text(title)
                 .font(type_::HEADING)
@@ -133,6 +128,20 @@ pub fn overlay(w: &Window) -> Option<El> {
         )
         .child(el().w_full().h(1.0).fill(look.line))
         .child(settings);
+    if w.compact() {
+        return Some(mobile::bottom_sheet(
+            w,
+            "account/device-sheet",
+            menu.w_full(),
+            |w| w.areas.profile.device_menu = None,
+        ));
+    }
+    let menu = menu
+        .w(280.0)
+        .max_h(360.0)
+        .radius(8.0)
+        .fill(look.sidebar)
+        .border(1.0, look.line);
     Some(
         el().key("account/device-layer")
             .absolute(0.0, 0.0)
@@ -148,16 +157,29 @@ pub fn overlay(w: &Window) -> Option<El> {
     )
 }
 
+/// How the system's sound service names what it uses itself.
+const DEFAULT: &str = "default: ";
+
+/// A device as its row names it, the system's own as Discord's "Default".
+pub fn device_label(name: &str) -> String {
+    match name.strip_prefix(DEFAULT) {
+        Some(device) => i18n::fill(tr("Default ({})"), &[&device]),
+        None => name.to_owned(),
+    }
+}
+
 /// A device's row: its name, over two lines when it's long, and a tick on
 /// the one in use.
 fn choice(w: &Window, key: String, name: &str, on: bool) -> El {
     let look = &w.look;
+    let name = device_label(name);
     row()
         .key(key)
         .role("button")
-        .label(name)
+        .label(name.as_str())
         .focusable(true)
         .w_full()
+        .min_h(w.tap(0.0))
         .px(10.0)
         .py(8.0)
         .gap(8.0)
@@ -165,7 +187,7 @@ fn choice(w: &Window, key: String, name: &str, on: bool) -> El {
         .radius(4.0)
         .hover(look.hover)
         .child(
-            text(name.to_owned())
+            text(name)
                 .font(type_::ROW)
                 .color(look.text)
                 .grow(1.0)

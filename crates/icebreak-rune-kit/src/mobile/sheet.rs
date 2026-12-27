@@ -5,6 +5,9 @@ use rune::{El, ScrollSpec, col, el};
 
 use crate::{look::rgb, window::Window};
 
+/// The card's corners: its foot meets the window's edge.
+const TOP: [f32; 4] = [12.0, 12.0, 0.0, 0.0];
+
 /// `content` in a sheet from the bottom, keyed `key`; the scrim over the
 /// rest of the window runs `close`. It belongs among the window's overlays,
 /// which the system's bars aren't kept from, so its foot clears them.
@@ -28,7 +31,8 @@ pub fn bottom(w: &Window, key: &str, content: El, close: fn(&mut Window)) -> El 
             col()
                 .w_full()
                 .fill(look.sidebar)
-                .radius(12.0)
+                .corners(TOP)
+                .clip_corners(TOP)
                 .pb(w.mobile.layout().inset[2])
                 .child(
                     col()
@@ -46,6 +50,6 @@ pub fn bottom(w: &Window, key: &str, content: El, close: fn(&mut Window)) -> El 
 
 /// The conversation's actions, in a sheet from the bottom.
 pub fn more(w: &Window, tools: El) -> El {
-    let content = col().w_full().padding(16.0).pb(24.0).child(tools);
+    let content = col().w_full().padding(8.0).child(tools);
     bottom(w, "mobile/sheet", content, |w| w.mobile.more_open = false)
 }

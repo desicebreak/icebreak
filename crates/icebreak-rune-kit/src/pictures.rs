@@ -165,10 +165,12 @@ pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
     changed
 }
 
-struct Shared {
+pub(crate) struct Shared {
     id: u64,
-    bytes: Arc<[u8]>,
+    pub(crate) bytes: Arc<[u8]>,
     handle: OnceLock<Pixels>,
+    /// The colour that stands out most in it, once a banner asked.
+    pub(crate) tone: OnceLock<Option<u32>>,
 }
 
 impl PixelBuffer for Shared {
@@ -183,6 +185,7 @@ pub fn install() {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             bytes: bytes.into(),
             handle: OnceLock::new(),
+            tone: OnceLock::new(),
         })
     });
 }
@@ -328,11 +331,6 @@ impl Window {
                 .size(side, side)
                 .radius(radius),
         )
-    }
-
-    pub fn banner(&self, address: Option<&str>, height: f32) -> Option<El> {
-        let picture = self.client.state().pictures.get(address?)?;
-        Some(image_fit(picture, SurfaceFit::Fill)?.w_full().h(height))
     }
 
     pub fn rail_pictures(&mut self) {

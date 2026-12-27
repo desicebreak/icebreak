@@ -103,7 +103,7 @@ pub fn nav_row(
 }
 
 /// The page's name with Close at its end, over a line. On a phone, where the
-/// page is on its own, Back to the list of pages comes before it.
+/// page is on its own, Back to the list of pages comes before it instead.
 pub fn head(
     w: &Window,
     title: &str,
@@ -133,15 +133,17 @@ pub fn head(
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(icons::ghost_button(
-                    look,
-                    close_key,
-                    &icons::X,
-                    close_label,
-                    (36., 20.),
-                    look.secondary,
-                    Some(close),
-                )),
+                .children((!w.compact()).then(|| {
+                    icons::ghost_button(
+                        look,
+                        close_key,
+                        &icons::X,
+                        close_label,
+                        (36., 20.),
+                        look.secondary,
+                        Some(close),
+                    )
+                })),
         )
         .child(line(look))
 }

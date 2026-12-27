@@ -79,9 +79,9 @@ pub fn dialog(w: &Window) -> Option<El> {
     let linking = accounts.linking(state);
     let mut parts = vec![
         text(if linking {
-            "Logging in to another account will let you easily switch between accounts on this device."
+            tr("Logging in to another account will let you easily switch between accounts on this device.")
         } else {
-            "Switch accounts, sign in, sign out, go wild."
+            tr("Switch accounts, sign in, sign out, go wild.")
         })
         .font(type_::ROW)
         .color(look.secondary)
@@ -93,7 +93,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         parts.push(row().child(button(
             look,
             "accounts/back",
-            "Back",
+            tr("Back"),
             Kind::Plain,
             Some(back),
         )));
@@ -125,7 +125,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         panel(
             look,
             if linking {
-                "Add Account"
+                tr("Add Account")
             } else {
                 tr("Manage Accounts")
             },
@@ -207,7 +207,7 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
             row()
                 .key(format!("accounts/logout/{}", account.id))
                 .role("button")
-                .label("Log out")
+                .label(tr("Log out"))
                 .focusable(true)
                 .w(200.0)
                 .h(36.0)
@@ -219,7 +219,7 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::RemoveAccount(Network::Discord, Some(id.clone())));
                 })
-                .child(text("Log out").font(type_::ROW).color(look.danger)),
+                .child(text(tr("Log out")).font(type_::ROW).color(look.danger)),
         ),
     )
 }

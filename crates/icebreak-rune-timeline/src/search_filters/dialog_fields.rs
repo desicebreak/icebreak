@@ -14,14 +14,6 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-/// Each date row's trash button, as Discord labels it.
-const REMOVE_DATE: [&str; DATES] = [
-    "Remove date filter 1",
-    "Remove date filter 2",
-    "Remove date filter 3",
-    "Remove date filter 4",
-];
-
 /// A box that opens: what it shows, and a chevron.
 pub(super) fn dropbox(w: &Window, key: String, open: bool, shown: El, toggle: Field) -> El {
     let look = &w.look;
@@ -131,7 +123,7 @@ pub(super) fn pinned(w: &Window, filters: &Filters) -> El {
     dropdown(
         w,
         Field::Pinned,
-        &["True", "False"],
+        &[tr("True"), tr("False")],
         filters.pinned.map(|pinned| usize::from(!pinned)),
         Some(tr("ex. True")),
         Event::Pinned,
@@ -144,7 +136,7 @@ pub(super) fn pinned(w: &Window, filters: &Filters) -> El {
 pub(super) fn dates(w: &Window, filters: &Filters) -> El {
     let look = &w.look;
     let mut rows = col().w_full().gap(8.0);
-    let kinds: Vec<&str> = DATE_KINDS.iter().map(|(_, name)| *name).collect();
+    let kinds: Vec<&str> = DATE_KINDS.iter().map(|(_, name)| tr(name)).collect();
     for (index, (filter, day)) in filters.dates.iter().enumerate() {
         let kind = DATE_KINDS
             .iter()
@@ -177,11 +169,11 @@ pub(super) fn dates(w: &Window, filters: &Filters) -> El {
                 .color(look.text),
             Field::Day(index),
         );
-        let label = REMOVE_DATE[index.min(DATES - 1)];
+        let label = icebreak_text::i18n::fill(tr("Remove date filter {}"), &[&(index + 1)]);
         let trash = row()
             .key(format!("search/filters/date/{index}/remove"))
             .role("button")
-            .label(label)
+            .label(label.as_str())
             .help(label)
             .focusable(true)
             .size(32.0, 32.0)

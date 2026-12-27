@@ -109,7 +109,9 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
                 .truncate(),
         );
     }
-    parts = parts.child(head.child(el().w(70.0)));
+    if !w.compact() {
+        parts = parts.child(head.child(el().w(70.0)));
+    }
     let mut list = col().key("server-settings/invites").w_full().gap(2.0);
     for invite in &page.invites {
         list = list.child(invite_row(w, invite, paused, now));
@@ -118,7 +120,8 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
 }
 
 /// An invite: who made it and to where, its code, uses, countdown, and
-/// Revoke.
+/// Revoke. A phone's row has the code under the name, by the channel, and
+/// no uses.
 fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
     let look = &w.look;
     let alpha = if paused { 0.5 } else { 1.0 };
@@ -143,6 +146,17 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
             .truncate()
     };
     let code = invite.code.clone();
+    let place = if w.compact() {
+        format!("{} · {}", invite.channel, invite.code)
+    } else {
+        invite.channel.clone()
+    };
+    let ends = cell(countdown(invite.expires, now), 1.5);
+    let cells = if w.compact() {
+        vec![ends]
+    } else {
+        vec![cell(invite.code.clone(), 2.0), cell(uses, 1.0), ends]
+    };
     row()
         .key(format!("server-settings/invite/{}", invite.code))
         .w_full()
@@ -177,16 +191,14 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
                                 .truncate(),
                         )
                         .child(
-                            text(invite.channel.clone())
+                            text(place)
                                 .font(type_::SMALL)
                                 .color(look.secondary.alpha(alpha))
                                 .truncate(),
                         ),
                 ),
         )
-        .child(cell(invite.code.clone(), 2.0))
-        .child(cell(uses, 1.0))
-        .child(cell(countdown(invite.expires, now), 1.5))
+        .children(cells)
         .child(small_button(
             look,
             format!("server-settings/invite/{}/revoke", invite.code),

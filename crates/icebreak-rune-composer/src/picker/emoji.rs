@@ -288,7 +288,7 @@ fn custom_tile(
     if e.usable {
         button = button.on_press(move |w: &mut Window, tx: &mut Tx| w.pick_emoji(&key, tx));
     } else {
-        button = button.child(text("🔒").absolute(0., 0.));
+        button = button.child(super::locked(look).absolute(0., 0.));
     }
     let id = e.id.clone();
     let star = grid::favorite(

@@ -220,7 +220,7 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
                 ),
             ),
             form::segments(
-                look,
+                w,
                 "server-settings/notifications",
                 &[tr("All Messages"), tr("Only @mentions")],
                 usize::from(page.default_notifications.min(1)),

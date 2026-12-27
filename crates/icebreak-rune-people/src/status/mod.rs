@@ -86,7 +86,7 @@ fn menu_row(w: &Window, key: &str, label: &str, press: impl Fn(&mut Window) + 's
         .label(label)
         .focusable(true)
         .w_full()
-        .h(ROW)
+        .h(w.tap(ROW))
         .px(8.0)
         .items_center()
         .radius(4.0)
@@ -169,9 +169,11 @@ fn header(w: &Window) -> El {
         .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
     let profile = state.discord().profile.as_deref();
-    let ground = profile
-        .and_then(|profile| profile.accent.or(profile.theme.map(|theme| theme[0])))
-        .map_or(look.active, rgb);
+    let ground = w.banner_ground(
+        profile.and_then(|profile| profile.theme),
+        profile.and_then(|profile| profile.accent),
+        state.discord().avatar.as_deref(),
+    );
     let banner = profile
         .and_then(|profile| w.banner(profile.banner.as_deref(), 72.0))
         .unwrap_or_else(|| el().w_full().h(72.0).fill(ground));
@@ -245,7 +247,8 @@ fn playing_card(w: &Window, playing: &Playing) -> El {
         .child(lines)
 }
 
-/// The popover and its layer, over the sidebar's foot.
+/// The popover and its layer, over the sidebar's foot; on a phone a sheet from
+/// the bottom.
 pub fn popover(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -285,7 +288,7 @@ pub fn popover(w: &Window) -> El {
                 .label(presence_label(status))
                 .focusable(true)
                 .w_full()
-                .h(ROW)
+                .h(w.tap(ROW))
                 .px(8.0)
                 .gap(8.0)
                 .items_center()
@@ -348,7 +351,7 @@ pub fn popover(w: &Window) -> El {
                     .label(tr("Switch Accounts"))
                     .focusable(true)
                     .w_full()
-                    .h(ROW)
+                    .h(w.tap(ROW))
                     .px(8.0)
                     .items_center()
                     .radius(4.0)
@@ -394,6 +397,16 @@ pub fn popover(w: &Window) -> El {
     ));
 
     body = body.child(group(w, first)).child(group(w, second));
+    if w.compact() {
+        let list = col()
+            .key("account/popover")
+            .w_full()
+            .child(header(w))
+            .child(body);
+        return icebreak_rune_kit::mobile::bottom_sheet(w, "account/popover-sheet", list, |w| {
+            w.account_ui.open = false;
+        });
+    }
     let card = col()
         .key("account/popover")
         .w(POPOVER)
@@ -457,7 +470,7 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
             .label(account.label())
             .focusable(true)
             .w_full()
-            .h(ROW)
+            .h(w.tap(ROW))
             .px(8.0)
             .gap(8.0)
             .items_center()

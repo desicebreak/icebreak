@@ -290,7 +290,7 @@ impl Window {
                 .map(|handle| {
                     staging.path_of(handle).map_err(|error| {
                         tracing::warn!(%error, name = handle.name(), "could not read the chosen file");
-                        format!("Icebreak could not read {}.", handle.name())
+                        fill(tr("Icebreak could not read {}."), &[&handle.name()])
                     })
                 })
                 .collect();

@@ -44,6 +44,10 @@ pub struct Mobile {
     pub more_open: bool,
     /// A settings screen shows a section's page, not its list of sections.
     pub detail: bool,
+    /// How far down the list of sections was, and whether Back has just
+    /// returned to it.
+    pub sections_at: f32,
+    pub sections_back: bool,
     /// The conversation header's actions, as this frame's view built them,
     /// for the sheet that shows them.
     pub tools: RefCell<Option<El>>,
@@ -61,6 +65,8 @@ impl Default for Mobile {
             swipe: Default::default(),
             more_open: false,
             detail: false,
+            sections_at: 0.0,
+            sections_back: false,
             tools: Default::default(),
             layout: Default::default(),
             bars_dark: None,

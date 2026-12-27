@@ -41,9 +41,9 @@ pub use suggest::{channels, people};
 pub const DATES: usize = 4;
 /// The kinds of date row, as Discord's dropdown names them.
 pub const DATE_KINDS: [(Filter, &str); 3] = [
-    (Filter::Before, "Before"),
-    (Filter::After, "After"),
-    (Filter::During, "During"),
+    (Filter::Before, icebreak_text::i18n::later("Before")),
+    (Filter::After, icebreak_text::i18n::later("After")),
+    (Filter::During, icebreak_text::i18n::later("During")),
 ];
 
 /// Whether the box's search is in a server, where `in:` is a filter.

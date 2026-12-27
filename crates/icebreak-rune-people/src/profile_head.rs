@@ -37,9 +37,11 @@ pub(super) fn top(
     let picture = w
         .banner(profile.banner.as_deref(), banner)
         .unwrap_or_else(|| {
-            el().w_full()
-                .h(banner)
-                .fill(profile.accent.map_or(look.accent, rgb))
+            el().w_full().h(banner).fill(w.banner_ground(
+                profile.theme,
+                profile.accent,
+                profile.avatar.as_deref(),
+            ))
         });
     let ring = side + 2.0 * RING;
     let face = row()

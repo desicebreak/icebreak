@@ -79,30 +79,18 @@ impl WindowInbox for Window {
 pub fn panel(w: &Window) -> El {
     let look = &w.look;
     let tab = w.inbox_ui.tab;
-    let header = row()
-        .w_full()
-        .h(48.0)
-        .px(12.0)
-        .items_center()
-        .children(w.back_lead())
-        .gap(6.0)
+    let header = w
+        .panel_head()
         .child(text(tr("Inbox")).font(type_::TITLE).color(look.text))
         .child(el().grow(1.0))
         .child(head_buttons(w, tab))
-        .child(icons::icon_button(
-            look,
-            "inbox/close",
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            |w| {
-                w.close_inbox();
-            },
-        ));
+        .children(w.panel_close("inbox/close", tr("Close"), |w| {
+            w.close_inbox();
+        }));
     const TABS: [InboxTab; 3] = [InboxTab::Unreads, InboxTab::Mentions, InboxTab::ForLater];
     let segment = |own: InboxTab, key: &str, label: &str| Segment::new(key, label, own == tab);
     let tabs = row().w_full().px(12.0).pb(8.0).child(segments::wide(
-        look,
+        w,
         [
             segment(TABS[0], "inbox/tab-unreads", tr("Unreads")),
             segment(TABS[1], "inbox/tab-mentions", tr("Mentions")),
@@ -163,7 +151,7 @@ fn mentions_body(w: &Window) -> El {
         .child(small_button(
             look,
             "inbox/filter-roles",
-            "Roles",
+            tr("Roles"),
             if ui.mentions_roles {
                 Kind::Primary
             } else {
@@ -177,7 +165,7 @@ fn mentions_body(w: &Window) -> El {
         .child(small_button(
             look,
             "inbox/filter-server",
-            "This Server",
+            tr("This Server"),
             if ui.mentions_server_only {
                 Kind::Primary
             } else {

@@ -3,6 +3,7 @@
 //! dialogs are (`dialogs.rs`).
 
 use icebreak_app_plugins::{OpenAsk, SaveAsk, hold_opened};
+use icebreak_text::i18n::tr;
 use rune::{FileHandleResult, Tx};
 
 use crate::{dialogs::options, pump::Inbound, window::Window};
@@ -11,7 +12,10 @@ use crate::{dialogs::options, pump::Inbound, window::Window};
 /// `Inbound::PluginSaved` reports back. Only the file's name ever returns to
 /// core.
 pub fn show_save(ask: SaveAsk, tx: &mut Tx) {
-    let mut options = options(&format!("Save file from {}", ask.plugin_name));
+    let mut options = options(&icebreak_text::i18n::fill(
+        tr("Save file from {}"),
+        &[&ask.plugin_name],
+    ));
     options.file_name = Some(ask.name.clone());
     tx.pick_save_file(options, move |w: &mut Window, result, _| {
         w.plugin_saved_where(ask, result);
@@ -24,7 +28,7 @@ pub fn show_open(ask: OpenAsk, tx: &mut Tx) {
     let mut options = options(&ask.dialog_title());
     if !ask.extensions.is_empty() {
         let extensions: Vec<&str> = ask.extensions.iter().map(String::as_str).collect();
-        options = options.filter("Allowed files", &extensions);
+        options = options.filter(tr("Allowed files"), &extensions);
     }
     tx.pick_file(options, move |w: &mut Window, result, _| {
         w.plugin_opened_what(ask, result);
@@ -33,7 +37,7 @@ pub fn show_open(ask: OpenAsk, tx: &mut Tx) {
 
 /// A file picker for a local `.js` plugin file.
 pub fn show_file(tx: &mut Tx) {
-    let options = options("Install plugin (.js)").filter("plugin", &["js"]);
+    let options = options(tr("Install plugin (.js)")).filter("plugin", &["js"]);
     tx.pick_file(options, |w: &mut Window, result, _| {
         w.picked_one(result, Inbound::PluginFile);
     });

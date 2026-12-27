@@ -108,6 +108,38 @@ impl Window {
             .then(|| crate::mobile::back(self, "mobile/back"))
     }
 
+    /// A panel's header, its parts to follow. On a phone, where the panel is
+    /// a page, it is laid out as a conversation's, after Back.
+    pub fn panel_head(&self) -> El {
+        if self.compact() {
+            row()
+                .w_full()
+                .h(TAP + 8.0)
+                .pl(4.0)
+                .pr(12.0)
+                .gap(4.0)
+                .items_center()
+                .children(self.back_lead())
+        } else {
+            row().w_full().h(48.0).px(12.0).gap(8.0).items_center()
+        }
+    }
+
+    /// The X that closes a panel, at its header's end. A phone's page has
+    /// Back in its place.
+    pub fn panel_close(&self, key: &str, label: &str, press: fn(&mut Window)) -> Option<El> {
+        (!self.compact()).then(|| {
+            icons::icon_button(
+                &self.look,
+                key,
+                &icons::X,
+                label,
+                crate::widgets::Kind::Plain,
+                press,
+            )
+        })
+    }
+
     /// `desktop` points on the desktop, and a finger's 44 on a phone: the
     /// height of a row or button that is pressed.
     pub fn tap(&self, desktop: f32) -> f32 {
@@ -394,6 +426,7 @@ impl Window {
     pub fn mobile_detail_back(&mut self) -> bool {
         let back = self.compact() && self.mobile.detail;
         self.mobile.detail = false;
+        self.mobile.sections_back = back;
         back
     }
 }

@@ -59,8 +59,12 @@ pub(super) fn watch(card: Card, head: El) -> El {
     })
 }
 
-/// The open page's groups, where it has more than one.
+/// The open page's groups, where it has more than one. A phone's list has
+/// none: no page is open beside it.
 pub(super) fn list(w: &Window) -> Option<El> {
+    if w.compact() {
+        return None;
+    }
     let cards = cards(w);
     if cards.len() < 2 {
         return None;
@@ -94,8 +98,6 @@ pub(super) fn list(w: &Window) -> Option<El> {
                 .hover(look.hover)
                 .on_press(move |w: &mut Window, tx: &mut Tx| {
                     w.areas.settings.anchor = Some(card);
-                    // On a phone the list and the page are two screens.
-                    w.mobile.detail = true;
                     scroll_to(tx, key(card));
                 })
                 .child(

@@ -376,7 +376,7 @@ fn gif_tile(
         .child(
             col()
                 .role("button")
-                .label("Send GIF")
+                .label(tr("Send GIF"))
                 .focusable(true)
                 .size(width, height)
                 .hover(look.hover)

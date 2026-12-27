@@ -4,7 +4,7 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, MUTE_TIMES, PlaceAction};
 use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, mobile};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text, text_input};
 
@@ -50,7 +50,7 @@ fn line(
     let room = w.client.state().selected.clone().unwrap_or_default();
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(label.clone())
-            .font(type_::ROW)
+            .font(if w.compact() { type_::MENU } else { type_::ROW })
             .color(look.text)
             .truncate(),
     );
@@ -63,6 +63,7 @@ fn line(
         .label(label)
         .focusable(true)
         .w_full()
+        .min_h(w.tap(0.0))
         .px(8.0)
         .py(6.0)
         .gap(8.0)
@@ -84,7 +85,7 @@ fn line(
 }
 
 /// The bell's popover: mute (for a time) or unmute the room, and which
-/// messages notify, under the bell.
+/// messages notify, under the bell; on a phone in a sheet from the bottom.
 pub fn bell(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -101,12 +102,8 @@ pub fn bell(w: &Window) -> El {
         .is_some_and(|parent| parent.forum);
     let mut list = col()
         .key("notify/menu")
-        .w(BELL_WIDTH)
-        .padding(6.0)
-        .gap(2.0)
-        .radius(8.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line);
+        .padding(if w.compact() { 8.0 } else { 6.0 })
+        .gap(2.0);
     if settings.muted {
         let label = if post {
             tr("Unmute post")
@@ -173,6 +170,16 @@ pub fn bell(w: &Window) -> El {
             NotificationChange::Level(level),
         ));
     }
+    if w.compact() {
+        return mobile::bottom_sheet(w, "notify/sheet", list.w_full(), |w| {
+            w.areas.messages.bell = false;
+        });
+    }
+    let list = list
+        .w(BELL_WIDTH)
+        .radius(8.0)
+        .fill(look.sidebar)
+        .border(1.0, look.line);
     el().w_full()
         .h_full()
         .absolute(0.0, 0.0)

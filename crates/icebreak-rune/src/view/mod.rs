@@ -212,9 +212,6 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     if let Some(dialog) = &state.join {
         root = root.child(server_dialogs::join_modal(w, dialog));
     }
-    if let Some(dialog) = &state.invite {
-        root = root.child(server_dialogs::invite_modal(w, dialog));
-    }
     if let Some(dialog) = &state.leave {
         root = root.child(server_dialogs::leave_modal(w, dialog));
     }
@@ -232,6 +229,10 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if let Some(settings) = &state.channel_settings {
         root = root.child(channel_settings::view(w, settings));
+    }
+    // Server Settings opens it from Invites, so it stands over them.
+    if let Some(dialog) = &state.invite {
+        root = root.child(server_dialogs::invite_modal(w, dialog));
     }
     if let Some(dialog) = &state.person_dialog {
         root = root.child(person_dialog::modal(w, dialog));

@@ -24,10 +24,7 @@ pub use form::{PREVIEW, page};
 pub use icebreak_rune_kit::ui::profile_editor::EditorUi;
 pub use icebreak_rune_kit::ui::profile_editor::Pop;
 pub use icebreak_rune_kit::ui::profile_editor::Tab;
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The core's editor, if it has one open.
 fn core(w: &Window) -> Option<&ProfileEditor> {
@@ -283,13 +280,12 @@ pub(super) fn preview(w: &Window, core: &ProfileEditor, width: f32) -> El {
         .flatten()
         .or_else(|| core.profile.as_ref().and_then(|profile| profile.accent))
         .or_else(|| own.and_then(|own| own.accent));
-    let ground = core
-        .theme()
-        .ok()
-        .flatten()
-        .map(|theme| theme[0])
-        .or(accent)
-        .map_or(look.active, rgb);
+    let avatar = core
+        .profile
+        .as_ref()
+        .and_then(|profile| profile.avatar.as_deref())
+        .or_else(|| own.and_then(|own| own.avatar.as_deref()));
+    let ground = w.banner_ground(core.theme().ok().flatten(), accent, avatar);
     let banner = picture(w, core, ProfilePicture::Banner, (width, 84.0), 0.0)
         .unwrap_or_else(|| el().w_full().h(84.0).fill(ground));
     let avatar = picture(w, core, ProfilePicture::Avatar, (72.0, 72.0), 36.0)

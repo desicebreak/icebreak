@@ -478,6 +478,10 @@ msgid "Add a theme from a URL"
 msgstr "URLからテーマを追加"
 
 #: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Add Account"
+msgstr "アカウントを追加"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
 msgid "Add an account"
 msgstr "アカウントを追加"
 
@@ -545,13 +549,17 @@ msgstr "メモを追加"
 msgid "Add pronouns"
 msgstr "代名詞を追加"
 
-#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/timeline.rs
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/message_quick.rs crates/icebreak-rune-timeline/src/timeline.rs
 msgid "Add Reaction"
 msgstr "リアクションを付ける"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Add Reactions"
 msgstr "リアクションの追加"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Add search filters"
+msgstr "検索フィルターを追加"
 
 #: crates/icebreak-rune-people/src/friends_extra.rs
 msgid "Add someone with their Discord username."
@@ -633,6 +641,10 @@ msgstr "高度な権限"
 msgid "Advanced Permissions"
 msgstr "高度な権限"
 
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "After"
+msgstr "以降"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "After 10 minutes without using Icebreak, as in Discord."
 msgstr "Icebreakを使用しなくなった後10分経過時、Discordの設定と同様に"
@@ -672,6 +684,10 @@ msgstr "すべてのメッセージ"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "All messages will be filtered for sensitive image-based media."
 msgstr "全てのメッセージはセンシティブな画像ベースのメディアに対してフィルターされます。"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "All networks"
+msgstr "すべてのネットワーク"
 
 #: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "All Participants Are Popped Out"
@@ -768,6 +784,14 @@ msgstr "ステージチャンネルで話すためのリクエストを許可し
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Allow users to join your activity in this server."
 msgstr "ユーザーがこのサーバーでアクティビティに参加できるようにする"
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Allowed files"
+msgstr "使用できるファイル"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Allowed: shown as a game while it runs"
+msgstr "許可：実行中はゲームとして表示"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in these channels. When disabled, the messages will be private."
@@ -1297,6 +1321,14 @@ msgstr "回答"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "今中止すると、変更は失われます。"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Any content"
+msgstr "すべてのコンテンツ"
+
+#: crates/icebreak-rune-server-admin/src/channel_settings/overview.rs
+msgid "Anyone in this channel will attempt to connect to the region you set, regardless of where they live. Regions affect voice and video quality. Leave it on Automatic and Discord will figure out what works best."
+msgstr "このチャンネルの全員が、住んでいる場所に関係なく、設定した地域への接続を試みます。地域は音声とビデオの品質に影響します。「自動」のままにすると、Discordが最適なものを選びます。"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "トークンを知っている人は誰でもあなたのアカウントを使えます。トークンはここにだけ貼り付け、絶対に他人と共有しないでください。"
@@ -1329,7 +1361,7 @@ msgstr "アプリケーションアイコン"
 msgid "Applied theme"
 msgstr "トピックの適用"
 
-#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Apply"
 msgstr "適用"
 
@@ -1425,6 +1457,10 @@ msgstr "音声"
 msgid "Audit Log"
 msgstr "監査ログ"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Author Type"
+msgstr "投稿者の種類"
+
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Authorized apps"
 msgstr "連携済アプリケーション"
@@ -1469,7 +1505,7 @@ msgstr "アバターとデコレーション"
 msgid "Average ping:"
 msgstr "ピンク："
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/report/mod.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-settings/src/accounts.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Back"
 msgstr "戻る"
 
@@ -1484,6 +1520,10 @@ msgstr "編集に戻る"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "ログインに戻る"
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Back to {}"
+msgstr "{}に戻る"
 
 #: crates/icebreak-rune/src/background.rs
 msgid "Background connection"
@@ -1540,6 +1580,10 @@ msgstr "BANしたユーザー"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "バンはデフォルトでアカウントとIPアドレスに基づきます。\nユーザーはプロキシを使用してIPバンを回避できます。\n安全設定で電話認証を有効にすると、バン回避が非常に困難になります。"
+
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "Before"
+msgstr "以前"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Before searching, we need to index this server. Give us a bit."
@@ -1769,7 +1813,7 @@ msgstr "アバターを変更"
 msgid "Change Banner"
 msgstr "バナーを変更"
 
-#: crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Change custom status"
 msgstr "カスタムステータスを変更"
 
@@ -1817,11 +1861,11 @@ msgstr "{} のニックネームを変更"
 msgid "Changes apply immediately"
 msgstr "変更は即時適用されます"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-nav/src/switcher.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Channel"
 msgstr "チャンネル"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "channel"
 msgstr "指定チャンネル内を検索"
 
@@ -1925,6 +1969,14 @@ msgstr "メッセージを送るDMまたはサーバーチャンネルを選択�
 msgid "Choose a file"
 msgstr "ファイルを選択"
 
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose a game"
+msgstr "ゲームを選択"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose a program never shown as a game"
+msgstr "ゲームとして表示しないプログラムを選択"
+
 #: crates/icebreak-rune-people/src/profile_editor/servers.rs
 msgid "Choose a server"
 msgstr "サーバーを選択"
@@ -1956,6 +2008,10 @@ msgstr "フォントファイルの選択"
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Choose from detected games"
 msgstr "検出されたゲームから選択"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Choose from detected games lists the programs Icebreak takes for games while Share the game you play is on."
+msgstr "「検出されたゲームから選択」には、プレイ中のゲームの共有がオンの間、Icebreakがゲームと見なすプログラムが表示されます。"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Choose how to confirm it's you."
@@ -2009,6 +2065,14 @@ msgstr "後に消去"
 msgid "Clear all"
 msgstr "すべてクリア"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Clear Filters"
+msgstr "フィルターをクリア"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Clear Filters ({})"
+msgstr "フィルターをクリア（{}）"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Clear permissions"
 msgstr "権限をクリア"
@@ -2016,6 +2080,10 @@ msgstr "権限をクリア"
 #: crates/icebreak-rune-timeline/src/chrome/search.rs
 msgid "Clear search"
 msgstr "検索履歴の消去"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Clear Search History"
+msgstr "検索履歴を消去"
 
 #: crates/icebreak-rune-people/src/status/editor.rs
 msgid "Clear status"
@@ -2077,6 +2145,10 @@ msgstr "検索を閉じる"
 msgid "Close Settings"
 msgstr "設定を閉じる"
 
+#: crates/icebreak-rune-plugins-ui/src/tabs.rs
+msgid "Close tab · {}"
+msgstr "タブを閉じる · {}"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Close Thread"
 msgstr "スレッドをクローズ"
@@ -2137,9 +2209,17 @@ msgstr "コンパクト"
 msgid "Compact puts each message on one line: the time, the name, then the text. A theme that lays messages out its own way keeps its layout."
 msgstr "コンパクトモードでは各メッセージが1行に表示されます：時間、名前、テキスト。テーマがメッセージの配置方法を独自に設定している場合、その配置は維持されます。"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Competing in {}"
+msgstr "{}に参戦中"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Complete"
 msgstr "完了"
+
+#: crates/icebreak-rune-plugins-ui/src/tree.rs
+msgid "Configure this plugin in Settings → Plugins."
+msgstr "このプラグインは「設定 → プラグイン」で設定してください。"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-settings/src/mfa.rs
 msgid "Confirm"
@@ -2269,7 +2349,7 @@ msgstr "テキストをコピー"
 msgid "Copy Thread ID"
 msgstr "スレッドIDをコピー"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/actions.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr "ユーザーIDをコピー"
 
@@ -2365,7 +2445,7 @@ msgstr "音声リージョンの読み込みに失敗しました。"
 msgid "Couldn’t load regions"
 msgstr "リージョンの読み込みに失敗しました"
 
-#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Create"
 msgstr "新規作成"
 
@@ -2613,6 +2693,10 @@ msgstr "切り取り"
 msgid "Dark"
 msgstr "ダーク"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Date"
+msgstr "日付"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Date and time"
 msgstr "日付と時刻"
@@ -2681,7 +2765,7 @@ msgstr "DeepFilterNet はタイプやその他の急激なノイズも除去し�
 msgid "Default"
 msgstr "既定値"
 
-#: crates/icebreak-rune-calls/src/call/popups/device.rs
+#: crates/icebreak-rune-kit/src/device_menu.rs
 msgid "Default ({})"
 msgstr "デフォルト ({})"
 
@@ -2869,7 +2953,7 @@ msgstr "デバイス"
 msgid "Didn’t receive a code or it expired? Resend it."
 msgstr "コードが届かなかったり、失効したりした場合は、再送してください。"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/share_to.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Direct message"
 msgstr "ダイレクトメッセージ"
 
@@ -3092,6 +3176,10 @@ msgstr "ロールを複製"
 #: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "DURATION"
 msgstr "期間"
+
+#: crates/icebreak-rune-timeline/src/search_filters/mod.rs
+msgid "During"
+msgstr "期間中"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs
 msgid "e.g.: Airhorn"
@@ -3527,6 +3615,10 @@ msgstr "表現"
 msgid "Extra formatting"
 msgstr "追加の書式設定"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "False"
+msgstr "いいえ"
+
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji_cache.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
 msgstr "お気に入り"
@@ -3571,9 +3663,17 @@ msgstr "サーバーのロールのないメンバーからのメッセージに
 msgid "Filter messages from server members you may not know."
 msgstr "知らない可能性のあるサーバーメンバーからのメッセージをフィルターします。"
 
-#: crates/icebreak-rune-timeline/src/chrome/search.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Filter options"
+msgstr "選択肢を絞り込む"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Filters"
 msgstr "フィルター"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs
+msgid "Filters ({})"
+msgstr "フィルター（{}）"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Find a conversation"
@@ -3827,6 +3927,14 @@ msgstr "フレンド"
 msgid "Friends Since"
 msgstr "フレンドになった日："
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "From"
+msgstr "送信者"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "From a specific user"
+msgstr "特定のユーザーから"
+
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From clipboard"
 msgstr "クリップボードから"
@@ -3834,6 +3942,10 @@ msgstr "クリップボードから"
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From file"
 msgstr "ファイルから"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "From User"
+msgstr "送信ユーザー"
 
 #: crates/icebreak-rune-composer/src/picker/grid.rs
 msgid "from {}"
@@ -3927,9 +4039,13 @@ msgstr "ググ"
 msgid "GIF"
 msgstr "GIF"
 
-#: crates/icebreak-rune-composer/src/picker/mod.rs
+#: crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-composer/src/picker/mod.rs
 msgid "GIFs"
 msgstr "GIFs"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Git URL"
+msgstr "Git URL"
 
 #: crates/icebreak-app-state/src/state/channel_settings/mod.rs
 msgid "Give it a name."
@@ -4031,6 +4147,10 @@ msgstr "現在開催中"
 msgid "Hardware acceleration. Off, Icebreak draws on the processor, which uses about half the memory."
 msgstr "ハードウェアアクセラレーション。オフの場合、Icebreakはプロセッサ上で描画され、約半分のメモリを使用します。"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Has"
+msgstr "含む内容"
+
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Headbang"
 msgstr "ヘッドバンク"
@@ -4050,6 +4170,10 @@ msgstr "ここにリンクがあります "
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Hidden by streamer mode"
 msgstr "ストリーミングモードで隠されています"
+
+#: crates/icebreak-rune-settings/src/settings/games.rs
+msgid "Hidden: never shown as a game"
+msgstr "非表示：ゲームとして表示しない"
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "Hide Activity Cards"
@@ -4110,6 +4234,10 @@ msgstr "最高"
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
 msgstr "音声パケットが高優先度であることをルーターに伝えます。一部のルーターやプロバイダーでは、有効にすると不具合が起こる場合があります。通話に再参加すると反映されます。"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "History"
+msgstr "履歴"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -4222,6 +4350,10 @@ msgstr "Icebreak が自身のフォルダに書き込めません。"
 #: src/update/install.rs
 msgid "Icebreak can't write to the AppImage's folder."
 msgstr "Icebreak が AppImage のフォルダに書き込めません。"
+
+#: crates/icebreak-rune-kit/src/dialogs.rs
+msgid "Icebreak could not read {}."
+msgstr "Icebreakは{}を読み込めませんでした。"
 
 #: src/keybinds/hooks.rs
 msgid "Icebreak couldn't watch keys in other apps"
@@ -4343,6 +4475,10 @@ msgstr "480 Design の Solar から（CC BY 4.0）および Lucide から（ISC�
 msgid "Idle"
 msgstr "退席中"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "If the message is pinned or not"
+msgstr "メッセージがピン留めされているかどうか"
+
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "If you do not have access to any other methods, the button below will activate in {} seconds."
 msgstr "他の方法にアクセスできない場合は、以下のボタンが{}秒後に有効になります。"
@@ -4399,6 +4535,10 @@ msgstr "サーバー内外の人への大切なお知らせ"
 msgid "Imported {}."
 msgstr "{} をインポートしました。"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "In"
+msgstr "場所"
+
 #: crates/icebreak-rune-timeline/src/message_menu/saved.rs
 msgid "In 1 Hour"
 msgstr "1時間後"
@@ -4414,6 +4554,10 @@ msgstr "4時間後"
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "ボイスチャンネルにて"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "In Channel"
+msgstr "チャンネル内"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
@@ -4463,6 +4607,14 @@ msgstr "ニッキービルドを含める"
 msgid "Include seconds in message timestamps."
 msgstr "メッセージの時刻に秒を表示します。"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Includes a specific type of data"
+msgstr "特定の種類のデータを含む"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Includes any of the selected types of data"
+msgstr "選択した種類のデータのいずれかを含む"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
 msgid "Incoming"
 msgstr "受信"
@@ -4510,6 +4662,10 @@ msgstr ".js をインストール…"
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
 msgstr "GitHub リポジトリからテーマをインストール"
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Install plugin (.js)"
+msgstr "プラグインをインストール（.js）"
 
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Install updates automatically"
@@ -4639,7 +4795,7 @@ msgstr "通話に参加"
 msgid "Join call"
 msgstr "通話に参加"
 
-#: crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Join calls deafened"
 msgstr "静音設定で参加"
 
@@ -4722,6 +4878,10 @@ msgstr "ブログ"
 #: crates/icebreak-rune-timeline/src/panels.rs
 msgid "Jump"
 msgstr "ジャンプ"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Jump to"
+msgstr "移動先"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
 msgid "Jump to present"
@@ -4979,6 +5139,10 @@ msgstr "Discord アカウントをリンクすると、Icebreak でそのサー�
 msgid "Link your Discord account with your phone."
 msgstr "電話でDiscordアカウントをリンク"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "link, embed or file"
+msgstr "リンク、埋め込み、ファイル"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Linked Channel"
 msgstr "リンク済みチャンネル"
@@ -4999,6 +5163,10 @@ msgstr "リスト表示"
 msgid "Listening"
 msgstr "視聴中"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Listening to {}"
+msgstr "{}を再生中"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "電話中の最初の8人の参加者をサイドバーの下にリスト表示"
@@ -5015,7 +5183,7 @@ msgstr "ライブ"
 msgid "Load More"
 msgstr "もっと見る"
 
-#: crates/icebreak-rune-timeline/src/forum/mod.rs
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/forum/mod.rs
 msgid "Load more"
 msgstr "もっと見る"
 
@@ -5107,6 +5275,10 @@ msgstr "読み込み中…"
 msgid "Loading…"
 msgstr "読み込み中…"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Local folder"
+msgstr "ローカルフォルダー"
+
 #: crates/icebreak-rune-nav/src/account.rs
 msgid "Local only"
 msgstr "ローカルのみ"
@@ -5122,6 +5294,14 @@ msgstr "ログ"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Log level"
 msgstr "ログレベル"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Log out"
+msgstr "ログアウト"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Logging in to another account will let you easily switch between accounts on this device."
+msgstr "別のアカウントにログインすると、このデバイスでアカウントを簡単に切り替えられます。"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Long messages and code show their first lines, with Show more to see the rest."
@@ -5167,7 +5347,7 @@ msgstr "メインプロフィール"
 msgid "Mainframe"
 msgstr "メインフレーム"
 
-#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Make a selection"
 msgstr "選択"
 
@@ -5291,7 +5471,7 @@ msgstr "未読にする"
 msgid "Mark {} as a spoiler"
 msgstr "{} をスパロールに設定"
 
-#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Marketplace"
 msgstr "マーケットプレイス"
 
@@ -5423,9 +5603,21 @@ msgstr "反応する人の名前をメンションしてください"
 msgid "MENTIONS"
 msgstr "メンション"
 
-#: crates/icebreak-rune-nav/src/inbox.rs
+#: crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Mentions"
 msgstr "メンション"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Mentions a specific user"
+msgstr "特定のユーザーへのメンション"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Mentions any of the selected users"
+msgstr "選択したユーザーのいずれかへのメンション"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Mentions User"
+msgstr "メンションされたユーザー"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Menus"
@@ -5435,7 +5627,7 @@ msgstr "メニュー"
 msgid "Menus offer Copy ID for servers, channels and people."
 msgstr "メニューではサーバー、チャンネル、ユーザーのIDをコピーできます。"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-timeline/src/aside.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/actions.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-timeline/src/aside.rs
 msgid "Message"
 msgstr "メッセージ"
 
@@ -5446,6 +5638,10 @@ msgstr "#{} にメッセージを送信"
 #: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/profile_card.rs
 msgid "Message @{}"
 msgstr "@{}へメッセージを送信"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Message Contains"
+msgstr "メッセージに含まれる内容"
 
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/requests.rs
 msgid "Message Requests"
@@ -5539,6 +5735,10 @@ msgstr "その他アクション"
 msgid "More channels with mentions"
 msgstr "メンション付きのチャンネルをさらに表示"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "More filters"
+msgstr "その他のフィルター"
+
 #: crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "他のオプション"
@@ -5550,6 +5750,10 @@ msgstr "他のオプション"
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "Most played: {}h"
 msgstr "最も再生された: {}h"
+
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Most Relevant"
+msgstr "関連度順"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Motion"
@@ -5735,6 +5939,10 @@ msgstr "ネオン"
 msgid "Networks"
 msgstr "ネットワーク"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Networks · {}"
+msgstr "ネットワーク · {}"
+
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
 msgstr "一切しない"
@@ -5763,6 +5971,10 @@ msgstr "新"
 msgid "New Category"
 msgstr "新カテゴリー"
 
+#: crates/icebreak-rune-nav/src/channels/direct.rs
+msgid "New DM"
+msgstr "新しいDM"
+
 #: crates/icebreak-rune-people/src/friends/header.rs
 msgid "New Group DM"
 msgstr "新規グループDM"
@@ -5783,7 +5995,11 @@ msgstr "新しい投稿"
 msgid "New Role"
 msgstr "新しいロール"
 
-#: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
+#: crates/icebreak-rune-plugins-ui/src/tabs.rs
+msgid "New tab · {}"
+msgstr "新しいタブ · {}"
+
+#: crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "New theme"
 msgstr "新しいテーマ"
 
@@ -5799,9 +6015,17 @@ msgstr "新しいウェブフック"
 msgid "Newer messages"
 msgstr "新しいメッセージ"
 
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Newest"
+msgstr "新しい順"
+
 #: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Next"
 msgstr "次へ"
+
+#: crates/icebreak-rune-timeline/src/search_filters/calendar.rs
+msgid "Next month"
+msgstr "翌月"
 
 #: crates/icebreak-rune-timeline/src/message_menu/saved.rs
 msgid "Next Week"
@@ -5958,6 +6182,10 @@ msgstr "マッチする会話がありません。"
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "No matching options."
 msgstr "マッチするオプションがありません。"
+
+#: crates/icebreak-rune-nav/src/chrome/thread_list.rs
+msgid "No matching threads."
+msgstr "一致するスレッドはありません。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "No members match these search results."
@@ -6395,6 +6623,10 @@ msgstr "過去の投稿"
 msgid "OLDER THREADS"
 msgstr "古いスレッド"
 
+#: crates/icebreak-rune-timeline/src/panels.rs
+msgid "Oldest"
+msgstr "古い順"
+
 #: crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "On"
 msgstr "オン"
@@ -6491,7 +6723,7 @@ msgstr "Icebreak で Discord リンクを開く"
 msgid "Open emoji picker"
 msgstr "絵文字ピッカーを開く"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Open GIF picker"
 msgstr "GIFピッカーを開く"
 
@@ -6531,7 +6763,7 @@ msgstr "サーバーを開く"
 msgid "Open Soundboard"
 msgstr "サウンドボードを開く"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Open sticker picker"
 msgstr "スタンプピッカーを開く"
 
@@ -6744,6 +6976,10 @@ msgstr "写真"
 msgid "Pick a colour or a picture and Icebreak works out the rest, keeping text readable. Then shape it: message style, corners, fonts, glass. It's saved with your themes, and Export makes it a package you can share."
 msgstr "色または画像を選択し、Icebreakが残りの設定を自動で決定します。テキストの可読性を保ちながら、メッセージスタイル、角、フォント、ガラス効果などをカスタマイズ。テーマは保存され、エクスポートで共有できるパッケージに変換できます。"
 
+#: crates/icebreak-rune-timeline/src/conversation.rs
+msgid "Pick a conversation"
+msgstr "会話を選んでください"
+
 #: crates/icebreak-rune-composer/src/picker/emoji.rs
 msgid "Pick an emoji for your message."
 msgstr "メッセージに使うエモジを選択してください。"
@@ -6791,6 +7027,14 @@ msgstr "メッセージをピン留め"
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Pin Messages"
 msgstr "メッセージをピン留め"
+
+#: crates/icebreak-rune-nav/src/plugins/fold.rs
+msgid "Pin open"
+msgstr "開いたまま固定"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Pinned"
+msgstr "ピン留め"
 
 #: crates/icebreak-rune-kit/src/sidebar_rows.rs
 msgid "PINNED CHANNELS"
@@ -6851,6 +7095,14 @@ msgstr "正しい入力デバイスを選択しているかご確認ください
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Please only use numbers, letters, underscores _ , or periods."
 msgstr "数字、文字、アンダーバー（_）、ピリオドのみを使用してください。"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Plugin helper running"
+msgstr "プラグインヘルパーが実行中"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Plugin helper running · {} MiB"
+msgstr "プラグインヘルパーが実行中 · {} MiB"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
 msgid "Plugin Settings"
@@ -6959,6 +7211,10 @@ msgstr "前へ"
 #: crates/icebreak-rune-nav/src/switcher.rs
 msgid "PREVIOUS CHANNELS"
 msgstr "前のチャンネル"
+
+#: crates/icebreak-rune-timeline/src/search_filters/calendar.rs
+msgid "Previous month"
+msgstr "前月"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs
 msgid "Primary"
@@ -7304,6 +7560,10 @@ msgstr "バナー削除"
 msgid "Remove Bookmark"
 msgstr "ブックマークを削除"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "Remove date filter {}"
+msgstr "日付フィルター{}を削除"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Remove Friend"
 msgstr "フレンドを削除"
@@ -7372,13 +7632,17 @@ msgstr "投票を削除"
 msgid "Remove {0} from role {1}?"
 msgstr "{0} をロール {1} から削除しますか？"
 
-#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-server-admin/src/channel_settings/permissions.rs
+#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-server-admin/src/channel_settings/permissions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Remove {}"
 msgstr "{}を削除"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Remove {} as a friend?"
 msgstr "{} を友達から削除しますか？"
+
+#: crates/icebreak-rune-plugins-ui/src/look/rows.rs
+msgid "Renamed by the {} plugin"
+msgstr "プラグイン「{}」が名前を変更"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Render with the GPU"
@@ -7411,6 +7675,10 @@ msgstr "返信"
 #: crates/icebreak-rune-timeline/src/actions.rs
 msgid "Replying to {0}: {1}"
 msgstr "{0} への返信: {1}"
+
+#: crates/icebreak-rune-timeline/src/aside.rs
+msgid "Replying to {}"
+msgstr "{}に返信中"
 
 #: crates/icebreak-rune-timeline/src/message_menu/read_report.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Report Message"
@@ -7508,6 +7776,10 @@ msgstr "Icebreak に戻る"
 msgid "Return to the call"
 msgstr "通話に戻る"
 
+#: crates/icebreak-rune-timeline/src/interactions.rs
+msgid "Reveal spoiler card"
+msgstr "ネタバレカードを表示"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "戻す"
@@ -7564,7 +7836,7 @@ msgstr "ロール／メンバー"
 msgid "ROLES"
 msgstr "ロール"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Roles"
 msgstr "ロール"
 
@@ -7607,6 +7879,10 @@ msgstr "付属ファイルを保存"
 #: crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Save Changes"
 msgstr "変更を保存する"
+
+#: crates/icebreak-rune-kit/src/plugin_files.rs
+msgid "Save file from {}"
+msgstr "{}のファイルを保存"
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Save game"
@@ -7704,6 +7980,10 @@ msgstr "クイックスイッチャーでDMを検索"
 msgid "Search Favorites"
 msgstr "お気に入りを検索"
 
+#: crates/icebreak-rune-timeline/src/search_filters/popout_view.rs
+msgid "Search for"
+msgstr "検索："
+
 #: crates/icebreak-rune-composer/src/app_launcher.rs
 msgid "Search for commands"
 msgstr "コマンドを検索"
@@ -7784,6 +8064,10 @@ msgstr "検索中…"
 msgid "Searching…"
 msgstr "検索中…"
 
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Search…"
+msgstr "検索…"
+
 #: crates/icebreak-matrix/src/session/store.rs
 msgid "Secret Service is unavailable. Credentials are in a private file readable by your Linux user."
 msgstr "Secret Service が利用できません。認証情報はLinuxユーザーが読み取れるプライベートファイルに保存されています。"
@@ -7823,6 +8107,10 @@ msgstr "シーク"
 #: crates/icebreak-rune/src/area/chrome.rs
 msgid "Select All"
 msgstr "すべて選択"
+
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "Select an option"
+msgstr "選択してください"
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Select Friends"
@@ -7871,6 +8159,10 @@ msgstr "このサーバーに参加した人がいたら、ウェルカムメッ
 #: crates/icebreak-rune-people/src/friends_extra.rs
 msgid "Send Friend Request"
 msgstr "フレンド申請を送信"
+
+#: crates/icebreak-rune-composer/src/picker/gifs.rs
+msgid "Send GIF"
+msgstr "GIFを送信"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Send helpful tips for server setup."
@@ -7952,9 +8244,25 @@ msgstr "センシティブなコンテンツに対するフィルター"
 msgid "Sent"
 msgstr "送信済み"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent by any of the selected types of author"
+msgstr "選択した種類の投稿者のいずれかが送信"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent by any of the selected users"
+msgstr "選択したユーザーのいずれかが送信"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Sent excessive DMs to non-friend server members in last 24 hrs"
 msgstr "過去24時間に、フレンドでないサーバーメンバーに過剰な数のDMを送信した"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "Sent in a specific channel"
+msgstr "特定のチャンネルで送信"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "Sent in any of the selected channels"
+msgstr "選択したチャンネルのいずれかで送信"
 
 #: crates/icebreak-rune-people/src/pending.rs
 msgid "Sent you a friend request"
@@ -7964,7 +8272,7 @@ msgstr "友達申請を送りました"
 msgid "Sent {} a friend request."
 msgstr "{} に友達申請を送信しました。"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs crates/icebreak-rune-timeline/src/search_filters/popout.rs
 msgid "Server"
 msgstr "サーバー"
 
@@ -8072,9 +8380,17 @@ msgstr "ボイスチャンネルステータスを設定"
 msgid "Settings"
 msgstr "設定"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+msgid "Settings couldn't be loaded: {}"
+msgstr "設定を読み込めませんでした：{}"
+
 #: crates/icebreak-rune-timeline/src/media_menu.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Share"
 msgstr "共有"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+msgid "Share activity information from games and connected apps I use, including when and how I engage."
+msgstr "使用しているゲームや連携アプリのアクティビティ情報を、使用した時期や方法も含めて共有します。"
 
 #: crates/icebreak-rune-timeline/src/message_menu/share.rs
 msgid "Share Message Link"
@@ -8124,7 +8440,7 @@ msgstr "高精細"
 msgid "Sharper, at twice the CPU"
 msgstr "より鋭く、CPU使用量の2倍"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
+#: crates/icebreak-rune-people/src/profile_editor/actions.rs
 msgid "Shop"
 msgstr "ショップ"
 
@@ -8347,6 +8663,10 @@ msgstr "Icebreak にログイン"
 #: crates/icebreak-fluxer/src/network.rs
 msgid "Sign in to your Fluxer instance."
 msgstr "お使いの Fluxer インスタンスにログインしてください。"
+
+#: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
+msgid "Sign in to {} for {}"
+msgstr "{}にログイン（{}用）"
 
 #: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
@@ -8584,7 +8904,7 @@ msgstr "Spidey Bot"
 msgid "SPOILER"
 msgstr "ネタバレ"
 
-#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs
+#: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "ネタバレ"
 
@@ -8704,7 +9024,7 @@ msgstr "スタンプの名前"
 msgid "Sticker: {}"
 msgstr "ステッカー: {}"
 
-#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Stickers"
 msgstr "スタンプ"
 
@@ -8788,6 +9108,10 @@ msgstr "{0} にストリーミング中 · {1} 人が視聴中"
 msgid "Streaming to {}"
 msgstr "{}で配信中"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Streaming {}"
+msgstr "{}を配信中"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Student Hub"
 msgstr "学生用ハブ"
@@ -8843,6 +9167,10 @@ msgstr "切り替える"
 #: crates/icebreak-rune-people/src/status/mod.rs
 msgid "Switch Accounts"
 msgstr "アカウントの切り替え"
+
+#: crates/icebreak-rune-settings/src/accounts.rs
+msgid "Switch accounts, sign in, sign out, go wild."
+msgstr "アカウントの切り替えも、ログインも、ログアウトも、思いのままに。"
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Switch channel"
@@ -9096,6 +9424,10 @@ msgstr "GPU のエンコーダーが失敗しました"
 msgid "the graphics card's memory is full"
 msgstr "グラフィックカードのメモリがいっぱいです"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "The icebreak-plugins helper binary wasn't found beside Icebreak."
+msgstr "Icebreakと同じ場所にicebreak-pluginsヘルパーが見つかりませんでした。"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Icebreakの音が鳴るインストゥルメント"
@@ -9171,6 +9503,10 @@ msgstr "人のアバターの周りの写真"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The pictures behind people's rows in the member list and on your account card."
 msgstr "メンバー一覧やアカウントカードにおける人の行の後ろの画像"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "The plugin helper crashed repeatedly; plugins stay off until restart."
+msgstr "プラグインヘルパーが繰り返しクラッシュしました。再起動するまでプラグインはオフのままです。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "The recommended minimum size is 960x540 and recommended aspect ratio is 16:9."
@@ -9401,6 +9737,10 @@ msgid "This device"
 msgstr "このデバイス"
 
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
+msgid "This field type is not supported yet."
+msgstr "この種類のフィールドにはまだ対応していません。"
+
+#: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "This form has a part Icebreak can't fill yet. Use it in Discord."
 msgstr "このフォームにはIcebreakがまだ埋められない部分があります。Discordで使用してください。"
 
@@ -9519,6 +9859,10 @@ msgstr "このロールは統合によって自動的に管理されています
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted."
 msgstr "このロールはサーバーブーストのため、Discordによって自動的に管理されています。手動でメンバーの割り当てや削除はできません。"
+
+#: crates/icebreak-rune-nav/src/inbox.rs
+msgid "This Server"
+msgstr "このサーバー"
 
 #: crates/icebreak-app-state/src/state/server_settings/expressions.rs
 msgid "This server does not have any open emoji slots!"
@@ -9732,9 +10076,21 @@ msgstr "テラリーアイコン"
 msgid "Trending GIFs"
 msgstr "トレンドのGIF"
 
+#: crates/icebreak-rune-timeline/src/search_filters/dialog_fields.rs
+msgid "True"
+msgstr "はい"
+
+#: crates/icebreak-rune-timeline/src/chrome/search.rs
+msgid "Try adding authorType: user to your search."
+msgstr "検索に authorType: user を追加してみてください。"
+
 #: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "やり直す"
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Try for 30 seconds"
+msgstr "30秒間試す"
 
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "Try sending a new invite"
@@ -9743,6 +10099,10 @@ msgstr "新しい招待を送信してみる"
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
 msgid "Try the layout with sample conversations. Nothing leaves this device."
 msgstr "サンプル会話でレイアウトを試してみましょう。このデバイスからは何も送信されません。"
+
+#: crates/icebreak-rune-settings/src/settings/theme/page.rs
+msgid "Trying {} · back in {} s"
+msgstr "{}を試用中 · {}秒後に戻ります"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"
@@ -9792,6 +10152,10 @@ msgstr "カルテに参加した際にマイクをオンにします"
 msgid "Turn them back on"
 msgstr "再度オンにする"
 
+#: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
+msgid "Turn {} off"
+msgstr "{}をオフにする"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Turning it off gives them back to the app that had them."
 msgstr "オフにすると、元のアプリに戻ります。"
@@ -9835,6 +10199,10 @@ msgstr "利用できません"
 #: crates/icebreak-rune-calls/src/call/popups/share.rs
 msgid "Unavailable application"
 msgstr "利用できないアプリケーション"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Unavailable · No linked account for {}"
+msgstr "利用不可 · {}に連携済みのアカウントがありません"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unban Member"
@@ -9952,7 +10320,7 @@ msgstr "スレッドを通知オン"
 msgid "Unmuting"
 msgstr "静音解除"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/panels.rs
+#: crates/icebreak-rune-nav/src/plugins/fold.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/panels.rs
 msgid "Unpin"
 msgstr "ピンを外す"
 
@@ -9991,6 +10359,10 @@ msgstr "{} まで"
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Update"
 msgstr "更新"
+
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Update all ({})"
+msgstr "すべて更新（{}）"
 
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Update and restart"
@@ -10180,6 +10552,10 @@ msgstr "スマホに送られたコードを使用してください"
 msgid "Use a passkey or security key"
 msgstr "パスキーまたはセキュリティキーを使用"
 
+#: crates/icebreak-rune-kit/src/custom_sounds.rs
+msgid "Use a sound no longer than {} seconds."
+msgstr "{}秒以内の音声を使用してください。"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Use a token"
 msgstr "タグを使用"
@@ -10275,6 +10651,10 @@ msgstr "パスワードを使用してください"
 #: crates/icebreak-rune-timeline/src/reply_line.rs
 msgid "used"
 msgstr "使用済み"
+
+#: crates/icebreak-rune-timeline/src/search_filters/popout.rs
+msgid "user"
+msgstr "ユーザー"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "User can't talk in server until they change their member name"
@@ -10552,6 +10932,10 @@ msgstr "ストリーミング中？"
 msgid "Watching"
 msgstr "視聴中"
 
+#: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+msgid "Watching {}"
+msgstr "{}を視聴中"
+
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Watching: {}"
 msgstr "視聴中: {}"
@@ -10643,6 +11027,10 @@ msgstr "友達がゲームをプレイしたり、ボイスで会話したりす
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "When GIFs, stickers, emoji and other moving pictures play."
 msgstr "GIF、スタンプ、絵文字およびその他の動画が再生されるとき。"
+
+#: crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+msgid "When the message was sent"
+msgstr "メッセージの送信日時"
 
 #: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "When you put a user in timeout they will not be able to send messages in chat, reply within threads, react to messages, or speak in voice or Stage channels."

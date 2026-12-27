@@ -58,16 +58,16 @@ pub fn view(w: &Window) -> Option<El> {
     };
     let mut fields = col().w_full().gap(20.0).child(multi(
         Field::From,
-        "From",
-        "Sent by any of the selected users",
+        tr("From"),
+        tr("Sent by any of the selected users"),
         format!("ex. {own}"),
         filters.from.clone(),
     ));
     if in_server {
         fields = fields.child(multi(
             Field::In,
-            "In",
-            "Sent in any of the selected channels",
+            tr("In"),
+            tr("Sent in any of the selected channels"),
             format!("ex. {here}"),
             filters.channels.clone(),
         ));
@@ -75,43 +75,43 @@ pub fn view(w: &Window) -> Option<El> {
     fields = fields
         .child(multi(
             Field::Has,
-            "Has",
-            "Includes any of the selected types of data",
-            "Any content".to_owned(),
+            tr("Has"),
+            tr("Includes any of the selected types of data"),
+            tr("Any content").to_owned(),
             words(&filters.has),
         ))
         .child(multi(
             Field::Mentions,
-            "Mentions",
-            "Mentions any of the selected users",
+            tr("Mentions"),
+            tr("Mentions any of the selected users"),
             format!("ex. {own}"),
             filters.mentions.clone(),
         ))
         .child(labelled(
             w,
-            "Date",
-            "When the message was sent",
+            tr("Date"),
+            tr("When the message was sent"),
             dates(w, filters),
         ))
         .child(multi(
             Field::AuthorType,
-            "Author Type",
-            "Sent by any of the selected types of author",
+            tr("Author Type"),
+            tr("Sent by any of the selected types of author"),
             "ex. Bot".to_owned(),
             words(&filters.authors),
         ));
     fields = fields.child(labelled(
         w,
-        "Pinned",
-        "If the message is pinned or not",
+        tr("Pinned"),
+        tr("If the message is pinned or not"),
         pinned(w, filters),
     ));
 
     let count = filters.count(in_server);
     let clear_label = if count == 0 {
-        "Clear Filters".to_owned()
+        tr("Clear Filters").to_owned()
     } else {
-        format!("Clear Filters ({count})")
+        icebreak_text::i18n::fill(tr("Clear Filters ({})"), &[&count])
     };
     let changed = filters.changed(in_server);
     let mut foot = row()
@@ -368,7 +368,7 @@ fn chip(w: &Window, field: Field, index: usize, chosen: &Chosen) -> El {
         row()
             .key(format!("search/filters/{}/remove/{index}", field.key()))
             .role("button")
-            .label(format!("Remove {}", chosen.label))
+            .label(icebreak_text::i18n::fill(tr("Remove {}"), &[&chosen.label]))
             .focusable(true)
             .size(18.0, 18.0)
             .center()

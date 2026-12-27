@@ -1,7 +1,6 @@
 //! The side panel form for starting a thread (`AppState::new_thread`): its
 //! name, whether it's private, the first message and the files with it.
 
-use icebreak_rune_kit::icons;
 use icebreak_rune_kit::threads::WindowThreads;
 use std::rc::Rc;
 
@@ -24,13 +23,8 @@ const PANEL_WIDTH: f32 = 340.0;
 /// closing would discard what was written.
 pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
     let look = &w.look;
-    let header = row()
-        .w_full()
-        .h(48.0)
-        .px(12.0)
-        .gap(8.0)
-        .items_center()
-        .children(w.back_lead())
+    let header = w
+        .panel_head()
         .child(
             text(tr("New Thread"))
                 .font(type_::TITLE)
@@ -38,14 +32,9 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
                 .grow(1.0)
                 .truncate(),
         )
-        .child(icons::icon_button(
-            look,
-            "new-thread/close",
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            |w| w.dispatch(Action::Picker(PickerAction::CloseNewThread)),
-        ));
+        .children(w.panel_close("new-thread/close", tr("Close"), |w| {
+            w.dispatch(Action::Picker(PickerAction::CloseNewThread));
+        }));
 
     let name_placeholder = if form.default_name.is_empty() {
         tr("New Thread")
