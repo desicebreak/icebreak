@@ -2,7 +2,7 @@
 //! trading a QR login's ticket: hCaptcha, with a site key and request data
 //! that change each time. Icebreak has no web view, so it serves a page with
 //! the challenge on this machine's loopback address and opens it in the
-//! browser. The page tells hCaptcha it's on discord.com, as hCaptcha's
+//! browser, or on a phone over its own window. The page tells hCaptcha it's on discord.com, as hCaptcha's
 //! mobile SDKs name their host, and posts the solution back. The request is
 //! then sent again with it in `X-Captcha-Key`; see
 //! https://docs.discord.food/topics/captcha-handling.
@@ -17,7 +17,7 @@
 //! The listener lives only while the page waits, so nothing stays running
 //! once the captcha is solved or linking stops.
 
-use std::{fmt, time::Duration};
+use std::{fmt, sync::OnceLock, time::Duration};
 
 use anyhow::{Context, Result, bail};
 
@@ -139,6 +139,27 @@ pub async fn solving<T, Sent: Future<Output = Result<T>>>(
     unreachable!("the last captcha returns")
 }
 
+/// What hears that a page is served no longer, by its address.
+static CLOSED: OnceLock<fn(&str)> = OnceLock::new();
+
+/// Has `closed` hear each page's address once it's solved, given up or timed
+/// out: a phone shows the page itself, and closes it then.
+pub fn on_close(closed: fn(&str)) {
+    let _ = CLOSED.set(closed);
+}
+
+/// Whether `url` is where a [`Page`] is served.
+pub fn is_page(url: &str) -> bool {
+    url.strip_prefix("http://127.0.0.1:")
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(port, path)| {
+            port.parse::<u16>().is_ok()
+                && path.strip_prefix("captcha/").is_some_and(|id| {
+                    id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+        })
+}
+
 /// The page with a captcha, served until it's solved.
 pub struct Page {
     /// Where to open it.
@@ -149,6 +170,14 @@ pub struct Page {
     /// The client hCaptcha's requests are relayed with, through the proxy,
     /// when one is set.
     relay: Option<reqwest::Client>,
+}
+
+impl Drop for Page {
+    fn drop(&mut self) {
+        if let Some(closed) = CLOSED.get() {
+            closed(&self.url);
+        }
+    }
 }
 
 impl Page {

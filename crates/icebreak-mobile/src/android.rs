@@ -102,6 +102,31 @@ pub fn ask_microphone() {
     });
 }
 
+/// Shows a page Icebreak serves over the window (`PageDialog.kt`); false
+/// where the phone has no web view.
+pub fn show_page(url: &str) -> bool {
+    with_class(Class::Activity, |env, class| {
+        let url = env.new_string(url)?;
+        env.call_static_method(class, "showPage", "(Ljava/lang/String;)Z", &[(&url).into()])?
+            .z()
+    })
+    .unwrap_or(false)
+}
+
+/// Closes the page at `url` if it still shows.
+pub fn close_page(url: &str) {
+    let _ = with_class(Class::Activity, |env, class| {
+        let url = env.new_string(url)?;
+        env.call_static_method(
+            class,
+            "closePage",
+            "(Ljava/lang/String;)V",
+            &[(&url).into()],
+        )
+        .map(drop)
+    });
+}
+
 /// Rune calls this on the main thread once the window's view exists.
 fn start() {
     icebreak_core::logging::init_to_stderr();

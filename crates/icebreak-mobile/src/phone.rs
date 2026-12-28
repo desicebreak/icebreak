@@ -35,6 +35,16 @@ pub fn pictures_taken(files: Option<Vec<std::path::PathBuf>>) {
     tell(Heard::Pictures(files));
 }
 
+/// Closes the page [`Phone::show_page`] showed, once nothing serves it.
+pub fn close_page(url: &str) {
+    #[cfg(target_os = "android")]
+    crate::android::close_page(url);
+    #[cfg(target_os = "ios")]
+    crate::ios_page::close(url);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let _ = url;
+}
+
 /// A phone whose system stops the app in the background: it hides what it
 /// draws, and can keep nothing going.
 #[cfg(not(target_os = "android"))]
@@ -79,6 +89,23 @@ impl Desktop for Phone {
     fn ask_microphone(&self) {
         #[cfg(target_os = "android")]
         crate::android::ask_microphone();
+    }
+
+    fn shows_pages(&self) -> bool {
+        cfg!(any(target_os = "android", target_os = "ios"))
+    }
+
+    fn show_page(&self, url: &str) -> bool {
+        // Any other address is the browser's, a loopback one in a message too.
+        if !icebreak_discord_api::captcha::is_page(url) {
+            return false;
+        }
+        #[cfg(target_os = "android")]
+        return crate::android::show_page(url);
+        #[cfg(target_os = "ios")]
+        return crate::ios_page::show(url);
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        false
     }
 
     fn share_sheet(&self) -> ShareSheet {

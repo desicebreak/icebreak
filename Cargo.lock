@@ -5042,6 +5042,7 @@ dependencies = [
  "libc",
  "rune",
  "rune-notify",
+ "rune-objc",
  "rustls-platform-verifier",
  "tracing",
 ]

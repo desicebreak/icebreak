@@ -38,8 +38,15 @@ reason. A rate limit isn't retried: the form says how long to wait.
 A captcha on any of these is shown as the other captchas are
 ([Account linking](README.md#account-linking)): a page on `127.0.0.1` with the
 challenge, opened in the browser, and the request sent again with the
-solution. On a phone that is the phone's own browser, which reaches Icebreak on
-the same device.
+solution.
+
+A phone shows that page over Icebreak's own window instead
+(`Desktop::show_page`): in a web view on Android (`PageDialog.kt`), and in
+Safari's view on iOS (`ios_page.rs`). The phone's browser would put Icebreak in
+the background, where the system freezes it and nothing answers the page. It
+closes once the page is served no longer (`captcha::on_close`), solved or given
+up; closed by hand, "Open it again" shows it. An Android phone without a web view
+uses the browser.
 
 Security keys and passkeys can't be used: a platform passkey is bound to
 `discord.com`, which only Discord's own apps and pages may ask for. An account

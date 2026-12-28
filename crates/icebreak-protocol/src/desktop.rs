@@ -268,6 +268,18 @@ pub trait Desktop: Send + Sync {
     fn background(&self) -> Option<Arc<dyn background::Background>> {
         None
     }
+    /// Whether [`Desktop::show_page`] shows the pages Icebreak serves, which
+    /// the window then doesn't say are in the browser.
+    fn shows_pages(&self) -> bool {
+        false
+    }
+    /// Shows `url` over the window if it's a page Icebreak serves itself, a
+    /// captcha, and says whether it did; the browser opens it otherwise. A
+    /// phone does: its browser would put Icebreak in the background, where the
+    /// system stops it and nothing answers the page.
+    fn show_page(&self, _url: &str) -> bool {
+        false
+    }
     /// The share sheet this platform has; menus offer Share where it has one.
     fn share_sheet(&self) -> ShareSheet {
         ShareSheet::Absent

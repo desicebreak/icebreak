@@ -88,7 +88,9 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
                 ),
         );
     }
-    let status = if dialog.captcha.is_some() {
+    let status = if dialog.captcha.is_some() && w.around.desktop().shows_pages() {
+        tr("Discord asks for a captcha first.")
+    } else if dialog.captcha.is_some() {
         tr("Discord asks for a captcha first. Solve it in your browser.")
     } else if dialog.joining {
         tr("Joining...")

@@ -18,6 +18,8 @@ mod android_call;
 mod call_state;
 #[cfg(target_os = "ios")]
 pub mod ios;
+#[cfg(target_os = "ios")]
+mod ios_page;
 mod phone;
 mod secrets;
 #[cfg(target_os = "android")]
@@ -67,6 +69,8 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
         Arc::new(icebreak_matrix::chat::MatrixNetwork),
         Arc::new(icebreak_fluxer::network::FluxerNetwork),
     ]));
+    // A captcha's page shows over the window and closes once it's answered.
+    icebreak_discord_api::captcha::on_close(phone::close_page);
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
     // Before anything reads a login: `keyring` has no store on a phone.
     icebreak_model::secrets::install(Box::new(secrets::Keystore::system()));

@@ -817,7 +817,10 @@ adb loses the emulator for a second now and then, and forgets the ports passed
 through it; `Device.relink` passes them through again and the run goes on.
 
 The same command then runs `testing/android_networks.py`, which writes to
-`networks/` in that folder. For Matrix (`testing/android_matrix.py`) it makes
+`networks/` in that folder. First (`testing/android_password.py`) it signs in to
+the fake Discord with an email address and a password, its captcha over the
+window for longer than Android lets a background process run, and an
+authenticator's code. For Matrix (`testing/android_matrix.py`) it makes
 two accounts on the homeserver of `scripts/test-stack up`, and skips Matrix,
 saying so, where none answers: it signs in on the phone, reads a space's room
 and a direct message, opens a picture, sends, reacts, opens a voice channel and
@@ -825,7 +828,7 @@ finds no call offered, kills the app, links the fake's Discord account beside it
 and signs out of Matrix, which stays signed out after another kill. For Fluxer
 (`testing/android_fluxer.py`) it starts `testing/fake_fluxer.ts` and does the
 same with one account. Both check that no password or token is in the app's
-files or the log. `--only matrix` or `--only fluxer`, on the script itself,
+files or the log. `--only password`, `--only matrix` or `--only fluxer`, on the script itself,
 runs one.
 
 `scripts/build-android --test` makes that APK, named `-test`: the manifest is

@@ -316,7 +316,7 @@ glyph cache. The card shows if the restore fails.
   ten seconds (one timer, only while the warning shows), and "Verify with
   something else".
 
-Pages the core asks to open (the captcha) open in the browser, never from tests or the private test display.
+Pages the core asks to open (the captcha) open in the browser, or on a phone over the window ([sign-in](../discord/sign-in.md#the-requests)), never from tests or the private test display.
 
 The line under a name (`status_text.rs`: members, friends, DMs and the account's
 card) draws the custom emoji a status starts with as its picture; the profile's

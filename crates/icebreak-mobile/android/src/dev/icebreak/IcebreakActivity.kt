@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.system.Os
+import android.webkit.WebView
 import dev.icebreak.mobile.R
 import dev.rune.RuneActivity
 
@@ -69,6 +70,7 @@ class IcebreakActivity : RuneActivity() {
         // Before the window goes, and the call with it. A configuration
         // change keeps both.
         if (current === this && !isChangingConfigurations) hangUp()
+        PageDialog.close()
         activityGone()
         Share.detach(this)
         if (current === this) current = null
@@ -149,6 +151,21 @@ class IcebreakActivity : RuneActivity() {
                 packages.getInstallerPackageName(activity.packageName)
             }
             return name ?: ""
+        }
+
+        /** Shows a page Icebreak serves over the window; false where the phone has no web view. */
+        @JvmStatic
+        fun showPage(url: String): Boolean {
+            val activity = current ?: return false
+            if (WebView.getCurrentWebViewPackage() == null) return false
+            activity.runOnUiThread { PageDialog.show(activity, url) }
+            return true
+        }
+
+        /** Closes that page; Rust calls this from any thread. */
+        @JvmStatic
+        fun closePage(url: String) {
+            current?.runOnUiThread { PageDialog.close(url) }
         }
 
         /** The status bar's icon, for Rune's notifications, which would show the launcher's. */

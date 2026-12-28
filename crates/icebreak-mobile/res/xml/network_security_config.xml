@@ -2,9 +2,15 @@
 <!-- From rustls-platform-verifier-android 0.2.0 (MIT OR Apache-2.0), the AAR
      scripts/build-android dexes the classes of: Android's revocation checks
      fetch over HTTP, and without this a valid chain is refused as revoked.
-     Take the file again from the AAR when that version moves. -->
+     Take the file again from the AAR when that version moves, and keep
+     127.0.0.1 below, which is Icebreak's. -->
 <network-security-config>
   <base-config cleartextTrafficPermitted="false" />
+  <!-- The captcha's page, which Icebreak serves to its own web view
+       (PageDialog.kt). -->
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">127.0.0.1</domain>
+  </domain-config>
   <!-- Some certificate authorities publish signed revocation lists over HTTP.
        The native verifier must be able to fetch these over cleartext to check
        the revocation status of certificates in their chains. This list is

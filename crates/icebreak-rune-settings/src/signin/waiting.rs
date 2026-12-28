@@ -65,22 +65,31 @@ pub(super) fn code(w: &Window, flow: &SignInFlow, scanned: Option<&str>) -> El {
     }
 }
 
-/// The captcha, on the page at `page`, open in the browser: on a phone, its
-/// own browser, which reaches the page Icebreak serves on the phone.
+/// The captcha, on the page at `page`, open in the browser, or on a
+/// phone over the window.
 pub(super) fn captcha(w: &Window, network: Network, page: &str) -> El {
     let look = &w.look;
     let page = page.to_owned();
+    let (title, about) = if w.around.desktop().shows_pages() {
+        (
+            tr("Solve the captcha"),
+            tr(
+                "{} wants to check you're a person before it signs you in. Signing in finishes once the check is solved.",
+            ),
+        )
+    } else {
+        (
+            tr("Solve the captcha in your browser"),
+            tr(
+                "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved.",
+            ),
+        )
+    };
     col()
         .w_full()
         .gap(8.0)
-        .child(heading(look, tr("Solve the captcha in your browser")))
-        .child(words(
-            look,
-            &i18n::fill(
-                tr("{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."),
-                &[&network.info().name],
-            ),
-        ))
+        .child(heading(look, title))
+        .child(words(look, &i18n::fill(about, &[&network.info().name])))
         .child(finger(
             w,
             button_with(

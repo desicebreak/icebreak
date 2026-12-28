@@ -180,3 +180,31 @@ async fn relays_a_request_to_the_host_it_names() {
     let answer = ask("GET elsewhere/x HTTP/1.1", Vec::new()).await;
     assert!(answer.starts_with(b"HTTP/1.1 404 Not Found\r\n"));
 }
+
+#[test]
+fn only_a_captchas_own_page_is_one() {
+    let id = "0123456789abcdef0123456789abcdef";
+    assert!(is_page(&format!("http://127.0.0.1:4321/captcha/{id}")));
+    for other in [
+        format!("https://127.0.0.1:4321/captcha/{id}"),
+        format!("http://127.0.0.1:4321@example.com/captcha/{id}"),
+        format!("http://127.0.0.1:4321/captcha/{id}/../x"),
+        "http://127.0.0.1:4321/captcha/".to_owned(),
+        "http://127.0.0.1:4321/".to_owned(),
+        "https://discord.com/login".to_owned(),
+    ] {
+        assert!(!is_page(&other), "{other}");
+    }
+}
+
+#[tokio::test]
+async fn a_page_no_longer_served_is_told_of() {
+    static HEARD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    on_close(|url| HEARD.lock().unwrap().push(url.to_owned()));
+    let page = Page::serve(&captcha()).await.unwrap();
+    let url = page.url.clone();
+    assert!(is_page(&url));
+    assert!(!HEARD.lock().unwrap().contains(&url));
+    drop(page);
+    assert!(HEARD.lock().unwrap().contains(&url));
+}

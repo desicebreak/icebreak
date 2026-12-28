@@ -63,6 +63,8 @@ rune-notify = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb8
 # iOS build unless this store of its is built with `protected`. The phone keeps
 # its logins in Rune's store instead (`secrets`).
 apple-native-keyring-store = { version = "1", features = ["protected"] }
+# Safari's view, which a captcha shows in (`ios_page.rs`).
+rune-objc = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", features = ["foundation"] }
 # The icon's unread count, and hearing a tapped notification from the start.
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The second Android run of scripts/test-android: Matrix and Fluxer on a phone.
-Each gets the app fresh, signed out. Matrix needs the local homeserver of
+"""The second Android run of scripts/test-android: Discord by password, Matrix and
+Fluxer on a phone. Each gets the app fresh, signed out. Matrix needs the local homeserver of
 `scripts/test-stack up` and is skipped, saying so, without it; Fluxer runs
 against testing/fake_fluxer.ts, which this starts.
 """
@@ -13,6 +13,7 @@ from pathlib import Path
 
 import android_fluxer
 import android_matrix
+import android_password
 from android_device import PACKAGE, ROOT, Device, Failure
 from android_session import crashes
 
@@ -27,7 +28,8 @@ def fresh(device, apk):
 def run(apk, out, only):
     report = {'apk': str(apk)}
     started = time.monotonic()
-    walks = {'matrix': android_matrix.walk, 'fluxer': android_fluxer.walk}
+    walks = {'password': android_password.walk, 'matrix': android_matrix.walk,
+             'fluxer': android_fluxer.walk}
     if only:
         walks = {only: walks[only]}
     if 'matrix' in walks and not android_matrix.reachable():
@@ -58,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True, help='a scripts/build-android --test x86_64 APK')
     parser.add_argument('--out', type=Path, default=ROOT / 'target/android-test-networks')
-    parser.add_argument('--only', choices=['matrix', 'fluxer'])
+    parser.add_argument('--only', choices=['password', 'matrix', 'fluxer'])
     args = parser.parse_args()
     # So that a cancelled run still stops the emulator.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))

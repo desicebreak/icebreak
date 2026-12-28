@@ -190,6 +190,41 @@ fn the_code_panel_follows_the_sessions_progress() {
     assert_eq!(runtime.state.client.state().discord().sign_in, None);
 }
 
+/// A phone, which shows a captcha over its own window.
+struct Phone(std::sync::Mutex<Vec<String>>);
+
+impl icebreak_protocol::desktop::Desktop for Phone {
+    fn shows_pages(&self) -> bool {
+        true
+    }
+
+    fn show_page(&self, url: &str) -> bool {
+        self.0.lock().unwrap().push(url.to_owned());
+        true
+    }
+}
+
+#[test]
+fn a_phone_shows_the_captcha_itself() {
+    let mut runtime = on_discord();
+    let phone = std::sync::Arc::new(Phone(Default::default()));
+    runtime.state.around = icebreak_rune_kit::ui::desktop::Around::for_tests(phone.clone());
+    let page = "http://127.0.0.1:9/captcha/0123456789abcdef0123456789abcdef";
+    progress(&mut runtime, SignInProgress::Captcha(page.into()));
+    assert_eq!(*phone.0.lock().unwrap(), [page]);
+    let says = |words: &str| {
+        runtime
+            .elements()
+            .iter()
+            .any(|element| element.text.as_deref() == Some(words))
+    };
+    assert!(says("Solve the captcha"));
+    assert!(!says("Solve the captcha in your browser"));
+    press(&mut runtime, "signin/captcha");
+    settle(&mut runtime);
+    assert_eq!(*phone.0.lock().unwrap(), [page, page], "open it again");
+}
+
 /// Whether the tests list Matrix beside Discord (`ICEBREAK_TEST_NETWORKS`).
 fn with_matrix() -> bool {
     icebreak_app_state::signs_in(Network::Matrix)

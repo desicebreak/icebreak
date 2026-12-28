@@ -208,7 +208,8 @@ handling](https://docs.discord.food/topics/captcha-handling)): a 400 with
 `captcha_key`, an hCaptcha site key that changes, and often `captcha_rqdata`,
 `captcha_rqtoken` and `captcha_session_id`. Icebreak has no web view, so
 `captcha.rs` serves a page with the challenge on `127.0.0.1`, at a random path,
-and opens it in the browser; the dialog says so and can open it again. The page
+and opens it in the browser, or on a phone [over the
+window](sign-in.md#the-requests); the dialog says so and can open it again. The page
 loads hCaptcha's `api.js` with `host=discord.com`, as hCaptcha's mobile SDKs
 name the host they stand for, sets the rqdata, and posts the solution back.
 Icebreak trades the ticket again with `X-Captcha-Key`, `X-Captcha-Rqtoken` and

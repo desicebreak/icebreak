@@ -247,6 +247,9 @@ impl WindowWindow for Window {
         changed |= self.mobile_sync();
         changed |= self.swipe_sync(now, tx);
         for url in self.client.take_open_urls() {
+            if self.around.desktop().show_page(&url) {
+                continue;
+            }
             if let Err(error) = tx.open_url(&url) {
                 tracing::warn!(%error, "could not open the page in the browser");
             }
