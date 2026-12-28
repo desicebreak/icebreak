@@ -476,10 +476,13 @@ pub struct VulkanAdapter {
     pub(crate) device_api_version: u32,
     pub(crate) info: VulkanAdapterInfo,
     pub(crate) physical_properties: VulkanPhysicalProperties,
+    pub(crate) pipeline_limits: super::pipeline_check::VulkanPipelineLimits,
     pub(crate) limits: Limits,
     pub(crate) features: Features,
+    pub(crate) shader_f16_support: super::shader_f16::VulkanShaderF16Support,
     pub(crate) supported_extensions: Vec<CString>,
     pub(crate) memory_properties: vk::PhysicalDeviceMemoryProperties,
+    pub(crate) drm_node_ids: Option<crate::types::DrmNodeIds>,
 }
 
 /// Whether a Vulkan graphics queue family advertises usable GPU timestamp queries.
@@ -565,6 +568,7 @@ impl VulkanAdapter {
             }),
         );
 
+        let drm_node_ids = super::drm::query_drm_node_ids(&instance, physical_device, device_api_version, &supported_extensions);
         let physical_properties = VulkanPhysicalProperties {
             api_version: props.api_version,
             driver_version: props.driver_version,
@@ -596,26 +600,17 @@ impl VulkanAdapter {
         limits.max_compute_workgroup_size_z = props.limits.max_compute_work_group_size[2];
         limits.max_compute_invocations_per_workgroup =
             props.limits.max_compute_work_group_invocations;
-        limits.max_color_attachments = limits.max_color_attachments.min(props.limits.max_color_attachments);
-        limits.max_vertex_buffers = limits.max_vertex_buffers.min(props.limits.max_vertex_input_bindings);
+        super::pipeline_check::clamp_pipeline_limits(&mut limits, &props.limits);
         limits.max_immediate_size = props.limits.max_push_constants_size;
 
         // SAFETY: `physical_device` is valid on `instance.raw`.
         let vk_features = unsafe { instance.raw.get_physical_device_features(physical_device) };
-        let mut features = Features::empty();
-        if vk_features.dual_src_blend == vk::TRUE {
-            features |= Features::DUAL_SOURCE_BLENDING;
-        }
-        if vk_features.texture_compression_bc == vk::TRUE {
-            features |= Features::TEXTURE_COMPRESSION_BC;
-        }
-        if vk_features.texture_compression_etc2 == vk::TRUE {
-            features |= Features::TEXTURE_COMPRESSION_ETC2;
-        }
-        if vk_features.texture_compression_astc_ldr == vk::TRUE {
-            features |= Features::TEXTURE_COMPRESSION_ASTC;
-        }
-        if supported_extensions.iter().any(|e| e.as_c_str() == vk::EXT_EXTERNAL_MEMORY_DMA_BUF_NAME)
+        let mut features = super::pipeline_check::probe_raster_features(&vk_features);
+        if vk_features.dual_src_blend == vk::TRUE { features |= Features::DUAL_SOURCE_BLENDING; }
+        if vk_features.texture_compression_bc == vk::TRUE { features |= Features::TEXTURE_COMPRESSION_BC; }
+        if vk_features.texture_compression_etc2 == vk::TRUE { features |= Features::TEXTURE_COMPRESSION_ETC2; }
+        if vk_features.texture_compression_astc_ldr == vk::TRUE { features |= Features::TEXTURE_COMPRESSION_ASTC; }
+        if device_api_version >= vk::API_VERSION_1_1 && supported_extensions.iter().any(|e| e.as_c_str() == vk::EXT_EXTERNAL_MEMORY_DMA_BUF_NAME)
             && supported_extensions.iter().any(|e| e.as_c_str() == vk::KHR_EXTERNAL_MEMORY_FD_NAME)
         {
             features |= Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF;
@@ -626,10 +621,18 @@ impl VulkanAdapter {
         {
             features |= Features::TIMESTAMP_QUERY | Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
         }
+        let shader_f16_support = super::shader_f16::query_support_with(
+            device_api_version,
+            supported_extensions.iter().any(|e| e.as_c_str() == vk::KHR_SHADER_FLOAT16_INT8_NAME),
+            instance.raw.has_props2(),
+            |f2| {
+                // SAFETY: `device_api_version >= 1.1` guarantees core 1.1 `vkGetPhysicalDeviceFeatures2`.
+                unsafe { instance.raw.get_physical_device_features2(physical_device, f2) };
+            },
+        );
+        if shader_f16_support.supports_shader_f16() { features |= Features::SHADER_F16; }
+        features |= super::format_features::probe(&instance, physical_device, device_api_version, &supported_extensions);
         features |= Features::PIPELINE_CACHE;
-        // Icebreak: NV12/P010 for decoded video, which Rune asked for but never offered.
-        features |= biplanar_video_features(&instance.raw, physical_device, device_api_version);
-        features |= norm16_features(&instance.raw, physical_device, device_api_version);
 
         Ok(Some(Self {
             instance,
@@ -645,10 +648,13 @@ impl VulkanAdapter {
                 device_pci_bus_id,
             },
             physical_properties,
+            pipeline_limits: super::pipeline_check::VulkanPipelineLimits::from_vk_limits(&props.limits),
             limits,
             features,
+            shader_f16_support,
             supported_extensions,
             memory_properties,
+            drm_node_ids,
         }))
     }
 
@@ -740,18 +746,18 @@ impl VulkanAdapter {
 mod tests;
 /// Collects optional device extensions while enforcing Vulkan extension dependency chains (P1-9).
 pub(crate) fn collect_device_extensions(adapter: &VulkanAdapter) -> Vec<&'static CStr> {
+    collect_device_extensions_with(adapter.device_api_version, |ext| adapter.supports_extension(ext))
+}
+
+pub(crate) fn collect_device_extensions_with(dev_ver: u32, supports: impl Fn(&CStr) -> bool) -> Vec<&'static CStr> {
     let mut exts = Vec::new();
     let mut push_if = |ext: &'static CStr| {
-        if adapter.supports_extension(ext) && !exts.contains(&ext) {
-            exts.push(ext);
-        }
+        if supports(ext) && !exts.contains(&ext) { exts.push(ext); }
     };
-    let dev_ver = adapter.device_api_version;
-    let has_format_list = dev_ver >= vk::API_VERSION_1_2
-        || adapter.supports_extension(vk::KHR_IMAGE_FORMAT_LIST_NAME);
+    let has_format_list = dev_ver >= vk::API_VERSION_1_2 || supports(vk::KHR_IMAGE_FORMAT_LIST_NAME);
 
     push_if(vk::KHR_SWAPCHAIN_NAME);
-    if has_format_list && adapter.supports_extension(vk::KHR_SWAPCHAIN_MUTABLE_FORMAT_NAME) {
+    if has_format_list && supports(vk::KHR_SWAPCHAIN_MUTABLE_FORMAT_NAME) {
         if dev_ver < vk::API_VERSION_1_2 { push_if(vk::KHR_IMAGE_FORMAT_LIST_NAME); }
         push_if(vk::KHR_SWAPCHAIN_MUTABLE_FORMAT_NAME);
     }
@@ -772,90 +778,21 @@ pub(crate) fn collect_device_extensions(adapter: &VulkanAdapter) -> Vec<&'static
     if dev_ver >= vk::API_VERSION_1_1 {
         push_if(vk::EXT_QUEUE_FAMILY_FOREIGN_NAME);
         push_if(vk::KHR_EXTERNAL_SEMAPHORE_FD_NAME);
+        push_if(vk::KHR_EXTERNAL_FENCE_FD_NAME);
         // P1-9: `VK_EXT_external_memory_dma_buf` requires `VK_KHR_external_memory_fd`.
-        if adapter.supports_extension(vk::KHR_EXTERNAL_MEMORY_FD_NAME)
-            && adapter.supports_extension(vk::EXT_EXTERNAL_MEMORY_DMA_BUF_NAME)
-        {
+        if supports(vk::KHR_EXTERNAL_MEMORY_FD_NAME) && supports(vk::EXT_EXTERNAL_MEMORY_DMA_BUF_NAME) {
             push_if(vk::KHR_EXTERNAL_MEMORY_FD_NAME);
             push_if(vk::EXT_EXTERNAL_MEMORY_DMA_BUF_NAME);
         }
         // P1-9: `VK_EXT_image_drm_format_modifier` requires `VK_KHR_image_format_list` pre-1.2.
-        if has_format_list && adapter.supports_extension(vk::EXT_IMAGE_DRM_FORMAT_MODIFIER_NAME) {
+        if has_format_list && supports(vk::EXT_IMAGE_DRM_FORMAT_MODIFIER_NAME) {
             if dev_ver < vk::API_VERSION_1_2 { push_if(vk::KHR_IMAGE_FORMAT_LIST_NAME); }
             push_if(vk::EXT_IMAGE_DRM_FORMAT_MODIFIER_NAME);
         }
-        if adapter.supports_extension(vk::EXT_QUEUE_FAMILY_FOREIGN_NAME) {
+        if supports(vk::EXT_QUEUE_FAMILY_FOREIGN_NAME) {
             push_if(vk::ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_NAME);
         }
     }
     exts
 }
 
-
-/// Icebreak: `TEXTURE_FORMAT_NV12` / `TEXTURE_FORMAT_P010` when `physical` has sampler YCbCr conversion
-/// (core 1.1) and samples and copies the biplanar format with optimal tiling, as Linux dmabuf
-/// imports of decoded video (`native_surface::linux`) need.
-fn biplanar_video_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
-    let mut features = Features::empty();
-    if api < vk::API_VERSION_1_1 {
-        return features;
-    }
-    let mut ycbcr = vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default();
-    let mut f2 = vk::PhysicalDeviceFeatures2::default();
-    // SAFETY: core 1.1 query on a live physical device; the chained struct outlives the call.
-    unsafe {
-        vk::push_next(&mut f2, &mut ycbcr);
-        raw.get_physical_device_features2(physical, &mut f2);
-    }
-    if ycbcr.sampler_ycbcr_conversion != vk::TRUE {
-        return features;
-    }
-    let usable = |format| {
-        let mut props = vk::FormatProperties2::default();
-        // SAFETY: core 1.1 read-only query on a live physical device.
-        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
-        props.format_properties.optimal_tiling_features.contains(
-            vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::TRANSFER_SRC,
-        )
-    };
-    if usable(vk::Format::G8_B8R8_2PLANE_420_UNORM) {
-        features |= Features::TEXTURE_FORMAT_NV12;
-    }
-    if usable(vk::Format::G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16) {
-        features |= Features::TEXTURE_FORMAT_P010;
-    }
-    features
-}
-
-/// Icebreak: `TEXTURE_FORMAT_16BIT_NORM` when `physical` samples, filters and copies every 16-bit
-/// normalised format with optimal tiling. A P010 import copies its planes into `R16Unorm` and
-/// `Rg16Unorm` textures.
-fn norm16_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
-    if api < vk::API_VERSION_1_1 {
-        return Features::empty();
-    }
-    let usable = [
-        vk::Format::R16_UNORM,
-        vk::Format::R16_SNORM,
-        vk::Format::R16G16_UNORM,
-        vk::Format::R16G16_SNORM,
-        vk::Format::R16G16B16A16_UNORM,
-        vk::Format::R16G16B16A16_SNORM,
-    ]
-    .into_iter()
-    .all(|format| {
-        let mut props = vk::FormatProperties2::default();
-        // SAFETY: core 1.1 read-only query on a live physical device.
-        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
-        props.format_properties.optimal_tiling_features.contains(
-            vk::FormatFeatureFlags::SAMPLED_IMAGE
-                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR
-                | vk::FormatFeatureFlags::TRANSFER_SRC,
-        )
-    });
-    if usable {
-        Features::TEXTURE_FORMAT_16BIT_NORM
-    } else {
-        Features::empty()
-    }
-}

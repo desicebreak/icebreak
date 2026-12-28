@@ -36,7 +36,7 @@ rustls.workspace = true
 # WebSocket crate and certificate checks Discord's use.
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 rustls-platform-verifier = "0.7"
-zstd = "0.13"
+zstd = "0.14"
 serde.workspace = true
 serde_json.workspace = true
 # Writing the saved account in one step.

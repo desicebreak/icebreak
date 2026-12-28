@@ -137,8 +137,22 @@ impl SurfaceRenderer {
     /// start or exited before sending compiles here.
     #[doc(hidden)]
     pub fn finish(device: &rune_gpu::Device, building: &Building) -> Option<Self> {
+        Self::finish_inner(device, building, false)
+    }
+
+    /// Waits for `building`'s primary and extra pipelines to finish compiling on its worker
+    /// thread, falling back to compiling on the caller if the worker could not start or exited
+    /// before sending. Used by one-shot captures that have no follow-up frame.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[doc(hidden)]
+    pub fn wait_finish(device: &rune_gpu::Device, building: &Building) -> Option<Self> {
+        Self::finish_inner(device, building, true)
+    }
+
+    fn finish_inner(device: &rune_gpu::Device, building: &Building, wait: bool) -> Option<Self> {
         #[cfg(target_arch = "wasm32")]
         {
+            let _ = wait;
             let mut renderer = Self::new(device, building.format);
             for &format in &building.extra_formats {
                 renderer.ensure_format(device, format);
@@ -158,14 +172,21 @@ impl SurfaceRenderer {
                 )
             };
             let (pipeline, extra, worker_live) = match &building.built {
-                Some(built) => match built.try_recv() {
-                    Ok((pipeline, extra)) => (pipeline, extra, true),
-                    Err(std::sync::mpsc::TryRecvError::Empty) => return None,
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                        let (pipeline, extra) = build_sync();
-                        (pipeline, extra, false)
+                Some(built) => {
+                    let recv = if wait {
+                        built.recv().map_err(|_| std::sync::mpsc::TryRecvError::Disconnected)
+                    } else {
+                        built.try_recv()
+                    };
+                    match recv {
+                        Ok((pipeline, extra)) => (pipeline, extra, true),
+                        Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                            let (pipeline, extra) = build_sync();
+                            (pipeline, extra, false)
+                        }
                     }
-                },
+                }
                 None => {
                     let (pipeline, extra) = build_sync();
                     (pipeline, extra, false)
@@ -173,8 +194,10 @@ impl SurfaceRenderer {
             };
             let mut renderer = Self::with_pipeline(device, building.format, building.layout.clone(), pipeline, extra);
             if worker_live {
-                // The punch arrives on this later.
-                renderer.punch_building = crate::native_surface::lock::lock(&building.punch).take();
+                // The punch arrives on this later, keyed to the primary format `build` compiled.
+                renderer.punch_building = crate::native_surface::lock::lock(&building.punch)
+                    .take()
+                    .map(|rx| (building.format, rx));
             }
             Some(renderer)
         }
@@ -238,6 +261,7 @@ impl SurfaceRenderer {
             queries_used: std::sync::atomic::AtomicBool::new(false),
             pipeline,
             format,
+            target_format: format,
             extra,
             additive: None,
             layout,
@@ -245,8 +269,10 @@ impl SurfaceRenderer {
             sampler_nearest,
             importer: SurfaceImporter::new(device),
             draws: Vec::new(),
+            collect_samples: std::sync::atomic::AtomicBool::new(false),
+            sampled_surfaces: std::sync::Mutex::new(super::submit::SampledSurfaceLog::default()),
             punched: Vec::new(),
-            punch: None,
+            punch: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             punch_building: None,
             srgb_blend: matches!(format, rune_gpu::TextureFormat::Bgra8Unorm | rune_gpu::TextureFormat::Rgba8Unorm),
@@ -283,7 +309,7 @@ impl SurfaceRenderer {
         })
     }
 
-    fn pipeline(device: &rune_gpu::Device, layout: &rune_gpu::BindGroupLayout, format: rune_gpu::TextureFormat, blend: Blend) -> rune_gpu::RenderPipeline {
+    pub(super) fn pipeline(device: &rune_gpu::Device, layout: &rune_gpu::BindGroupLayout, format: rune_gpu::TextureFormat, blend: Blend) -> rune_gpu::RenderPipeline {
         Self::pipeline_with(device, layout, format, blend_state(blend))
     }
 
@@ -389,29 +415,51 @@ impl SurfaceRenderer {
         self.punched = keys;
     }
 
-    /// The punch pipeline has compiled. A renderer made without `build` starts compiling it here,
-    /// on a thread of its own as `build` does.
+    #[inline]
+    pub(super) fn punch_for(
+        &self,
+        format: rune_gpu::TextureFormat,
+    ) -> Option<&rune_gpu::RenderPipeline> {
+        self.punch.iter().find(|(f, _)| *f == format).map(|(_, p)| p)
+    }
+
+    /// Whether the punch pipeline for the active `target_format` has compiled. Compiles it on a
+    /// worker thread when missing (including after SDR <-> HDR switches), keeping prior formats
+    /// cached so switching back is immediate.
     #[cfg(target_os = "windows")]
     #[doc(hidden)]
     pub fn punch_ready(&mut self) -> bool {
-        if self.punch.is_some() {
+        let format = self.target_format;
+        match self.punch_building.as_ref().map(|(f, rx)| (*f, rx.try_recv())) {
+            Some((building_fmt, Ok(p))) => {
+                if self.punch_for(building_fmt).is_none() {
+                    self.punch.push((building_fmt, p));
+                }
+                self.punch_building = None;
+            }
+            Some((_, Err(std::sync::mpsc::TryRecvError::Disconnected))) => {
+                self.punch_building = None;
+            }
+            Some((_, Err(std::sync::mpsc::TryRecvError::Empty))) | None => {}
+        }
+        if self.punch_for(format).is_some() {
             return true;
         }
-        if self.punch_building.is_none() {
+        if self.punch_building.as_ref().is_none_or(|(f, _)| *f != format) {
             let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-            let (device, layout, format) = (self.device.clone(), self.layout.clone(), self.format);
+            let (device, layout) = (self.device.clone(), self.layout.clone());
             let spawned = std::thread::Builder::new()
                 .name("rune-video-punch".into())
                 .spawn(move || drop(sender.send(Self::pipeline_with(&device, &layout, format, PUNCH))));
             if spawned.is_err() {
                 return false;
             }
-            self.punch_building = Some(receiver);
+            self.punch_building = Some((format, receiver));
         }
-        if let Some(p) = self.punch_building.as_ref().and_then(|b| b.try_recv().ok()) {
-            self.punch = Some(p);
+        if let Some(p) = self.punch_building.as_ref().and_then(|(_, b)| b.try_recv().ok()) {
+            self.punch.push((format, p));
             self.punch_building = None;
         }
-        self.punch.is_some()
+        self.punch_for(format).is_some()
     }
 }

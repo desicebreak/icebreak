@@ -221,15 +221,13 @@ dependency in Cargo.toml:
   with handles on surfaces it doesn't own, exports one layer per plane, and
   video processing, which converts a screen capture for the encoder.
 - `rune`: Rune's main crate at the window's rev, whose Android host has a
-  Return that adds a line, commits a composed word before a key or a press and
+  Return that adds a line, commits a composed word before a press and
   keeps the cursor when the keyboard marks a word (its
   [README](../vendor/rune/README.icebreak.md)). `scripts/build-android` takes
   the Kotlin host from it too.
-- `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system
-  fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
-  offers NV12, P010 and the 16-bit formats P010's planes are copied into, and
-  copies a plane, for the DMA-BUFs video decodes into, and whose DirectX 12
+  copies one plane of NV12 or P010, for the DMA-BUFs video decodes into, and
+  reuses its command pools, and whose DirectX 12
   backend offers the 16-bit formats, for the textures it decodes into on Windows.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
@@ -963,6 +961,15 @@ targets, separated by commas, turns on only theirs, such as
 Typed text never enters the log. Future errors must use fixed event
 names and safe classifications rather than raw protocol responses or SDK Debug
 output.
+
+In a terminal the log is coloured: times are the computer's own, `icebreak_`
+is left off the targets, and warnings and errors stand out. `NO_COLOR=1` turns
+that off, and it's off on Windows, when piped, and in the file, which keeps
+whole UTC times. What VA-API and Mesa print each time a stream worker loads
+them (`logging/console.rs`, `chatter`) is left out, unless `ICEBREAK_LOG` is
+set to `debug` or to targets. On an x86 computer Icebreak doesn't load Mesa's driver
+for Mali, which prints errors at each start, unless `VK_LOADER_DRIVERS_DISABLE`
+says otherwise.
 
 **Settings → Advanced → Log** shows the last 32 KiB of `icebreak.log`
 and refreshes it while Advanced is open. Log entries are colored by level.

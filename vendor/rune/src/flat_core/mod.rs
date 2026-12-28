@@ -93,6 +93,11 @@ pub fn run<S: 'static>(spec: AppSpec<S>) {
 }
 
 #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
+compile_error!(
+    "flat-core without full-runtime only supports desktop targets (macOS, Windows, Linux/BSD); enable `full-runtime` on wasm32, iOS, and Android"
+);
+
+#[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
 fn run_erased(
     title: Cow<'static, str>,
     size: (f32, f32),
@@ -459,6 +464,9 @@ mod native {
                         _ => {}
                     }
                 }
+                WindowEvent::Occluded(occluded) => {
+                    request_redraw = occluded_requests_redraw(occluded, self.phys);
+                }
                 WindowEvent::RedrawRequested => effects.push(Effect::Redraw),
                 _ => {}
             }
@@ -689,6 +697,15 @@ mod native {
         if s.is_finite() && s > 0.0 { s } else { 1.0 }
     }
 
+    /// Returns whether a `WindowEvent::Occluded` update should schedule a redraw.
+    ///
+    /// Un-occluding requests a redraw unconditionally whenever the physical surface is non-zero
+    /// so a window whose first frame was skipped as occluded (leaving `sync` dirty) or whose
+    /// drawable is uncovered while `Clean` repaints instead of staying empty.
+    const fn occluded_requests_redraw(occluded: bool, phys: [u32; 2]) -> bool {
+        !occluded && phys[0] > 0 && phys[1] > 0
+    }
+
     fn find_node(scene: &FlatScene, id: u64) -> Option<usize> {
         scene.key_hash.iter().position(|&k| k == id)
     }
@@ -723,4 +740,19 @@ mod native {
         None
     }
 
+    #[cfg(test)]
+    mod tests {
+        use super::occluded_requests_redraw;
+
+        #[test]
+        fn occluded_false_requests_redraw_only_for_nonzero_surface() {
+            assert!(occluded_requests_redraw(false, [800, 600]));
+            assert!(occluded_requests_redraw(false, [1, 1]));
+            assert!(!occluded_requests_redraw(true, [800, 600]));
+            assert!(!occluded_requests_redraw(false, [0, 0]));
+            assert!(!occluded_requests_redraw(false, [800, 0]));
+            assert!(!occluded_requests_redraw(false, [0, 600]));
+            assert!(!occluded_requests_redraw(true, [0, 0]));
+        }
+    }
 }

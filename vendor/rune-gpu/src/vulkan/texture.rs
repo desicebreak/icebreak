@@ -55,6 +55,63 @@ pub(crate) fn owned_image_usage_to_vk(
     }
 }
 
+/// Texture usages that map to Vulkan image-view-compatible usage bits
+/// (`SAMPLED`, `STORAGE`, `COLOR_ATTACHMENT`, or `DEPTH_STENCIL_ATTACHMENT`).
+pub(crate) const VIEW_COMPATIBLE_TEXTURE_USAGES: TextureUsages = TextureUsages::TEXTURE_BINDING
+    .union(TextureUsages::STORAGE_BINDING)
+    .union(TextureUsages::RENDER_ATTACHMENT);
+
+/// Resolved Vulkan `VkImageView` creation plan for [`VulkanTexture::create_view`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VulkanViewUsagePlan {
+    /// Neither the texture nor the non-copy view usage contains an image-view-compatible bit
+    /// (`TEXTURE_BINDING | STORAGE_BINDING | RENDER_ATTACHMENT`). Skip `vkCreateImageView`
+    /// and store `vk::ImageView::null()` (following Dawn's Vulkan `TextureView::Initialize`).
+    SkipVkImageView,
+    /// Create a `VkImageView`, optionally chaining `VkImageViewUsageCreateInfo` with
+    /// `TRANSFER_SRC | TRANSFER_DST` stripped.
+    CreateVkImageView { override_usage: Option<vk::ImageUsageFlags> },
+}
+
+/// Resolves and validates a texture view's effective [`TextureUsages`] and Vulkan
+/// `VkImageView` / `VkImageViewUsageCreateInfo` plan.
+///
+/// Follows Dawn's Vulkan `TextureView::Initialize` to preserve WebGPU parity with Metal and DX12:
+/// copy-only textures and copy-only `desc.usage` subsets succeed with
+/// [`VulkanViewUsagePlan::SkipVkImageView`] instead of calling `vkCreateImageView` on a
+/// transfer-only image (`VUID-VkImageViewCreateInfo-image-04441`) or chaining transfer-only flags
+/// into `VkImageViewUsageCreateInfo`. When a `VkImageView` is created with narrowed usage,
+/// `TRANSFER_SRC | TRANSFER_DST` are stripped from `VkImageViewUsageCreateInfo::usage`.
+pub(crate) fn resolve_texture_view_usage(
+    texture_usage: TextureUsages,
+    requested_usage: Option<TextureUsages>,
+    format: TextureFormat,
+    has_extended_usage: bool,
+) -> Result<(TextureUsages, VulkanViewUsagePlan), VulkanError> {
+    let view_usage = requested_usage.unwrap_or(texture_usage);
+    if view_usage.is_empty()
+        || !TextureUsages::all().contains(view_usage)
+        || !texture_usage.contains(view_usage)
+    {
+        return Err(VulkanError::InvalidArgument(
+            "texture view usage must be a non-empty subset of texture usage",
+        ));
+    }
+    validate_transient_texture_usage(view_usage)?;
+    let non_copy_view = view_usage - (TextureUsages::COPY_SRC | TextureUsages::COPY_DST);
+    if !texture_usage.intersects(VIEW_COMPATIBLE_TEXTURE_USAGES)
+        || !non_copy_view.intersects(VIEW_COMPATIBLE_TEXTURE_USAGES)
+    {
+        return Ok((view_usage, VulkanViewUsagePlan::SkipVkImageView));
+    }
+    let vk_view_usage = super::texture_usage_to_vk(non_copy_view, format);
+    let override_usage = (has_extended_usage
+        && view_usage != texture_usage
+        && !vk_view_usage.is_empty())
+    .then_some(vk_view_usage);
+    Ok((view_usage, VulkanViewUsagePlan::CreateVkImageView { override_usage }))
+}
+
 /// Validates that `TRANSIENT_ATTACHMENT` is paired solely with `RENDER_ATTACHMENT`
 /// (`VUID-VkImageCreateInfo-usage-00963` and `VUID-VkImageCreateInfo-usage-00966`).
 pub(crate) fn validate_transient_texture_usage(usage: TextureUsages) -> Result<(), VulkanError> {
@@ -318,7 +375,8 @@ fn validate_sample_count(
     if !fmt_flags.contains(TextureFormatFeatureFlags::MULTISAMPLE_X4) {
         return Err(VulkanError::InvalidArgument("texture format does not support multisampling"));
     }
-    let sample = super::sample_count_to_vk(desc.sample_count);
+    let sample = super::try_sample_count_to_vk(desc.sample_count)
+        .ok_or(VulkanError::InvalidArgument("texture sample_count must be 1 or 4"))?;
     if !device_supports_sample_count(shared, desc, sample) {
         return Err(VulkanError::Unsupported(
             "device does not support requested sample_count for texture",
@@ -369,13 +427,12 @@ pub(crate) struct VulkanTextureInner {
     pub(crate) sample_count: u32,
     pub(crate) dimension: TextureDimension,
     pub(crate) usage: TextureUsages,
-    pub(crate) supports_blit_mipmaps: bool,
     pub(crate) view_formats: Arc<[TextureFormat]>,
     pub(crate) view_components: vk::ComponentMapping,
     pub(crate) subresource_states: Mutex<Vec<ImageAccessState>>,
     pub(crate) transient_valid_aspects: Option<Mutex<Vec<vk::ImageAspectFlags>>>,
     pub(crate) last_used_serial: AtomicU64,
-    pub(crate) swapchain_frame: Option<(Arc<super::swapchain::SwapchainGeneration>, u32, Arc<AtomicBool>)>,
+    pub(crate) swapchain_frame: Option<(Arc<super::swapchain::SwapchainGeneration>, Arc<AtomicBool>)>,
     pub(crate) _live: Option<super::query::VkLive>,
 }
 
@@ -422,9 +479,25 @@ impl VulkanTextureInner {
         }
     }
 
+    /// Lock-free recording-time hint indicating this owned non-transient texture has not yet been
+    /// stamped by any successful submission and is likely still awaiting lazy zero-init.
+    ///
+    /// Submission-time `pending_init_textures` remains the sole source of truth; if a concurrent
+    /// submission initializes this texture first, layout fixup synchronizes any recorded
+    /// `UNDEFINED` transition with a global `VkMemoryBarrier`.
+    #[inline]
+    #[must_use]
+    pub(crate) fn is_pending_init_hint(&self) -> bool {
+        matches!(self.memory, TextureMemoryKind::Owned(_))
+            && !self.usage.contains(TextureUsages::TRANSIENT_ATTACHMENT)
+            && self.last_used_serial.load(Ordering::Acquire) == 0
+    }
+
     pub(crate) fn mark_used(&self, serial: u64) {
-        self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
-        if let Some((generation, _, _)) = &self.swapchain_frame {
+        if self.last_used_serial.load(Ordering::Relaxed) < serial {
+            self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
+        }
+        if let Some((generation, _)) = &self.swapchain_frame {
             generation.mark_used(serial);
         }
     }
@@ -433,7 +506,7 @@ impl VulkanTextureInner {
 impl Drop for VulkanTextureInner {
     fn drop(&mut self) {
         let used = self.last_used_serial.load(Ordering::Acquire);
-        if let Some((generation, _, _)) = &self.swapchain_frame {
+        if let Some((generation, _)) = &self.swapchain_frame {
             generation.mark_used(used);
         }
         match &mut self.memory {
@@ -501,19 +574,15 @@ impl VulkanTexture {
     }
 
     pub fn create_view(&self, desc: &TextureViewDescriptor<Label<'_>>) -> Result<VulkanTextureView, VulkanError> {
-        if self.inner.swapchain_frame.as_ref().is_some_and(|(_, _, live)| !live.load(Ordering::Acquire)) {
+        if self.inner.swapchain_frame.as_ref().is_some_and(|(_, live)| !live.load(Ordering::Acquire)) {
             return Err(VulkanError::InvalidArgument("swapchain surface texture is no longer active"));
         }
-        let view_usage = desc.usage.unwrap_or(self.inner.usage);
-        if view_usage.is_empty()
-            || !TextureUsages::all().contains(view_usage)
-            || !self.inner.usage.contains(view_usage)
-        {
-            return Err(VulkanError::InvalidArgument(
-                "texture view usage must be a non-empty subset of texture usage",
-            ));
-        }
-        validate_transient_texture_usage(view_usage)?;
+        let (view_usage, view_plan) = resolve_texture_view_usage(
+            self.inner.usage,
+            desc.usage,
+            self.inner.format,
+            self.inner.shared.has_extended_usage,
+        )?;
         let default_format = self
             .inner
             .format
@@ -606,81 +675,46 @@ impl VulkanTexture {
             ));
         }
 
-        let is_identity_components = self.inner.view_components.r == vk::ComponentSwizzle::IDENTITY
-            && self.inner.view_components.g == vk::ComponentSwizzle::IDENTITY
-            && self.inner.view_components.b == vk::ComponentSwizzle::IDENTITY
-            && self.inner.view_components.a == vk::ComponentSwizzle::IDENTITY;
-        let reused_swapchain_view = self
-            .inner
-            .swapchain_frame
-            .as_ref()
-            .and_then(|(generation, index, _)| {
-                if view_dim == TextureViewDimension::D2
-                    && format == generation.format
-                    && desc.aspect == TextureAspect::All
-                    && desc.base_mip_level == 0
-                    && level_count == 1
-                    && desc.base_array_layer == 0
-                    && layer_count == 1
-                    && view_usage == self.inner.usage
-                    && is_identity_components
+        let raw = match view_plan {
+            VulkanViewUsagePlan::SkipVkImageView => vk::ImageView::null(),
+            VulkanViewUsagePlan::CreateVkImageView { override_usage } => {
+                let vk_format = if self.inner.format.is_combined_depth_stencil_format()
+                    && matches!(desc.aspect, TextureAspect::DepthOnly | TextureAspect::StencilOnly)
                 {
-                    generation
-                        .views
-                        .get(*index as usize)
-                        .copied()
-                        .filter(|v| !v.is_null())
+                    super::texture_format_to_vk(self.inner.format)
                 } else {
-                    None
+                    super::texture_format_to_vk(format)
+                };
+                let mut info = vk::ImageViewCreateInfo {
+                    image: self.inner.raw,
+                    view_type: super::texture_view_dim_to_vk(view_dim),
+                    format: vk_format,
+                    components: self.inner.view_components,
+                    subresource_range: vk::ImageSubresourceRange {
+                        aspect_mask: super::texture_aspect_flags(self.inner.format, desc.aspect),
+                        base_mip_level: desc.base_mip_level,
+                        level_count,
+                        base_array_layer: desc.base_array_layer,
+                        layer_count,
+                    },
+                    ..Default::default()
+                };
+                let mut usage_info = vk::ImageViewUsageCreateInfo::default();
+                if let Some(usage) = override_usage {
+                    usage_info.usage = usage;
+                    // SAFETY: `info` and `usage_info` have Vulkan headers and stay live across `vkCreateImageView`.
+                    unsafe { vk::push_next(&mut info, &mut usage_info) };
                 }
-            });
-
-        let (raw, owns_raw_view) = if let Some(cached) = reused_swapchain_view {
-            (cached, false)
-        } else {
-            let vk_format = if self.inner.format.is_combined_depth_stencil_format()
-                && matches!(desc.aspect, TextureAspect::DepthOnly | TextureAspect::StencilOnly)
-            {
-                super::texture_format_to_vk(self.inner.format)
-            } else {
-                super::texture_format_to_vk(format)
-            };
-            let mut info = vk::ImageViewCreateInfo {
-                image: self.inner.raw,
-                view_type: super::texture_view_dim_to_vk(view_dim),
-                format: vk_format,
-                components: self.inner.view_components,
-                subresource_range: vk::ImageSubresourceRange {
-                    aspect_mask: super::texture_aspect_flags(self.inner.format, desc.aspect),
-                    base_mip_level: desc.base_mip_level,
-                    level_count,
-                    base_array_layer: desc.base_array_layer,
-                    layer_count,
-                },
-                ..Default::default()
-            };
-            let vk_view_usage = super::texture_usage_to_vk(view_usage, self.inner.format);
-            let mut usage_info = vk::ImageViewUsageCreateInfo {
-                usage: vk_view_usage,
-                ..Default::default()
-            };
-            if self.inner.shared.has_extended_usage
-                && view_usage != self.inner.usage
-                && !vk_view_usage.is_empty()
-            {
-                // SAFETY: `info` and `usage_info` have Vulkan headers and stay live across `vkCreateImageView`.
-                unsafe { vk::push_next(&mut info, &mut usage_info) };
+                // SAFETY: `self.inner.raw` is kept alive by the view's `Arc`.
+                unsafe { self.inner.shared.raw.create_image_view(&info) }
+                    .map_err(|e| VulkanError::from_vk("vkCreateImageView", e))?
             }
-            // SAFETY: `self.inner.raw` is kept alive by the view's `Arc`.
-            let raw = unsafe { self.inner.shared.raw.create_image_view(&info) }
-                .map_err(|e| VulkanError::from_vk("vkCreateImageView", e))?;
-            (raw, true)
         };
         Ok(VulkanTextureView {
             inner: Arc::new(VulkanTextureViewInner {
                 shared: Arc::clone(&self.inner.shared),
                 raw,
-                owns_raw_view,
+                view_id: VulkanTextureViewInner::next_view_id(),
                 texture: Some(Arc::clone(&self.inner)),
                 format,
                 usage: view_usage,
@@ -691,7 +725,8 @@ impl VulkanTexture {
                 base_array_layer: desc.base_array_layer,
                 array_layer_count: layer_count,
                 last_used_serial: AtomicU64::new(0),
-                _live: super::query::VkLive::new(&self.inner.shared.counters.texture_views),
+                owner: None,
+                _live: Some(super::query::VkLive::new(&self.inner.shared.counters.texture_views)),
             }),
         })
     }
@@ -700,3 +735,7 @@ impl VulkanTexture {
 #[cfg(test)]
 #[path = "texture_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "texture_view_tests.rs"]
+mod view_tests;

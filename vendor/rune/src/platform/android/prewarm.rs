@@ -24,9 +24,9 @@ pub(crate) const DEFAULT_FORMAT: rune_gpu::TextureFormat = rune_gpu::TextureForm
 ///   (including explicit opt-out via `false` / `PrewarmEffects::NONE`) keep their explicit choice
 ///   on non-CPU adapters.
 /// - On Android hardware Vulkan (`Backend::Vulkan`, non-`Cpu`) when the app did not explicitly
-///   configure `prewarm_effects`, defaults to `PrewarmEffects::ALL.with(PrewarmEffects::SECONDARY)`
-///   so `Isolation`, `Affine`, `Mask`, `LayerBlur`, `BlurAtlas`, `ScrollFadeBlur`, and
-///   `BackdropBlur` warm off-thread after Frame 1 before startup `ShaderModule`s drop.
+///   configure `prewarm_effects`, defaults to `PrewarmEffects::ALL` so primary layer effects warm
+///   off-thread after Frame 1 while opt-in `PrewarmEffects::SECONDARY` pipelines (`Affine`,
+///   `Mask`, `ScrollFadeBlur`) stay lazy until first use to keep steady-state memory lower.
 /// - GLES fallback (`Backend::Gl`) preserves `requested` to avoid single-context EGL contention.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 pub(crate) const fn resolve_android_prewarm_effects(
@@ -42,7 +42,7 @@ pub(crate) const fn resolve_android_prewarm_effects(
         return requested;
     }
     if matches!(backend, rune_gpu::Backend::Vulkan) {
-        crate::PrewarmEffects::ALL.with(crate::PrewarmEffects::SECONDARY)
+        crate::PrewarmEffects::ALL
     } else {
         requested
     }
@@ -396,7 +396,12 @@ mod android_runtime {
                 let supported = gpu.adapter.is_surface_supported(surface);
                 Ok((Arc::new(gpu), actual_backend, supported))
             },
-            |gpu, surface| configure_surface(gpu, surface),
+            |gpu, surface| {
+                if rune_gpu::needs_runtime_wgsl_compiler(&gpu.device) {
+                    crate::gpu::register_wgsl_compiler();
+                }
+                configure_surface(gpu, surface)
+            },
             store_verified_gpu,
         )
     }
@@ -480,6 +485,9 @@ mod android_runtime {
                         if gpu.is_lost() {
                             return None;
                         }
+                        if rune_gpu::needs_runtime_wgsl_compiler(&gpu.device) {
+                            crate::gpu::register_wgsl_compiler();
+                        }
                         Renderer::try_new_warm(&gpu.device, format).ok()
                     },
                 );
@@ -496,9 +504,14 @@ mod android_runtime {
         SLOT.take_renderer(|warm_gpu| Arc::ptr_eq(warm_gpu, gpu), target_format, gpu.is_lost())
             .map(Renderer::from_warm)
     }
+
+    pub(crate) fn invalidate_gpu(gpu: &Arc<Gpu>) {
+        invalidate_gpu_ptr(Arc::as_ptr(gpu) as usize);
+    }
 }
 
 #[cfg(target_os = "android")]
 pub(crate) use android_runtime::{
-    gpu_and_surface_configured, reattach_gpu_and_surface_configured, start, take_renderer,
+    gpu_and_surface_configured, invalidate_gpu, reattach_gpu_and_surface_configured, start,
+    take_renderer,
 };

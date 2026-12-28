@@ -106,7 +106,7 @@ cc = "1"
 pkg-config = "0.3"
 # Compiles the Vulkan encoder's convert pass from WGSL to SPIR-V: Rune's
 # compiler, pure Rust with no dependencies.
-rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

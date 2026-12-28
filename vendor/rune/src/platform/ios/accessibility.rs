@@ -16,7 +16,7 @@ use rune_objc::{
     AnyObject, BOOL, ClassBuilder, NO, RcBlock, Retained, Sel, from_objc_bool, objc_bool, sel,
 };
 
-use crate::a11y::ios::{IosAdapter, IosElement, IosNotification, IosTraits};
+use crate::a11y::ios::{IosAdapter, IosNotification, IosTraits};
 use crate::machine::Attempt;
 use crate::platform::main_queue;
 use crate::runtime::{HashMap, RuntimeCore, Waker};
@@ -29,6 +29,7 @@ use super::machine::Event;
 use super::view::{retain_live_view, step_view_retained, with_inner_mut};
 
 mod element;
+mod groups;
 mod text_input;
 
 #[link(name = "UIKit", kind = "framework")]
@@ -143,17 +144,13 @@ pub(super) fn schedule_a11y_wake_after(slot: Arc<WakeSlot>, attempt: Attempt, de
     });
 }
 
-struct CachedElement {
-    obj: Retained<AnyObject>,
-    last_desc: Option<IosElement>,
-}
-
 /// Per-`RuneView` UIKit accessibility host owning [`IosAdapter`] and retained
 /// `RuneAccessibilityElement` instances keyed by AccessKit [`NodeId`] so VoiceOver focus stays
 /// stable across frame updates.
 pub(super) struct IosAccessibilityHost {
     pub(super) adapter: IosAdapter,
-    elements_by_node: HashMap<u64, CachedElement>,
+    elements_by_node: HashMap<u64, Retained<AnyObject>>,
+    groups_by_node: HashMap<u64, Retained<AnyObject>>,
     live_ids: FxHashSet<u64>,
     cached_array: Option<Retained<AnyObject>>,
     /// AccessKit node currently holding UIKit VoiceOver focus in this `RuneView`, if any.
@@ -170,6 +167,7 @@ impl IosAccessibilityHost {
         Self {
             adapter: IosAdapter::new(waker),
             elements_by_node: HashMap::default(),
+            groups_by_node: HashMap::default(),
             live_ids: FxHashSet::default(),
             cached_array: None,
             voiceover_focus: None,
@@ -183,11 +181,16 @@ impl IosAccessibilityHost {
 
     pub(super) fn deactivate(&mut self) {
         self.adapter.deactivate();
-        for entry in self.elements_by_node.values() {
-            // SAFETY: `entry.obj` is a live accessibility element being retired on the main thread.
-            unsafe { element::retire_element(&entry.obj) };
+        for el in self.elements_by_node.values() {
+            // SAFETY: `el` is a live accessibility element being retired on the main thread.
+            unsafe { element::retire_element(el) };
+        }
+        for group in self.groups_by_node.values() {
+            // SAFETY: `group` is a live accessibility group being retired on the main thread.
+            unsafe { groups::retire_group(group) };
         }
         self.elements_by_node = HashMap::default();
+        self.groups_by_node = HashMap::default();
         self.live_ids = FxHashSet::default();
         self.cached_array = None;
         self.voiceover_focus = None;
@@ -203,7 +206,7 @@ impl IosAccessibilityHost {
             && self
                 .elements_by_node
                 .get(&node_id.0)
-                .is_some_and(|entry| ptr::eq(entry.obj.as_ptr().cast_const(), element_ptr))
+                .is_some_and(|el| ptr::eq(el.as_ptr().cast_const(), element_ptr))
             && self
                 .adapter
                 .element_by_node(node_id)
@@ -296,7 +299,6 @@ impl IosAccessibilityHost {
 
     unsafe fn rebuild_cached_elements(&mut self, view: &AnyObject, slot: &Arc<WakeSlot>) {
         let descs = self.adapter.elements();
-        let arr = NSMutableArray::with_capacity(descs.len());
         self.live_ids.clear();
         self.live_ids.reserve(descs.len());
         self.elements_by_node
@@ -304,12 +306,12 @@ impl IosAccessibilityHost {
         for desc in descs {
             self.live_ids.insert(desc.node_id.0);
             let needs_alloc = match self.elements_by_node.get(&desc.node_id.0) {
-                // SAFETY: `entry.obj` is a live accessibility element owned by `elements_by_node`.
-                Some(entry) if unsafe { element::matches_kind(&entry.obj, desc) } => false,
+                // SAFETY: `el` is a live accessibility element owned by `elements_by_node`.
+                Some(el) if unsafe { element::matches_kind(el, desc) } => false,
                 Some(_) => {
                     if let Some(old) = self.elements_by_node.remove(&desc.node_id.0) {
-                        // SAFETY: `old.obj` is a live accessibility element being replaced on the main thread.
-                        unsafe { element::retire_element(&old.obj) };
+                        // SAFETY: `old` is a live accessibility element being replaced on the main thread.
+                        unsafe { element::retire_element(&old) };
                     }
                     true
                 }
@@ -326,29 +328,19 @@ impl IosAccessibilityHost {
                     )
                 }
             {
-                self.elements_by_node.insert(
-                    desc.node_id.0,
-                    CachedElement {
-                        obj: fresh,
-                        last_desc: None,
-                    },
-                );
+                self.elements_by_node.insert(desc.node_id.0, fresh);
             }
-            if let Some(entry) = self.elements_by_node.get_mut(&desc.node_id.0) {
-                if entry.last_desc.as_ref() != Some(desc) {
-                    // SAFETY: `entry.obj` is a live `RuneAccessibilityElement` owned by `elements_by_node`.
-                    unsafe { element::configure_element(&entry.obj, slot, desc) };
-                    entry.last_desc = Some(desc.clone());
-                }
-                arr.add_object(&entry.obj);
+            if let Some(el) = self.elements_by_node.get(&desc.node_id.0) {
+                // SAFETY: `el` is a live `RuneAccessibilityElement` owned by `elements_by_node`.
+                unsafe { element::configure_element(el, slot, desc) };
             }
         }
         let live_ids = &self.live_ids;
-        self.elements_by_node.retain(|id, entry| {
+        self.elements_by_node.retain(|id, el| {
             let keep = live_ids.contains(id);
             if !keep {
-                // SAFETY: `entry.obj` is a live accessibility element being retired on the main thread.
-                unsafe { element::retire_element(&entry.obj) };
+                // SAFETY: `el` is a live accessibility element being retired on the main thread.
+                unsafe { element::retire_element(el) };
             }
             keep
         });
@@ -358,8 +350,16 @@ impl IosAccessibilityHost {
         {
             self.voiceover_focus = None;
         }
-        // SAFETY: `NSMutableArray` is a valid Objective-C object (`AnyObject`).
-        self.cached_array = Some(unsafe { arr.cast::<AnyObject>() });
+        // SAFETY: `view` and all cached elements/groups are live UIKit objects on the main thread.
+        self.cached_array = Some(unsafe {
+            groups::assemble_elements(
+                view,
+                descs,
+                self.adapter.groups(),
+                &self.elements_by_node,
+                &mut self.groups_by_node,
+            )
+        });
     }
 
     fn translate_notifications(&self, items: &[IosNotification]) -> Vec<PendingNotification> {
@@ -372,7 +372,7 @@ impl IosAccessibilityHost {
                 IosNotification::LayoutChanged { focus } => {
                     let element = focus
                         .and_then(|id| self.elements_by_node.get(&id.0))
-                        .map(|entry| entry.obj.clone());
+                        .cloned();
                     // SAFETY: immutable UIKit global notification constant.
                     let notification = unsafe { UIAccessibilityLayoutChangedNotification };
                     out.push(PendingNotification::Element {
@@ -383,7 +383,7 @@ impl IosAccessibilityHost {
                 IosNotification::ScreenChanged { focus } => {
                     let element = focus
                         .and_then(|id| self.elements_by_node.get(&id.0))
-                        .map(|entry| entry.obj.clone());
+                        .cloned();
                     // SAFETY: immutable UIKit global notification constant.
                     let notification = unsafe { UIAccessibilityScreenChangedNotification };
                     out.push(PendingNotification::Element {
@@ -399,9 +399,13 @@ impl IosAccessibilityHost {
 
 impl Drop for IosAccessibilityHost {
     fn drop(&mut self) {
-        for entry in self.elements_by_node.values() {
-            // SAFETY: `entry.obj` is a live accessibility element being retired on view teardown.
-            unsafe { element::retire_element(&entry.obj) };
+        for el in self.elements_by_node.values() {
+            // SAFETY: `el` is a live accessibility element being retired on view teardown.
+            unsafe { element::retire_element(el) };
+        }
+        for group in self.groups_by_node.values() {
+            // SAFETY: `group` is a live accessibility group being retired on view teardown.
+            unsafe { groups::retire_group(group) };
         }
     }
 }

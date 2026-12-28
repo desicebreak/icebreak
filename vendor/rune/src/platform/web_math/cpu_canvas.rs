@@ -40,10 +40,10 @@ pub(crate) const CPU_BOOT_MAX_DPR: f32 = 1.25;
 /// hands over or permanent CPU fallback upgrades to its steady-state backing cap.
 pub(crate) const CPU_BOOT_MAX_PIXELS: u64 = 2_000_000;
 
-/// Maximum device-pixel ratio used for permanent or recovery CPU canvas backing buffers. Caps
-/// `3x` mobile viewports at `2.0x` (~56% fewer pixels per frame) while keeping `1x` and `2x`
-/// Retina displays crisp.
-pub(crate) const CPU_PERMANENT_MAX_DPR: f32 = 2.0;
+/// Maximum device-pixel ratio used for permanent or recovery CPU canvas backing buffers. Allows
+/// `2.625x`–`4.0x` mobile viewports to render at native 1:1 sharpness while the unchanged `8.3M`
+/// pixel caps bound total backing memory and upload cost on larger screens.
+pub(crate) const CPU_PERMANENT_MAX_DPR: f32 = 4.0;
 
 /// Soft physical pixel area target for permanent or recovery CPU canvas backing buffers
 /// (`8,300,000` px, matching [`CPU_PERMANENT_HARD_MAX_PIXELS`]; covers `4K` = `8,294,400` px at
@@ -61,7 +61,7 @@ pub(crate) const CPU_PERMANENT_HARD_MAX_PIXELS: u64 = 8_300_000;
 pub(crate) enum CpuBackingCap {
     /// Temporary `CpuReason::PendingGpu` boot surface (`<= 1.25x` DPR, `<= 2.0M` px).
     Boot,
-    /// Permanent or recovery CPU surface (`<= 2.0x` DPR, `<= 8.3M` soft px floored at
+    /// Permanent or recovery CPU surface (`<= 4.0x` DPR, `<= 8.3M` soft px floored at
     /// `min(native_scale, 1.0)`, `<= 8.3M` hard px).
     Permanent,
     /// Uncapped native physical resolution (used when a CPU compositor or visible in-canvas
@@ -163,9 +163,9 @@ fn fit_scale_to_max_pixels(
 ///
 /// - [`CpuBackingCap::Boot`]: enforces `<= 1.25x` DPR and `<= 2.0M` physical pixels so Frame 0
 ///   never permanently inflates `WebAssembly.Memory` before WebGPU hand-over.
-/// - [`CpuBackingCap::Permanent`]: enforces `<= 2.0x` DPR and `<= 8.3M` soft pixels (floored at
-///   `min(native_scale, 1.0)`, matching the `8.3M` hard ceiling so full `4K` at `1x`–`2x` and
-///   16" MacBook Pro stay native 1:1), then caps `5K`/`8K` viewports at `<= 8.3M` hard pixels.
+/// - [`CpuBackingCap::Permanent`]: enforces `<= 4.0x` DPR and `<= 8.3M` soft pixels (floored at
+///   `min(native_scale, 1.0)`, matching the `8.3M` hard ceiling so `3x`–`4x` phones, full `4K` at
+///   `1x`–`2x`, and 16" MacBook Pro stay native 1:1), then caps `5K`/`8K` viewports at `<= 8.3M` hard pixels.
 /// - [`CpuBackingCap::Native`]: returns `native_scale` unchanged.
 pub(crate) fn cpu_backing_scale_for_size(
     native_size: (u32, u32),
@@ -652,6 +652,85 @@ pub(crate) const fn can_take_pending_gpu(
     webgl_restoring: bool,
 ) -> bool {
     mode.can_take_pending_gpu(presented, cpu_blocked_on_gpu, start, webgl_restoring)
+}
+
+/// Whether a `CpuCanvas::paint` `Err(NeedsGpu)` before Frame 0 must surface as a fatal error
+/// instead of waiting silently for a GPU backend that will never arrive.
+///
+/// Waits while initial GPU startup (`PendingGpu`), bounded WebGPU recovery (`WebGpuRecovering`),
+/// or WebGL2 context restore (`WebGlLost`) is still active, and skips once presented or while the
+/// canvas is suspended, covered, or zero-sized (waiting for `ResizeObserver` or reveal).
+#[inline]
+pub(crate) const fn should_fail_cpu_pre_present(
+    presented: bool,
+    suspended: bool,
+    covered: bool,
+    size: (u32, u32),
+    reason: super::draw_mode::CpuReason,
+) -> bool {
+    use super::draw_mode::CpuReason;
+    !presented
+        && !suspended
+        && !covered
+        && size.0 > 0
+        && size.1 > 0
+        && matches!(
+            reason,
+            CpuReason::CpuOnly
+                | CpuReason::InitFailed
+                | CpuReason::ShaderFailed
+                | CpuReason::HandoverTimedOut
+                | CpuReason::WebGpuExhausted
+        )
+}
+
+/// Whether a fatal pre-Frame-0 `CpuCanvas::paint` error should emit `runegpufallback` /
+/// `App::on_gpu_fallback` for `reason`.
+///
+/// Always `false`: `CpuOnly` explicitly excludes GPU fallback notifications, and every permanent
+/// fallback reason (`InitFailed`, `ShaderFailed`, `HandoverTimedOut`, `WebGpuExhausted`) already
+/// emitted `runegpufallback` when transitioning onto the CPU canvas.
+#[inline]
+pub(crate) const fn cpu_fatal_notifies_gpu_fallback(reason: super::draw_mode::CpuReason) -> bool {
+    use super::draw_mode::CpuReason;
+    match reason {
+        CpuReason::CpuOnly
+        | CpuReason::InitFailed
+        | CpuReason::ShaderFailed
+        | CpuReason::HandoverTimedOut
+        | CpuReason::WebGpuExhausted
+        | CpuReason::PendingGpu
+        | CpuReason::WebGpuRecovering
+        | CpuReason::WebGlLost => false,
+    }
+}
+
+/// Whether a canvas's live DOM layout box has collapsed to zero physical pixels before Frame 0.
+///
+/// Matches `surface.rs::resize_surface_changed` (`resolve_web_surface_geometry`) and
+/// `ResizeObserver`'s rounded physical-pixel threshold: a fractional CSS box whose rounded
+/// `rect * dpr` is `>= 1` physical pixel (for example `0.4px` at DPR `3`, even when integer
+/// `clientWidth` rounds to `0`) clears `suspended` in `surface.rs` and is therefore NOT collapsed.
+///
+/// Pure visual transforms such as `transform: scale(0)` with `clientWidth > 0 && clientHeight > 0`
+/// are also NOT treated as collapsed: `CpuCanvas::paint` targets the untransformed backing store,
+/// and neither `ResizeObserver` nor `IntersectionObserver` is guaranteed to fire when returning to
+/// `scale(1)`.
+#[inline]
+pub(crate) fn canvas_live_box_collapsed(
+    hidden_or_detached: bool,
+    client: (i32, i32),
+    bounding: (f64, f64),
+    dpr: f64,
+) -> bool {
+    if hidden_or_detached {
+        return true;
+    }
+    let scale = if dpr.is_finite() && dpr > 0.0 { dpr } else { 1.0 };
+    let axis_collapsed = |client_px: i32, rect_css: f64| {
+        client_px <= 0 && (!rect_css.is_finite() || (rect_css * scale).round() < 1.0)
+    };
+    axis_collapsed(client.0, bounding.0) || axis_collapsed(client.1, bounding.1)
 }
 
 #[cfg(test)]

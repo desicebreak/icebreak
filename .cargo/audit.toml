@@ -20,20 +20,11 @@ ignore = [
     # The pinned Matrix SDK uses rusqlite 0.40, which requires libsqlite3-sys
     # 0.38. Revisit when Matrix SDK adopts a fixed SQLite binding.
     "RUSTSEC-2026-0459",
-    # zip is used by the build helper to extract the WebRTC archive.
-    # Releases with zip 9 select a different native WebRTC revision.
-    "RUSTSEC-2026-0367",
-    "RUSTSEC-2026-0368",
-    "RUSTSEC-2026-0369",
-    "RUSTSEC-2026-0429",
-    "RUSTSEC-2026-0545",
-    "RUSTSEC-2026-0548",
     # Unmaintained transitive dependencies. Revisit as their parent crates
     # migrate to supported alternatives.
     "RUSTSEC-2026-0319", # anymap2 via Matrix SDK
     "RUSTSEC-2024-0388", # derivative via wasm_evt_listener
     "RUSTSEC-2024-0384", # instant via parking_lot 0.11
-    "RUSTSEC-2024-0436", # paste via metal
     "RUSTSEC-2026-0441", # pin-utils via fluvio-wasm-timer
     "RUSTSEC-2026-0173", # proc-macro-error2 via hax-lib-macros
     "RUSTSEC-2026-0370", # zvariant via zbus 5

@@ -127,7 +127,7 @@ mod draw_suite {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(all(target_os = "windows", feature = "dx12-backend"))]
 #[path = "."]
 mod dxbc_suite {
     use crate::render::*;
@@ -186,6 +186,8 @@ mod layers_suite {
 
     #[path = "../runtime/layer_cache_tests.rs"]
     mod cache_tests;
+    #[path = "../runtime/layer_cache_pixels_tests.rs"]
+    mod layer_cache_pixels_tests;
     #[path = "continuous_corner_tests.rs"]
     mod continuous_corner_tests;
     #[path = "layer_filter_tests.rs"]
@@ -194,6 +196,8 @@ mod layers_suite {
     mod blur_pool_tests;
     #[path = "layers/drop_shadow_tests.rs"]
     mod drop_shadow_tests;
+    #[path = "layers/render_effect_tests.rs"]
+    mod render_effect_tests;
     #[path = "layers/mask_tests.rs"]
     mod mask_tests;
     #[path = "layers/motion_blur_tests.rs"]

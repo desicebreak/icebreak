@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use rune_core::sync::Mutex;
+use rune_core::sync::{Mutex, MutexGuard};
 
 use super::Shared;
 use super::resource::BufferRaw;
@@ -30,6 +30,7 @@ pub(crate) struct Store {
     /// The GPU writes this buffer (a copy into it, a writable storage binding, a staged queue
     /// write), so its storage is never swapped: a copy of the rest would miss what is in flight.
     pinned: AtomicBool,
+    destroyed: AtomicBool,
     /// Every storage's size, which never changes.
     size: u64,
 }
@@ -59,12 +60,16 @@ struct Slots {
 fn idle(raw: &Arc<BufferRaw>) -> bool { Arc::strong_count(raw) == 1 }
 
 impl Slots {
+    fn record_write(&mut self, range: Range<u64>) {
+        self.writes += 1;
+        if self.log.len() == LOG { self.log.pop_front(); }
+        self.log.push_back((self.writes, range));
+    }
+
     fn write(&mut self, offset: u64, data: &[u8]) {
         let Some(current) = &self.current else { return };
         current.write(offset, data);
-        self.writes += 1;
-        if self.log.len() == LOG { self.log.pop_front(); }
-        self.log.push_back((self.writes, offset..offset + data.len() as u64));
+        self.record_write(offset..offset + data.len() as u64);
     }
 
     /// The disjoint, coalesced byte spans written since a storage holding `held` writes, with
@@ -218,7 +223,12 @@ impl Store {
             #[cfg(test)]
             copied: 0,
         };
-        Store { slots: Mutex::new(slots), pinned: AtomicBool::new(false), size }
+        Store {
+            slots: Mutex::new(slots),
+            pinned: AtomicBool::new(false),
+            destroyed: AtomicBool::new(false),
+            size,
+        }
     }
 
     /// An invalid store for a buffer whose Metal allocation returned `nil`.
@@ -229,7 +239,12 @@ impl Store {
             #[cfg(test)]
             copied: 0,
         };
-        Store { slots: Mutex::new(slots), pinned: AtomicBool::new(false), size }
+        Store {
+            slots: Mutex::new(slots),
+            pinned: AtomicBool::new(false),
+            destroyed: AtomicBool::new(false),
+            size,
+        }
     }
 
     /// Whether this store holds a live Metal buffer.
@@ -249,14 +264,26 @@ impl Store {
 
     pub(super) fn pinned(&self) -> bool { self.pinned.load(Ordering::Relaxed) }
 
+    #[inline]
+    pub(super) fn mark_destroyed(&self) { self.destroyed.store(true, Ordering::Release); }
+
+    #[inline]
+    pub(super) fn is_destroyed(&self) -> bool { self.destroyed.load(Ordering::Acquire) }
+
     /// Writes `data` at `offset` now if no recorded or running command uses the storage, which
     /// is then exactly as if the write came ahead of every command recorded or submitted later.
     /// Never runs callbacks: the writer may hold a lock one takes.
     pub(super) fn write_idle(&self, shared: &Shared, offset: u64, data: &[u8]) -> bool {
+        if self.is_destroyed() {
+            return false;
+        }
         for retired in [false, true] {
             // Buffers that completed since the last submit still hold their keep lists.
             if retired { shared.reap(); }
             let mut slots = self.slots.lock();
+            if self.is_destroyed() {
+                return false;
+            }
             if slots.current.as_ref().is_some_and(idle) {
                 slots.write(offset, data);
                 return true;
@@ -271,10 +298,10 @@ impl Store {
     /// the write too, so it must be staged.
     pub(super) fn write_ahead(self: &Arc<Self>, shared: &Shared, offset: u64, data: &[u8], may_swap: impl FnOnce() -> bool) -> bool {
         assert!(offset.checked_add(data.len() as u64).is_some_and(|end| end <= self.size), "a write past the end of a buffer");
-        if self.pinned() { return false }
+        if self.pinned() || self.is_destroyed() { return false }
         if self.write_idle(shared, offset, data) { return true }
         let mut slots = self.slots.lock();
-        if slots.current.is_none() || !may_swap() { return false }
+        if self.is_destroyed() || slots.current.is_none() || !may_swap() { return false }
         let size = self.size;
         let (next, held) = match slots.spares.iter().position(|(raw, _)| idle(raw)) {
             Some(i) => slots.spares.remove(i).expect("a spare"),
@@ -308,6 +335,67 @@ impl Store {
         {
             slots.copied += copied_bytes;
         }
+        self.finish_swap(shared, slots, next, Some((offset, data)));
+        true
+    }
+
+    /// Installs a caller-filled full-size `staging` buffer directly as this store's current
+    /// storage (replacing an idle slot in place or swapping past an in-use slot when `may_swap`
+    /// allows) with zero copy and no blit encoder. Returns `Err(staging)` when the store is
+    /// invalid, pinned, size-mismatched, or in use while `may_swap` forbids swapping.
+    pub(super) fn try_replace_full(
+        self: &Arc<Self>,
+        shared: &Shared,
+        staging: Arc<BufferRaw>,
+        may_swap: impl FnOnce() -> bool,
+    ) -> Result<(), Arc<BufferRaw>> {
+        if self.pinned() || self.is_destroyed() || staging.size != self.size {
+            return Err(staging);
+        }
+        let size = self.size;
+        let mut slots = self.slots.lock();
+        if self.pinned() || self.is_destroyed() || slots.current.is_none() {
+            return Err(staging);
+        }
+        if !slots.current.as_ref().is_some_and(idle) {
+            drop(slots);
+            shared.reap();
+            slots = self.slots.lock();
+            if self.pinned() || self.is_destroyed() || slots.current.is_none() {
+                return Err(staging);
+            }
+        }
+        let is_idle = slots.current.as_ref().is_some_and(idle);
+        if !is_idle && !may_swap() {
+            return Err(staging);
+        }
+        #[cfg(debug_assertions)]
+        if let Some(current) = &slots.current
+            && let Some(label) = current.raw.label()
+        {
+            staging.raw.set_label(Some(&label));
+        }
+        if is_idle {
+            let old = slots.current.replace(staging);
+            slots.record_write(0..size);
+            // Publish with Release before unlocking `slots` so a pass observing `SWAPS` with Acquire
+            // cannot resolve the replaced storage under the prior counter.
+            SWAPS.fetch_add(1, Ordering::Release);
+            drop(slots);
+            drop(old);
+            return Ok(());
+        }
+        self.finish_swap(shared, slots, staging, None);
+        Ok(())
+    }
+
+    fn finish_swap(
+        self: &Arc<Self>,
+        shared: &Shared,
+        mut slots: MutexGuard<'_, Slots>,
+        next: Arc<BufferRaw>,
+        write: Option<(u64, &[u8])>,
+    ) {
         let held = slots.writes;
         let Some(old) = slots.current.replace(next) else { unreachable!("checked above") };
         slots.spares.push_back((old, held));
@@ -316,7 +404,11 @@ impl Store {
         { slots.last_swap = Some(Instant::now()); }
         let register = !slots.registered;
         if register { slots.registered = true; }
-        slots.write(offset, data);
+        if let Some((offset, data)) = write {
+            slots.write(offset, data);
+        } else {
+            slots.record_write(0..self.size);
+        }
         slots.swaps += 1;
         // Publish with Release before unlocking `slots` so a pass observing `SWAPS` with Acquire
         // cannot resolve the old storage under the new counter or miss the new allocation.
@@ -324,7 +416,6 @@ impl Store {
         drop(slots);
         drop(evicted);
         if register { shared.register_spare_store(self); }
-        true
     }
 
     /// Releases idle spare allocations (`Arc::strong_count == 1`) once `SPARE_IDLE_COOLDOWN`

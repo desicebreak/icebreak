@@ -14,6 +14,8 @@ use std::time::Duration;
 use rune_core::machine::{Attempt, Effects, Seq};
 
 use super::error::SplitError;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(super) use super::web::EnsureLoaded;
 
 /// Default deadline applied to an in-flight split chunk load (15 seconds).
 pub const DEFAULT_SPLIT_DEADLINE: Duration = Duration::from_secs(15);
@@ -144,7 +146,7 @@ enum ChunkPhase {
         deadline_at: f64,
         waiters: Vec<CallerId>,
     },
-    Loaded,
+    Loaded { sync: bool },
 }
 
 /// Inputs that advance [`SplitLoader`].
@@ -262,7 +264,7 @@ impl SplitLoader {
     pub fn state(&self, chunk: &str) -> ChunkState {
         match self.chunks.get(chunk) {
             None => ChunkState::Unloaded,
-            Some(ChunkPhase::Loaded) => ChunkState::Loaded,
+            Some(ChunkPhase::Loaded { .. }) => ChunkState::Loaded,
             Some(ChunkPhase::Loading {
                 attempt, waiters, ..
             }) => ChunkState::Loading {
@@ -274,14 +276,34 @@ impl SplitLoader {
 
     /// Returns `true` when `chunk` is already loaded and verified (O(1) cache lookup).
     pub fn is_loaded(&self, chunk: &str) -> bool {
-        matches!(self.chunks.get(chunk), Some(ChunkPhase::Loaded))
+        matches!(self.chunks.get(chunk), Some(ChunkPhase::Loaded { .. }))
+    }
+
+    /// Returns `true` when `chunk` was brought in by a synchronous early-call load.
+    pub fn is_loaded_sync(&self, chunk: &str) -> bool {
+        matches!(self.chunks.get(chunk), Some(ChunkPhase::Loaded { sync: true }))
+    }
+
+    /// Marks `chunk` as loaded after the host's synchronous early-call loader instantiated it.
+    ///
+    /// Resolves any in-flight async waiters for `chunk` with `Ok(())`. Safe no-op when `chunk` is
+    /// empty or already loaded.
+    pub fn mark_loaded_sync(&mut self, chunk: impl Into<Box<str>>) -> Effects<SplitEffect> {
+        let chunk = chunk.into();
+        if chunk.is_empty() || self.is_loaded(&chunk) {
+            return Effects::none();
+        }
+        match self.chunks.insert(chunk.clone(), ChunkPhase::Loaded { sync: true }) {
+            Some(ChunkPhase::Loading { waiters, .. }) => resolve_all(waiters, &chunk, Ok(())),
+            _ => Effects::none(),
+        }
     }
 
     /// Returns the number of chunks currently loaded and cached.
     pub fn loaded_count(&self) -> usize {
         self.chunks
             .values()
-            .filter(|phase| matches!(phase, ChunkPhase::Loaded))
+            .filter(|phase| matches!(phase, ChunkPhase::Loaded { .. }))
             .count()
     }
 
@@ -299,7 +321,7 @@ impl SplitLoader {
             .values()
             .filter_map(|phase| match phase {
                 ChunkPhase::Loading { deadline_at, .. } => Some(*deadline_at),
-                ChunkPhase::Loaded => None,
+                ChunkPhase::Loaded { .. } => None,
             })
             .reduce(f64::min)
     }
@@ -409,7 +431,7 @@ impl SplitLoader {
     ) -> Effects<SplitEffect> {
         if let Some(phase) = self.chunks.get_mut(chunk.as_ref()) {
             return match phase {
-                ChunkPhase::Loaded => Effects::one(SplitEffect::Resolve {
+                ChunkPhase::Loaded { .. } => Effects::one(SplitEffect::Resolve {
                     caller,
                     chunk,
                     result: Ok(()),
@@ -495,7 +517,7 @@ impl SplitLoader {
             && found_build_id.as_ref() == self.build_id.as_ref()
         {
             let Some(ChunkPhase::Loading { waiters, .. }) =
-                self.chunks.insert(chunk.clone(), ChunkPhase::Loaded)
+                self.chunks.insert(chunk.clone(), ChunkPhase::Loaded { sync: false })
             else {
                 return (Effects::none(), false);
             };
@@ -585,19 +607,64 @@ fn resolve_all(
     effects
 }
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+mod native_ensure {
+    use core::{future::Future, pin::Pin, task::{Context, Poll}};
+    use super::super::error::SplitError;
+    use super::super::hook::{SplitHookFuture, check, is_installed};
+
+    enum State { Init(&'static str), Hook(SplitHookFuture), Done }
+
+    /// Concrete, non-generic future driving [`super::ensure_loaded`] on non-browser targets.
+    #[must_use = "futures do nothing unless you `.await` or poll them"]
+    pub(in super::super) struct EnsureLoaded(State);
+
+    impl EnsureLoaded {
+        pub(in super::super) const fn new(logical_name: &'static str) -> Self {
+            Self(State::Init(logical_name))
+        }
+    }
+
+    impl Future for EnsureLoaded {
+        type Output = Result<(), SplitError>;
+        fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+            loop {
+                match &mut self.0 {
+                    State::Init(name) => {
+                        let name = *name;
+                        if is_installed() {
+                            self.0 = State::Hook(Box::pin(check(name)));
+                            continue;
+                        }
+                        self.0 = State::Done;
+                        return Poll::Ready(Ok(()));
+                    }
+                    State::Hook(fut) => {
+                        let polled = fut.as_mut().poll(cx);
+                        if polled.is_ready() { self.0 = State::Done; }
+                        return polled;
+                    }
+                    State::Done => panic!("EnsureLoaded polled after completion"),
+                }
+            }
+        }
+    }
+}
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub(super) use native_ensure::EnsureLoaded;
+
 /// Ensures `logical_name` is loaded before entering a split WebAssembly boundary.
 ///
 /// On `wasm32`, drives [`SplitLoader`] over the browser JS bridge (`window.__runeSplitLoad`).
 /// On native targets, checks any installed scoped test hook and returns immediately.
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub async fn ensure_loaded(logical_name: &'static str) -> Result<(), SplitError> {
-    super::web::ensure_loaded(logical_name).await
+    EnsureLoaded::new(logical_name).await
 }
 
-/// Ensures `logical_name` is loaded before entering a split boundary.
-///
-/// On native targets, checks any installed scoped test hook and otherwise returns `Ok(())`.
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub async fn ensure_loaded(logical_name: &'static str) -> Result<(), SplitError> {
-    super::hook::check(logical_name).await
-}
+#[cfg(any(all(target_arch = "wasm32", rune_wasm_split), test))]
+#[doc(hidden)]
+pub use super::call::{
+    __AsyncSplitArgsFuture, __AsyncSplitFuture, __BoxedSplitFuture, __SyncSplitArgsFuture,
+    __SyncSplitFrame, __SyncSplitFuture, __call_async_split, __call_async_split_args,
+    __call_sync_split, __call_sync_split_args,
+};

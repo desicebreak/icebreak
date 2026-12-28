@@ -1,7 +1,7 @@
 # Icebreak's changes to Rune's video surface
 
 This is `crates/rune-media-surface` of [Rune](https://github.com/anomalyco/rune)
-at rev 158edb00bcd15de5f28a074ae723ea326960504d, the one the window is pinned
+at rev 0d37cf922cfcb891d4fad74a70f79cd95b99cd72, the one the window is pinned
 to, under Rune's MIT licence (LICENSE). Icebreak's `Cargo.toml` patches it in
 over the git dependency, `[patch."https://github.com/anomalyco/rune"]`, so every
 other Rune crate still builds from the git source.
@@ -50,6 +50,8 @@ Changes, marked `Icebreak:` in the source:
 - `src/native_surface/android.rs`: `HardwareBuffer::with_crop`, so a picture
   that is a part of its buffer, as Android's decoders make, shows only that
   part.
+- `src/native_surface/dmabuf_barrier.rs`: `ExternalSlotRing` counts its bytes
+  as entries come and go.
 - `src/native_surface/linux/importer.rs`: `opened` stores each entry's byte
   count and `Importer::opened_bytes` tracks the total incrementally so eviction
   avoids upgrading every `Weak<DmabufBuffer>`.
@@ -70,7 +72,7 @@ So Linux and Android draw `src/native_surface/video_vulkan.wgsl`, a copy of
 `video.wgsl` that follows the share's curve on an SDR window: SDR white at
 203 cd/m², BT.709 primaries first, then a shoulder from 0.9 that reaches white
 at the content's peak. An HDR window keeps Rune's curve. `tonemap.patch` is the
-difference between the two files; it is a choice for Icebreak, apart from the
+difference between the two files, with where Rune reads the shader; it is a choice for Icebreak, apart from the
 NVIDIA fix. Windows, macOS and iOS keep `video.wgsl` and its precompiled
 bytecode. `the_tone_map_keeps_sdr_content` and the pictures beside it in
 `crates/icebreak-rune-calls/src/gpu_pictures/hdr_tests.rs` check the values.
@@ -79,13 +81,12 @@ bytecode. `the_tone_map_keeps_sdr_content` and the pictures beside it in
 built from `video_vulkan.wgsl`. Vulkan finds the pass in that archive by a hash
 of its source, and draws nothing from a source it doesn't hold when no WGSL
 compiler is registered, so rebuild both after any change to the file: in a
-writable copy of Rune at the rev above, put `video_vulkan.wgsl` in place of
-`crates/rune-media-surface/src/native_surface/video.wgsl`, run
-`scripts/precompile-spv-shaders.sh` and copy the two files back.
+Rune checkout with the patches applied, name `video_vulkan.wgsl` in place of
+`video.wgsl` in `tools/shader-precompile/src/inventory.rs`, run
+`scripts/precompile-spv-shaders.sh`, and take the two files back with
+`scripts/vendor-rune CHECKOUT --patches BASE`.
 
-To move to a newer Rune rev: copy `crates/rune-media-surface` from it again
-without `tests/`, write out its `workspace = true` keys, apply `upstream.patch`
-(unless Rune has merged it), make `video_vulkan.wgsl` again from the new
-`video.wgsl` and `tonemap.patch`, point Linux and Android's `WGSL` in
-`src/native_surface/pipeline.rs` (and `spv_tests.rs`) at it, rebuild the SPIR-V
-archive as above, and change `rev` in `Cargo.toml` to match the rev the workspace uses.
+To move to a newer Rune rev, see
+[Rune's crates](../../CONTRIBUTING.md#moving-rune): `scripts/vendor-rune` copies
+the crate again and applies `upstream.patch` and
+`tonemap.patch`.

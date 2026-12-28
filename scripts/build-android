@@ -34,7 +34,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # The Rune revision of crates/icebreak-rune/Cargo.toml, whose packager this is.
-rune_revision=158edb00bcd15de5f28a074ae723ea326960504d
+rune_revision=0d37cf922cfcb891d4fad74a70f79cd95b99cd72
 min_sdk=26
 # The Java half of rustls-platform-verifier, which Rust checks TLS certificates
 # with on Android (the crate's Cargo.lock version of rustls-platform-verifier-android).

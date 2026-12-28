@@ -1,11 +1,16 @@
 //! Pure Vulkan swapchain policy helpers: extent validation/clamping, incremental-present rectangle
 //! clamping and state machine, mutable alias view-format resolution, and surface mode selectors.
 
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
+
+use super::super::device::VulkanDeviceShared;
 use super::super::vk_ffi as vk;
 use super::super::{VulkanError, texture_format_to_vk, texture_usage_to_vk};
+use super::{AcquireOutcome, VulkanSwapchain};
 use crate::types::{
-    CompositeAlphaMode, PresentMode, SurfaceColorSpace, SurfaceConfiguration, TextureFormat,
-    TextureUsages,
+    CompositeAlphaMode, DeviceKey, PresentMode, SurfaceColorSpace, SurfaceColorSpaces,
+    SurfaceConfiguration, SurfaceStatus, TextureFormat, TextureUsages,
 };
 
 /// Clamps a `[left, top, right, bottom]` pixel rectangle to `extent`, returning `None` if empty.
@@ -266,18 +271,74 @@ pub(super) const fn surface_color_space_to_vk(cs: SurfaceColorSpace) -> vk::Colo
     }
 }
 
+/// Maps a Vulkan `VkColorSpaceKHR` to the corresponding [`SurfaceColorSpaces`] capability bit.
+pub(crate) const fn vk_color_space_to_flags(cs: vk::ColorSpaceKHR) -> SurfaceColorSpaces {
+    match cs {
+        vk::ColorSpaceKHR::SRGB_NONLINEAR => SurfaceColorSpaces::SRGB,
+        vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT => SurfaceColorSpaces::EXTENDED_SRGB_LINEAR,
+        vk::ColorSpaceKHR::EXTENDED_SRGB_NONLINEAR_EXT => SurfaceColorSpaces::EXTENDED_SRGB,
+        vk::ColorSpaceKHR::DISPLAY_P3_NONLINEAR_EXT => SurfaceColorSpaces::DISPLAY_P3,
+        vk::ColorSpaceKHR::HDR10_ST2084_EXT => SurfaceColorSpaces::BT2100_PQ,
+        vk::ColorSpaceKHR::HDR10_HLG_EXT => SurfaceColorSpaces::BT2100_HLG,
+        vk::ColorSpaceKHR::PASS_THROUGH_EXT => SurfaceColorSpaces::PASS_THROUGH,
+        _ => SurfaceColorSpaces::empty(),
+    }
+}
+
+/// Whether `color_space` should be lowered to `VK_COLOR_SPACE_PASS_THROUGH_EXT` when the host
+/// opted into direct surface color tagging.
+#[inline]
+pub(crate) const fn uses_pass_through_color_space(
+    color_space: SurfaceColorSpace,
+    pass_through: bool,
+) -> bool {
+    pass_through
+        && matches!(
+            color_space,
+            SurfaceColorSpace::ExtendedSrgbLinear | SurfaceColorSpace::ExtendedSrgb
+        )
+}
+
+/// Whether switching from `(prev_color_space, prev_pass_through)` to `next_pass_through` on
+/// Wayland must synchronously destroy the retired swapchain so the Vulkan WSI driver releases its
+/// `wp_color_management_surface_v1` before the host creates one.
+#[inline]
+pub(crate) const fn needs_wayland_color_handoff(
+    prev_color_space: SurfaceColorSpace,
+    prev_pass_through: bool,
+    next_pass_through: bool,
+) -> bool {
+    !prev_pass_through && next_pass_through && prev_color_space.is_hdr()
+}
+
 /// Validates `(format, color_space)` against the surface's reported `VkSurfaceFormatKHR` list
 /// (`VUID-VkSwapchainCreateInfoKHR-imageFormat-01273`).
+#[cfg(test)]
 pub(super) fn resolve_swapchain_surface_format(
     format: TextureFormat,
     color_space: SurfaceColorSpace,
+    supported: &[vk::SurfaceFormatKHR],
+) -> Result<vk::SurfaceFormatKHR, VulkanError> {
+    resolve_swapchain_surface_format_with_pass_through(format, color_space, false, supported)
+}
+
+/// Validates `(format, color_space)` against `supported`, lowering extended-range sRGB to
+/// `VK_COLOR_SPACE_PASS_THROUGH_EXT` when `pass_through` is `true`.
+pub(super) fn resolve_swapchain_surface_format_with_pass_through(
+    format: TextureFormat,
+    color_space: SurfaceColorSpace,
+    pass_through: bool,
     supported: &[vk::SurfaceFormatKHR],
 ) -> Result<vk::SurfaceFormatKHR, VulkanError> {
     let vk_format = texture_format_to_vk(format);
     if vk_format == vk::Format::UNDEFINED {
         return Err(VulkanError::Unsupported("surface format is not supported on Vulkan"));
     }
-    let requested_cs = surface_color_space_to_vk(color_space);
+    let requested_cs = if uses_pass_through_color_space(color_space, pass_through) {
+        vk::ColorSpaceKHR::PASS_THROUGH_EXT
+    } else {
+        surface_color_space_to_vk(color_space)
+    };
     if let [only] = supported {
         if only.format == vk::Format::UNDEFINED {
             if color_space != SurfaceColorSpace::Auto && requested_cs != only.color_space {
@@ -344,9 +405,12 @@ pub(super) fn resolve_swapchain_image_usage(
 pub(super) struct SwapchainCreatePlan {
     pub(super) create_info: vk::SwapchainCreateInfoKHR,
     pub(super) view_formats: Option<Vec<vk::Format>>,
+    pub(super) allows_preserving: bool,
 }
 
 /// Validates and assembles `VkSwapchainCreateInfoKHR` (plus optional alias format list).
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 pub(super) fn plan_swapchain_create(
     surface: vk::SurfaceKHR,
     config: &SurfaceConfiguration,
@@ -354,12 +418,37 @@ pub(super) fn plan_swapchain_create(
     formats: &[vk::SurfaceFormatKHR],
     modes: &[vk::PresentModeKHR],
     supports_mutable: bool,
+    allow_preserving: bool,
+    old_swapchain: vk::SwapchainKHR,
+) -> Result<Option<SwapchainCreatePlan>, VulkanError> {
+    plan_swapchain_create_with_pass_through(
+        surface, config, caps, formats, modes, supports_mutable, allow_preserving, false,
+        old_swapchain,
+    )
+}
+
+/// Validates and assembles `VkSwapchainCreateInfoKHR`, optionally lowering extended-range sRGB to
+/// `VK_COLOR_SPACE_PASS_THROUGH_EXT` when `pass_through` is `true`.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn plan_swapchain_create_with_pass_through(
+    surface: vk::SurfaceKHR,
+    config: &SurfaceConfiguration,
+    caps: &vk::SurfaceCapabilitiesKHR,
+    formats: &[vk::SurfaceFormatKHR],
+    modes: &[vk::PresentModeKHR],
+    supports_mutable: bool,
+    allow_preserving: bool,
+    pass_through: bool,
     old_swapchain: vk::SwapchainKHR,
 ) -> Result<Option<SwapchainCreatePlan>, VulkanError> {
     let view_formats =
         resolve_swapchain_view_formats(config.format, &config.view_formats, supports_mutable)?;
-    let surface_format =
-        resolve_swapchain_surface_format(config.format, config.color_space, formats)?;
+    let surface_format = resolve_swapchain_surface_format_with_pass_through(
+        config.format,
+        config.color_space,
+        pass_through,
+        formats,
+    )?;
     let image_usage =
         resolve_swapchain_image_usage(config.usage, config.format, caps.supported_usage_flags)?;
     let Some(image_extent) = compute_swapchain_extent(config.width, config.height, caps)? else {
@@ -373,6 +462,14 @@ pub(super) fn plan_swapchain_create(
     } else {
         vk::SwapchainCreateFlagsKHR::empty()
     };
+    let present_mode = select_present_mode(config.present_mode, modes);
+    // `clipped = VK_TRUE` lets drivers discard obscured swapchain pixels, which would corrupt
+    // preserving sub-rect copies when those regions are later uncovered. `MAILBOX` is safe here
+    // alongside `FIFO` because Wayland paces commits via `wl_surface.frame`, `clipped = VK_FALSE`
+    // retains replaced images' `PRESENT_SRC_KHR` texels, and indexed `CopyRing` replays per-image
+    // `image_seq` history rather than assuming sequential FIFO order.
+    let allows_preserving = allow_preserving
+        && matches!(present_mode, vk::PresentModeKHR::FIFO | vk::PresentModeKHR::MAILBOX);
     let create_info = vk::SwapchainCreateInfoKHR {
         flags,
         surface,
@@ -385,10 +482,300 @@ pub(super) fn plan_swapchain_create(
         image_sharing_mode: vk::SharingMode::EXCLUSIVE,
         pre_transform: select_pre_transform(caps.supported_transforms, caps.current_transform),
         composite_alpha: select_composite_alpha(config.alpha_mode, caps.supported_composite_alpha),
-        present_mode: select_present_mode(config.present_mode, modes),
-        clipped: vk::TRUE,
+        present_mode,
+        clipped: if allows_preserving { vk::FALSE } else { vk::TRUE },
         old_swapchain,
         ..Default::default()
     };
-    Ok(Some(SwapchainCreatePlan { create_info, view_formats }))
+    Ok(Some(SwapchainCreatePlan { create_info, view_formats, allows_preserving }))
+}
+
+/// Returns the bit for swapchain image `index` in a `u32` presented-image mask, or `None` for
+/// indices `>= 32` (which fail closed to unpreserved).
+#[inline]
+#[must_use]
+pub(super) const fn presented_image_bit(index: u32) -> Option<u32> {
+    if index < 32 { Some(1u32 << index) } else { None }
+}
+
+/// Atomically reads and clears the presented bit for swapchain image `index` on acquire.
+///
+/// Clearing on acquire guarantees an image dropped, discarded, or invalidated before
+/// `vkQueuePresentKHR` succeeds is never assumed to remain in `PRESENT_SRC_KHR` later. Returns
+/// `false` whenever `allows_preserving` is `false` (for example `clipped = VK_TRUE` swapchains).
+#[inline]
+#[must_use]
+pub(super) fn take_presented_image(mask: &AtomicU32, index: u32, allows_preserving: bool) -> bool {
+    let Some(bit) = presented_image_bit(index) else {
+        return false;
+    };
+    let was_presented = (mask.fetch_and(!bit, Ordering::AcqRel) & bit) != 0;
+    allows_preserving && was_presented
+}
+
+/// Records that swapchain image `index` completed `vkQueuePresentKHR` (`Ok(_)`) on a preserving
+/// swapchain without a failed rendering submission so a later acquire may preserve
+/// `PRESENT_SRC_KHR`. Indices `>= 32` and `preserve == false` are ignored.
+#[inline]
+pub(super) fn mark_presented_image(mask: &AtomicU32, index: u32, preserve: bool) {
+    if !preserve {
+        return;
+    }
+    if let Some(bit) = presented_image_bit(index) {
+        mask.fetch_or(bit, Ordering::Release);
+    }
+}
+
+/// Returns `PRESENT_SRC_KHR` when `image_preserved` is `true`, or `UNDEFINED` otherwise.
+#[inline]
+#[must_use]
+pub(super) const fn acquired_image_layout(image_preserved: bool) -> vk::ImageLayout {
+    if image_preserved { vk::ImageLayout::PRESENT_SRC_KHR } else { vk::ImageLayout::UNDEFINED }
+}
+
+/// Cached device and configuration of a live [`VulkanSwapchain`] for skipping exact unchanged
+/// `VulkanSurface::configure` calls.
+pub(crate) struct ActiveSwapchainConfig {
+    device: DeviceKey,
+    config: SurfaceConfiguration,
+    pass_through: bool,
+    /// Latched when `acquire` or `present` reports `Suboptimal`, `Outdated`, `Lost`, or an error
+    /// so a recovery `configure` with the same configuration always recreates the swapchain
+    /// without forcing `acquire` to turn `Suboptimal` into `Outdated`.
+    dirty: AtomicBool,
+}
+
+impl ActiveSwapchainConfig {
+    #[inline]
+    pub(crate) fn new(device: DeviceKey, config: SurfaceConfiguration, pass_through: bool) -> Self {
+        let pass_through = uses_pass_through_color_space(config.color_space, pass_through);
+        Self { device, config, pass_through, dirty: AtomicBool::new(false) }
+    }
+
+    #[inline]
+    pub(crate) const fn needs_wayland_color_handoff(&self, next_pass_through: bool) -> bool {
+        needs_wayland_color_handoff(self.config.color_space, self.pass_through, next_pass_through)
+    }
+
+    #[inline]
+    pub(crate) fn mark_dirty(&self) {
+        self.dirty.store(true, Ordering::Release);
+    }
+
+    #[inline]
+    pub(crate) fn can_reuse(
+        &self,
+        swapchain: &VulkanSwapchain,
+        device: &Arc<VulkanDeviceShared>,
+        config: &SurfaceConfiguration,
+        pass_through: bool,
+    ) -> bool {
+        config.width > 0
+            && config.height > 0
+            && !device.is_lost()
+            && !device.error_hub.is_destroyed_or_lost()
+            && !swapchain.retired.load(Ordering::Acquire)
+            && !swapchain.generation.needs_recreate.load(Ordering::Acquire)
+            && !self.dirty.load(Ordering::Acquire)
+            && swapchain.generation.extent.width == config.width
+            && swapchain.generation.extent.height == config.height
+            && Arc::ptr_eq(&swapchain.generation.device, device)
+            && self.device == device.key
+            && self.pass_through == uses_pass_through_color_space(config.color_space, pass_through)
+            && self.config == *config
+    }
+}
+
+/// Returns `true` when an `acquire` outcome requires a subsequent `configure` with the same
+/// configuration to recreate the swapchain rather than short-circuiting.
+#[inline]
+pub(crate) fn acquire_requires_recreate(result: &Result<AcquireOutcome, VulkanError>) -> bool {
+    match result {
+        Ok(AcquireOutcome::Acquired(tex)) => tex.is_suboptimal(),
+        Ok(AcquireOutcome::Status(SurfaceStatus::Outdated | SurfaceStatus::Lost)) | Err(_) => true,
+        Ok(AcquireOutcome::Status(_)) => false,
+    }
+}
+
+/// Returns `true` when a `present` outcome requires a subsequent `configure` with the same
+/// configuration to recreate the swapchain rather than short-circuiting.
+#[inline]
+pub(crate) fn present_requires_recreate(result: &Result<SurfaceStatus, VulkanError>) -> bool {
+    !matches!(
+        result,
+        Ok(SurfaceStatus::Good | SurfaceStatus::Timeout | SurfaceStatus::Occluded)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn presented_image_mask_transitions_and_bounds() {
+        let mask = AtomicU32::new(0);
+
+        // First acquire before any present is unpreserved (`UNDEFINED`).
+        assert!(!take_presented_image(&mask, 0, true));
+        assert_eq!(acquired_image_layout(false), vk::ImageLayout::UNDEFINED);
+
+        // `preserve == false` (clipped swapchain or rejected submit) leaves the bit clear.
+        mark_presented_image(&mask, 0, false);
+        assert!(!take_presented_image(&mask, 0, true));
+        assert_eq!(mask.load(Ordering::Acquire), 0);
+
+        // Successful present sets only that image's bit; siblings stay unpreserved.
+        mark_presented_image(&mask, 1, true);
+        assert!(!take_presented_image(&mask, 0, true));
+        assert!(!take_presented_image(&mask, 2, true));
+        assert!(take_presented_image(&mask, 1, true));
+        assert_eq!(acquired_image_layout(true), vk::ImageLayout::PRESENT_SRC_KHR);
+
+        // Second acquire without an intervening present (e.g. drop/discard) fails closed.
+        assert!(!take_presented_image(&mask, 1, true));
+        assert_eq!(mask.load(Ordering::Acquire), 0);
+
+        // `allows_preserving == false` fails closed and still clears any stale bit.
+        mark_presented_image(&mask, 2, true);
+        assert!(!take_presented_image(&mask, 2, false));
+        assert_eq!(mask.load(Ordering::Acquire), 0);
+
+        // Independent slots and upper bound index 31 round-trip cleanly.
+        mark_presented_image(&mask, 0, true);
+        mark_presented_image(&mask, 7, true);
+        mark_presented_image(&mask, 31, true);
+        assert!(take_presented_image(&mask, 7, true));
+        assert!(!take_presented_image(&mask, 7, true));
+        assert!(take_presented_image(&mask, 31, true));
+        assert!(take_presented_image(&mask, 0, true));
+        assert_eq!(mask.load(Ordering::Acquire), 0);
+
+        // Indices `>= 32` never shift-overflow, never mutate the mask, and fail closed.
+        for oob in [32u32, 33, 64, u32::MAX] {
+            assert_eq!(presented_image_bit(oob), None);
+            mark_presented_image(&mask, oob, true);
+            assert!(!take_presented_image(&mask, oob, true));
+        }
+        assert_eq!(mask.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn plan_swapchain_create_sets_clipped_false_only_for_preserving_fifo_and_mailbox() {
+        let caps = vk::SurfaceCapabilitiesKHR {
+            min_image_count: 2,
+            max_image_count: 8,
+            current_extent: vk::Extent2D { width: 800, height: 600 },
+            min_image_extent: vk::Extent2D { width: 1, height: 1 },
+            max_image_extent: vk::Extent2D { width: 4096, height: 4096 },
+            supported_transforms: vk::SurfaceTransformFlagsKHR::IDENTITY,
+            current_transform: vk::SurfaceTransformFlagsKHR::IDENTITY,
+            supported_composite_alpha: vk::CompositeAlphaFlagsKHR::OPAQUE,
+            supported_usage_flags: vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_DST,
+            ..Default::default()
+        };
+        let formats = [vk::SurfaceFormatKHR {
+            format: texture_format_to_vk(TextureFormat::Bgra8UnormSrgb),
+            color_space: vk::ColorSpaceKHR::SRGB_NONLINEAR,
+        }];
+        let all_modes = [
+            vk::PresentModeKHR::FIFO,
+            vk::PresentModeKHR::MAILBOX,
+            vk::PresentModeKHR::IMMEDIATE,
+            vk::PresentModeKHR::FIFO_RELAXED,
+        ];
+        let cfg_for = |present_mode| SurfaceConfiguration {
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_DST,
+            format: TextureFormat::Bgra8UnormSrgb,
+            color_space: SurfaceColorSpace::Auto,
+            width: 800,
+            height: 600,
+            present_mode,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: CompositeAlphaMode::Opaque,
+            view_formats: Vec::new(),
+        };
+
+        for mode in [PresentMode::Fifo, PresentMode::Mailbox] {
+            let non_pres = plan_swapchain_create(
+                vk::SurfaceKHR::from_raw(0x88), &cfg_for(mode), &caps, &formats, &all_modes,
+                false, false, vk::SwapchainKHR::null(),
+            ).unwrap().expect("plan");
+            assert!(!non_pres.allows_preserving && non_pres.create_info.clipped == vk::TRUE);
+        }
+
+        for mode in [PresentMode::Fifo, PresentMode::AutoVsync, PresentMode::Mailbox] {
+            let plan = plan_swapchain_create(
+                vk::SurfaceKHR::from_raw(0x88), &cfg_for(mode), &caps, &formats, &all_modes,
+                false, true, vk::SwapchainKHR::null(),
+            ).unwrap().expect("plan");
+            assert!(plan.allows_preserving && plan.create_info.clipped == vk::FALSE);
+        }
+
+        for mode in [PresentMode::Immediate, PresentMode::FifoRelaxed, PresentMode::AutoNoVsync] {
+            let plan = plan_swapchain_create(
+                vk::SurfaceKHR::from_raw(0x88), &cfg_for(mode), &caps, &formats, &all_modes,
+                false, true, vk::SwapchainKHR::null(),
+            ).unwrap().expect("plan");
+            assert!(!plan.allows_preserving && plan.create_info.clipped == vk::TRUE);
+        }
+    }
+
+    #[test]
+    fn pass_through_color_space_lowers_only_extended_srgb() {
+        assert_eq!(
+            vk_color_space_to_flags(vk::ColorSpaceKHR::PASS_THROUGH_EXT),
+            SurfaceColorSpaces::PASS_THROUGH
+        );
+        let sf = |format, color_space| vk::SurfaceFormatKHR { format, color_space };
+        let supported = [
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT),
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::EXTENDED_SRGB_NONLINEAR_EXT),
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::PASS_THROUGH_EXT),
+            sf(vk::Format::A2B10G10R10_UNORM_PACK32, vk::ColorSpaceKHR::HDR10_ST2084_EXT),
+            sf(vk::Format::B8G8R8A8_SRGB, vk::ColorSpaceKHR::SRGB_NONLINEAR),
+        ];
+        assert_eq!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Rgba16Float, SurfaceColorSpace::ExtendedSrgbLinear, true, &supported
+            ).unwrap(),
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::PASS_THROUGH_EXT)
+        );
+        assert_eq!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Rgba16Float, SurfaceColorSpace::ExtendedSrgb, true, &supported
+            ).unwrap(),
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::PASS_THROUGH_EXT)
+        );
+        assert_eq!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Rgba16Float, SurfaceColorSpace::ExtendedSrgbLinear, false, &supported
+            ).unwrap(),
+            sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT)
+        );
+        assert_eq!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Rgb10a2Unorm, SurfaceColorSpace::Bt2100Pq, true, &supported
+            ).unwrap(),
+            sf(vk::Format::A2B10G10R10_UNORM_PACK32, vk::ColorSpaceKHR::HDR10_ST2084_EXT)
+        );
+        assert_eq!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Bgra8UnormSrgb, SurfaceColorSpace::Srgb, true, &supported
+            ).unwrap(),
+            sf(vk::Format::B8G8R8A8_SRGB, vk::ColorSpaceKHR::SRGB_NONLINEAR)
+        );
+        let no_pt = [sf(vk::Format::R16G16B16A16_SFLOAT, vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT)];
+        assert!(matches!(
+            resolve_swapchain_surface_format_with_pass_through(
+                TextureFormat::Rgba16Float, SurfaceColorSpace::ExtendedSrgbLinear, true, &no_pt
+            ),
+            Err(VulkanError::Unsupported(_))
+        ));
+        assert!(needs_wayland_color_handoff(SurfaceColorSpace::ExtendedSrgbLinear, false, true));
+        assert!(needs_wayland_color_handoff(SurfaceColorSpace::ExtendedSrgb, false, true));
+        assert!(!needs_wayland_color_handoff(SurfaceColorSpace::ExtendedSrgbLinear, true, true));
+        assert!(!needs_wayland_color_handoff(SurfaceColorSpace::ExtendedSrgbLinear, true, false));
+        assert!(!needs_wayland_color_handoff(SurfaceColorSpace::Srgb, false, true));
+        assert!(!needs_wayland_color_handoff(SurfaceColorSpace::Auto, false, true));
+    }
 }

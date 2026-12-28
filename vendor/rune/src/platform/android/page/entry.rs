@@ -42,6 +42,7 @@ pub(crate) struct StackEnv {
     pub(crate) reduced_transparency: bool,
     pub(crate) reduced_motion: bool,
     pub(crate) increased_contrast: bool,
+    pub(crate) screen_reader: bool,
     pub(crate) text_scale: f32,
     pub(crate) languages: Option<Rc<[String]>>,
     pub(crate) network_status: Option<crate::NetworkStatus>,
@@ -64,6 +65,7 @@ impl Default for StackEnv {
             reduced_transparency: false,
             reduced_motion: false,
             increased_contrast: false,
+            screen_reader: false,
             text_scale: crate::platform::text_scale::DEFAULT,
             languages: None,
             network_status: None,
@@ -113,6 +115,7 @@ impl PageEntry {
             on_ready: erased.on_ready,
             frame_reports: erased.frame_reports,
             observability: erased.observability,
+            touch_latency: None,
             #[cfg(target_os = "android")]
             gpu_telemetry: None,
             saved_state_delivered: false,
@@ -121,6 +124,8 @@ impl PageEntry {
             clipboard: crate::clipboard::Client::default(),
             #[cfg(target_os = "android")]
             frame_capture: crate::frame::capture::CaptureClient::default(),
+            #[cfg(target_os = "android")]
+            subtree_readbacks: Default::default(),
             #[cfg(any(feature = "tooling", feature = "hot", all(debug_assertions, feature = "json"), test))]
             presented_frames: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             #[cfg(target_os = "android")]
@@ -199,6 +204,7 @@ pub(super) struct TypedPage {
     on_ready: Option<crate::app::OnWindow>,
     pub(super) frame_reports: crate::frame::encoded::FrameReports,
     pub(super) observability: crate::frame::stage::HostObservability,
+    pub(super) touch_latency: Option<Box<crate::frame::stage::TouchLatencyTracker>>,
     #[cfg(target_os = "android")]
     pub(super) gpu_telemetry: Option<Box<crate::platform::android::surface::AndroidGpuTelemetry>>,
     pub(super) saved_state_delivered: bool,
@@ -207,6 +213,8 @@ pub(super) struct TypedPage {
     pub(super) clipboard: crate::clipboard::Client,
     #[cfg(target_os = "android")]
     pub(super) frame_capture: crate::frame::capture::CaptureClient,
+    #[cfg(target_os = "android")]
+    pub(super) subtree_readbacks: crate::render::subtree_readback::SubtreeReadbackQueue,
     #[cfg(any(feature = "tooling", feature = "hot", all(debug_assertions, feature = "json"), test))]
     pub(super) presented_frames: Arc<std::sync::atomic::AtomicU64>,
     #[cfg(target_os = "android")]
@@ -236,6 +244,30 @@ impl TypedPage {
         }
     }
 
+    #[inline]
+    pub(super) fn note_touch_dispatch(&mut self, event_time_ns: i64) {
+        if let Some((gate_epoch, _)) = self.frame_reports.obs_fast_path_target() {
+            let dispatch_at = crate::time::now();
+            let dispatch_mono_ns = crate::platform::android::surface::telemetry::monotonic_now_ns();
+            self.frame_reports.note_input_dispatch(dispatch_at);
+            self.touch_latency
+                .get_or_insert_with(|| Box::new(crate::frame::stage::TouchLatencyTracker::new()))
+                .on_touch(gate_epoch, event_time_ns, dispatch_at, dispatch_mono_ns);
+        } else {
+            if let Some(tracker) = self.touch_latency.as_deref_mut() {
+                tracker.clear();
+            }
+            self.note_input_dispatch_now();
+        }
+    }
+
+    #[inline]
+    pub(super) fn clear_unlatched_touch(&mut self) {
+        if let Some(tracker) = self.touch_latency.as_deref_mut() {
+            tracker.clear_unlatched();
+        }
+    }
+
     pub(super) fn set_inhibit_shortcuts_inner(&mut self, inhibit: bool) -> bool {
         self.inhibit_shortcuts = inhibit;
         self.handle.set_inhibit_shortcuts_state(inhibit);
@@ -260,6 +292,39 @@ impl TypedPage {
         {
             let _ = self.set_inhibit_shortcuts_inner(inhibit);
         }
+    }
+
+    pub(super) fn poll_wake_after_secs_inner(&self) -> Option<f64> {
+        let core = self.state.core()?;
+        core.next_wake_duration(core.poll_wake_deadline())
+            .map(|d| d.as_secs_f64())
+    }
+
+    /// Runs a non-drawing background turn (`poll_hidden`, plus clipboard drain/flush on Android)
+    /// without touching any surface, renderer, or layout. Returns `(dirty, wake_after_secs)`
+    /// reflecting only `poll_wake_deadline`.
+    pub(super) fn background_tick_inner(&mut self) -> (bool, Option<f64>) {
+        if !self.state.is_started() {
+            return (false, None);
+        }
+        let mut dirty = false;
+        #[cfg(target_os = "android")]
+        if let Some(core) = self.state.core_mut() {
+            dirty |= self.clipboard.receive_core(core);
+            dirty |= self.frame_capture.receive_core(core);
+        }
+        self.state.with_driver(&mut |core, app| {
+            dirty |= core.poll_hidden(app);
+        });
+        let wake_after_secs = if let Some(core) = self.state.core_mut() {
+            #[cfg(target_os = "android")]
+            self.clipboard.flush_core(core);
+            core.next_wake_duration(core.poll_wake_deadline())
+                .map(|d| d.as_secs_f64())
+        } else {
+            None
+        };
+        (dirty, wake_after_secs)
     }
 }
 

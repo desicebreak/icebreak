@@ -14,9 +14,9 @@
 
 use core::ptr::NonNull;
 use core::sync::atomic::{AtomicU32, Ordering};
-use std::collections::HashMap;
 use std::sync::Mutex;
 
+use rune_core::FxHashMap;
 use super::vk_ffi as vk;
 
 use super::{VulkanError, lock_unpoison};
@@ -459,7 +459,7 @@ impl VulkanAllocation {
 
 struct AllocatorState {
     next_slab_id: u64,
-    pools: HashMap<SlabPoolKey, Vec<Slab>>,
+    pools: FxHashMap<SlabPoolKey, Vec<Slab>>,
     dedicated_bytes: u64,
 }
 
@@ -495,9 +495,12 @@ impl VulkanAllocator {
             dedicated_host_buffer_cap: dedicated_host_buffer_cap(max_alloc),
             dedicated_device_images: AtomicU32::new(0),
             dedicated_device_image_cap: dedicated_device_image_cap(max_alloc),
-            state: Mutex::new(AllocatorState { next_slab_id: 1, pools: HashMap::new(), dedicated_bytes: 0 }),
+            state: Mutex::new(AllocatorState { next_slab_id: 1, pools: FxHashMap::default(), dedicated_bytes: 0 }),
         }
     }
+
+    #[inline] #[must_use]
+    pub(crate) const fn non_coherent_atom_size(&self) -> u64 { self.non_coherent_atom_size }
 
     pub fn find_memory_type(&self, type_bits: u32, class: MemoryClass) -> Option<(u32, bool)> {
         let types = self.mem_props.memory_types_as_slice();

@@ -1,16 +1,15 @@
 # Icebreak's keyboard changes in Rune's Android host
 
 This is `crates/rune` of [Rune](https://github.com/anomalyco/rune) at rev
-158edb00bcd15de5f28a074ae723ea326960504d, the one the window is pinned to, under
+0d37cf922cfcb891d4fad74a70f79cd95b99cd72, the one the window is pinned to, under
 Rune's MIT licence (LICENSE). Icebreak's `Cargo.toml` patches it in over the git
 dependency, `[patch."https://github.com/anomalyco/rune"]`, so every other Rune
 crate still builds from the git source. `rune android build` takes the Kotlin
 host from this folder too.
 
-Android's on-screen keyboard could not send a message: its Return reached Rune
-as an action, which a field with a word still in composition dropped, and no
-field could ask for a Return that adds a line. A button pressed with a word
-still composing read the text without it.
+Android's on-screen keyboard has a Return key that either adds a line or sends, and no
+field could ask for one or the other. A button pressed with a word still
+composing read the text without it.
 
 Changes, marked `Icebreak:` in the source:
 
@@ -18,10 +17,7 @@ Changes, marked `Icebreak:` in the source:
   on-screen Return key (`EditorInfo.imeOptions`). `Enter` sets
   `IME_FLAG_NO_ENTER_ACTION`, so the keyboard commits a newline; the others set
   their action.
-- `src/platform/android/input.rs`: a composition is committed before a key
-  event or the keyboard's action key is routed. Rune drops Return while a
-  composition is open, and typed keys would land in the middle of one.
-- `src/platform/android/host/jni.rs`: a composition is committed as a touch or
+- `src/platform/android/host/touch.rs`: a composition is committed as a touch or
   a mouse button goes down, so what a button reads holds the last word.
 - `src/platform/android/ime_window.rs` and `page.rs`: finishing a composition
   leaves the cursor where it was, and a composing region that doesn't hold the
@@ -60,7 +56,6 @@ The source changes as a patch for Rune, to offer upstream: `upstream.patch`.
   files (`*_tests.rs`, `tests.rs`), so its tests don't run here.
   `rustfmt.toml` keeps `cargo fmt` out.
 
-To move to a newer Rune rev: copy `crates/rune` from it again without what is
-left out above, write out its `workspace = true` keys, apply `upstream.patch`
-(or drop the copy, if Rune has merged it), and change `rev` in `Cargo.toml` to
-match the rev the workspace uses.
+To move to a newer Rune rev, see
+[Rune's crates](../../CONTRIBUTING.md#moving-rune): `scripts/vendor-rune` copies
+the crate again and applies `upstream.patch`.

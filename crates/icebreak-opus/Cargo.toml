@@ -19,7 +19,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 # Opus, in Rust: libopus ported, bit-exact with its fixed-point build.
-ropus = "0.13.0"
+ropus = "0.14.0"
 # Why a packet that didn't decode was concealed, at debug level.
 tracing.workspace = true
 

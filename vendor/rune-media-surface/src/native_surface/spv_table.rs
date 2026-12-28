@@ -4,11 +4,12 @@
 use rune_gpu::BuiltinSpvEntry;
 
 #[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const ARCHIVE_BLAKE3: &str = "201c0ae9ecc3aa8adad0c0b52e2369b713e38f765ed8ad47ebcd22d9ac8e6bc0";
+#[rustfmt::skip]
+pub(crate) const ARCHIVE_BLAKE3: &str = "fd3de115aeb4e6a5ab5d8392c52a4e7215194676aa062923a97b819d408f3748";
 
 #[rustfmt::skip]
 pub(crate) const ENTRIES: &[BuiltinSpvEntry] = &[
-    BuiltinSpvEntry { key: "4215ea45a38b6ce7d50f441978a7a8ec", word_offset: 0, word_len: 8017 },
-    BuiltinSpvEntry { key: "9f9ee52b3a9c0e9170132b14f44fd5d7", word_offset: 8017, word_len: 202 },
-    BuiltinSpvEntry { key: "c5d9ef9362c4150eda9dcd7fe62d7597", word_offset: 8219, word_len: 511 },
+    BuiltinSpvEntry { key: "80790c79dfd9599aa17be1af365c99f0", word_offset: 0, word_len: 8113 },
+    BuiltinSpvEntry { key: "9f9ee52b3a9c0e9170132b14f44fd5d7", word_offset: 8113, word_len: 202 },
+    BuiltinSpvEntry { key: "c5d9ef9362c4150eda9dcd7fe62d7597", word_offset: 8315, word_len: 511 },
 ];

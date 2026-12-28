@@ -14,6 +14,8 @@ mod a11y;
 mod accessibility_prefs_tests;
 #[cfg(test)]
 mod back_gesture_tests;
+#[cfg(test)]
+mod background_poll_tests;
 #[cfg(target_os = "android")]
 pub(crate) mod bridge;
 #[cfg(all(test, not(target_os = "android")))]
@@ -36,6 +38,10 @@ pub(crate) mod dirs;
 mod dirs_tests;
 #[cfg(target_os = "android")]
 mod document;
+#[cfg(any(target_os = "android", all(test, unix)))]
+mod document_file;
+#[cfg(all(test, unix))]
+mod document_tests;
 pub(crate) mod editor;
 #[cfg(test)]
 mod editor_tests;
@@ -76,6 +82,9 @@ mod media_jni;
 pub(crate) mod memory;
 #[cfg(test)]
 mod memory_tests;
+pub(crate) mod notify;
+#[cfg(test)]
+mod notify_tests;
 mod page;
 pub(crate) mod perf_hint;
 #[cfg(test)]
@@ -96,6 +105,9 @@ pub(crate) mod selection;
 mod selection_jni;
 #[cfg(test)]
 mod selection_tests;
+pub(crate) mod share;
+#[cfg(test)]
+mod share_tests;
 #[cfg(target_os = "android")]
 mod spell_jni;
 pub(crate) mod stack;
@@ -105,6 +117,8 @@ mod stack_tests;
 pub(crate) mod surface;
 pub(crate) mod touch;
 #[cfg(test)]
+mod touch_latency_tests;
+#[cfg(test)]
 mod touch_tests;
 #[cfg(any(target_os = "android", test))]
 pub(crate) mod widget;
@@ -113,6 +127,8 @@ mod widget_tests;
 
 #[cfg(target_os = "android")]
 pub(crate) use bridge::open_url;
+#[cfg(target_os = "android")]
+pub use bridge::{application_context, java_vm};
 #[cfg(target_os = "android")]
 pub use dirs::{cache_dir, files_dir, set_app_dirs, set_cache_dir, set_files_dir};
 #[cfg(target_os = "android")]
@@ -144,7 +160,6 @@ pub(crate) fn ensure_target_host_hooks() {
             clear: bridge::clipboard_clear,
         },
     );
-    #[cfg(feature = "desktop-shell")]
     crate::credentials::android::register_hooks(crate::credentials::android::AndroidCredHooks {
         get: credentials_jni::get,
         set: credentials_jni::set,

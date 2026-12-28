@@ -9,9 +9,7 @@
 
 #![allow(unsafe_code)]
 
-#[cfg(test)]
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Once, OnceLock, Weak};
 
 use crate::win_com::d3d12::*;
@@ -19,8 +17,10 @@ use crate::win_com::{HResult, SendCom};
 
 use crate::dx12::Dx12Error;
 use crate::dx12::command::{
-    AllocatorTrimEffect, AllocatorTrimEvent, AllocatorTrimState, SubmissionStats,
+    AllocatorTrimEffect, AllocatorTrimEvent, AllocatorTrimState, Dx12EncoderScratch,
+    SubmissionStats,
 };
+use crate::dx12::upload::Dx12MemoryAllocator;
 
 /// Maximum idle `ID3D12CommandAllocator` instances retained per device (covers user encoders plus
 /// upload, lazy-init, and state preambles across up to ~3–4 frames in flight).
@@ -33,7 +33,7 @@ pub(crate) const LIST_POOL_CAP: usize = 16;
 /// including after Windows GPU handover creates a device on a temporary worker thread that exits.
 static GLOBAL_SYNC_POOLS: OnceLock<Mutex<Vec<Weak<super::Dx12SyncState>>>> = OnceLock::new();
 
-pub(crate) fn trim_all_pools() {
+fn run_all_pools(rest: bool) {
     let Some(mutex) = GLOBAL_SYNC_POOLS.get() else {
         return;
     };
@@ -53,16 +53,29 @@ pub(crate) fn trim_all_pools() {
         out
     };
     for sync in live {
-        sync.cmd_pool.trim();
+        sync.trim_idle(rest);
     }
 }
 
+pub(crate) fn trim_all_pools() {
+    run_all_pools(false);
+}
+
+fn rest_all_pools() {
+    run_all_pools(true);
+}
+
 /// Registers `sync` (weakly) in the process-global registry and installs global
-/// `rune_core::rest_hooks` trim and rest callbacks so idle pooled handles are evicted when
-/// `trim_unused`, `give_back`, or `memory_warning` fires on any thread (including after GPU
-/// handover from a worker thread). Dead `Weak` entries are pruned on register and trim.
-pub(crate) fn register_global_hooks(sync: &Arc<super::Dx12SyncState>) {
+/// `rune_core::rest_hooks` trim and rest callbacks so idle pooled handles, upload slabs, and
+/// empty placed heaps are evicted when `trim_unused`, `give_back`, or `memory_warning` fires on
+/// any thread (including after GPU handover from a worker thread). Dead `Weak` entries are pruned
+/// on register and trim.
+pub(crate) fn register_global_hooks(
+    sync: &Arc<super::Dx12SyncState>,
+    allocator: &Arc<Dx12MemoryAllocator>,
+) {
     static HOOKS_REGISTERED: Once = Once::new();
+    sync.cmd_pool.set_allocator(allocator);
     {
         let mut list = GLOBAL_SYNC_POOLS
             .get_or_init(|| Mutex::new(Vec::new()))
@@ -75,7 +88,7 @@ pub(crate) fn register_global_hooks(sync: &Arc<super::Dx12SyncState>) {
     }
     HOOKS_REGISTERED.call_once(|| {
         rune_core::rest_hooks::register_global_trim_hook(trim_all_pools);
-        rune_core::rest_hooks::register_global_rest_hook(trim_all_pools);
+        rune_core::rest_hooks::register_global_rest_hook(rest_all_pools);
     });
 }
 
@@ -138,12 +151,37 @@ impl<T> BoundedPool<T> {
     }
 }
 
-/// Shared pool of idle direct-queue command allocators and closed command lists.
+const POOL_ALLOCATORS_NON_EMPTY: u8 = 1 << 0;
+const POOL_LISTS_NON_EMPTY: u8 = 1 << 1;
+const POOL_SCRATCHES_NON_EMPTY: u8 = 1 << 2;
+const POOL_ALL_NON_EMPTY: u8 =
+    POOL_ALLOCATORS_NON_EMPTY | POOL_LISTS_NON_EMPTY | POOL_SCRATCHES_NON_EMPTY;
+pub(super) const TRIM_PENDING_NONE: u8 = 0;
+pub(super) const TRIM_PENDING_SOFT: u8 = 1;
+pub(super) const TRIM_PENDING_REST: u8 = 2;
+const TRIM_MODE_MASK: u64 = 0b11;
+const TRIM_MAX_SERIAL: u64 = u64::MAX >> 2;
+
+#[inline]
+fn pack_pending_trim(serial: u64, mode: u8) -> u64 {
+    (serial.min(TRIM_MAX_SERIAL) << 2) | (u64::from(mode) & TRIM_MODE_MASK)
+}
+
+/// Shared pool of idle direct-queue command allocators, closed command lists, and cleared
+/// encoder scratch allocations.
 pub(crate) struct CommandPool {
     vendor_id: u32,
     removed: Arc<AtomicBool>,
     allocators: Mutex<BoundedPool<(SendCom<ID3D12CommandAllocator>, AllocatorTrimState)>>,
     lists: Mutex<BoundedPool<SendCom<ID3D12GraphicsCommandList>>>,
+    scratches: Mutex<BoundedPool<Box<Dx12EncoderScratch>>>,
+    /// Bitmask mirroring non-emptiness of `allocators`, `lists`, and `scratches`; each bit is
+    /// updated strictly while holding that pool's mutex (`Release`) and read via `Acquire` in
+    /// [`Self::needs_reap`].
+    non_empty_mask: AtomicU8,
+    allocator: OnceLock<Weak<Dx12MemoryAllocator>>,
+    /// Packed `(target_serial << 2) | mode` (`0` when unarmed; `mode` in `TRIM_PENDING_*`).
+    pending_trim: AtomicU64,
     #[cfg(test)]
     allocators_created: AtomicU64,
     #[cfg(test)]
@@ -159,6 +197,10 @@ impl CommandPool {
             removed,
             allocators: Mutex::new(BoundedPool::new(ALLOCATOR_POOL_CAP)),
             lists: Mutex::new(BoundedPool::new(LIST_POOL_CAP)),
+            scratches: Mutex::new(BoundedPool::new(ALLOCATOR_POOL_CAP)),
+            non_empty_mask: AtomicU8::new(0),
+            allocator: OnceLock::new(),
+            pending_trim: AtomicU64::new(0),
             #[cfg(test)]
             allocators_created: AtomicU64::new(0),
             #[cfg(test)]
@@ -166,6 +208,37 @@ impl CommandPool {
             #[cfg(test)]
             lists_reset: AtomicU64::new(0),
         }
+    }
+
+    #[inline]
+    fn pop_pool<T>(&self, mutex: &Mutex<BoundedPool<T>>, bit: u8) -> Option<T> {
+        let mut pool = mutex.lock().unwrap_or_else(|e| e.into_inner());
+        let item = pool.pop()?;
+        if pool.is_empty() {
+            self.non_empty_mask.fetch_and(!bit, Ordering::Release);
+        }
+        Some(item)
+    }
+
+    #[inline]
+    fn push_pool<T>(&self, mutex: &Mutex<BoundedPool<T>>, bit: u8, item: T) -> Option<T> {
+        let mut pool = mutex.lock().unwrap_or_else(|e| e.into_inner());
+        let was_empty = pool.is_empty();
+        let overflow = pool.push(item);
+        if was_empty && overflow.is_none() {
+            self.non_empty_mask.fetch_or(bit, Ordering::Release);
+        }
+        overflow
+    }
+
+    #[inline]
+    fn trim_pool<T>(&self, mutex: &Mutex<BoundedPool<T>>, bit: u8) -> Vec<T> {
+        let mut pool = mutex.lock().unwrap_or_else(|e| e.into_inner());
+        let drained = pool.trim();
+        if !drained.is_empty() {
+            self.non_empty_mask.fetch_and(!bit, Ordering::Release);
+        }
+        drained
     }
 
     #[inline]
@@ -188,33 +261,140 @@ impl CommandPool {
         mapped
     }
 
-    /// Drops all idle pooled command allocators and closed command lists (and their backing
+    /// Drops all idle pooled command allocators, closed command lists, and encoder scratch
+    /// allocations (and their backing
     /// buffers) strictly outside the pool mutexes. Never touches in-flight entries (which remain
     /// pinned in `Dx12SyncState::in_flight` until their GPU fence completes).
     pub(crate) fn trim(&self) {
-        let lists = self.lists.lock().unwrap_or_else(|e| e.into_inner()).trim();
-        let allocs = self
-            .allocators
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .trim();
+        let lists = self.trim_pool(&self.lists, POOL_LISTS_NON_EMPTY);
+        let allocs = self.trim_pool(&self.allocators, POOL_ALLOCATORS_NON_EMPTY);
+        let scratches = self.trim_pool(&self.scratches, POOL_SCRATCHES_NON_EMPTY);
         drop(lists);
         drop(allocs);
+        drop(scratches);
     }
 
-    /// Returns `true` when either idle pool is empty, so callers can opportunistically reap
-    /// completed submissions without querying the fence on already-warm hits.
+    pub(super) fn set_allocator(&self, allocator: &Arc<Dx12MemoryAllocator>) {
+        drop(self.allocator.set(Arc::downgrade(allocator)));
+    }
+
+    pub(super) fn trim_allocator(&self) {
+        if let Some(allocator) = self.allocator.get().and_then(Weak::upgrade) {
+            allocator.trim();
+        }
+    }
+
+    #[inline]
+    pub(super) fn has_pending_trim(&self) -> bool {
+        self.pending_trim.load(Ordering::Relaxed) != 0
+    }
+
+    /// Arms a deferred post-poll trim, monotonically taking the max of both `target_serial` and
+    /// `mode` so an armed `TRIM_PENDING_REST` is never downgraded to `TRIM_PENDING_SOFT`.
+    #[inline]
+    pub(super) fn arm_pending_trim(&self, mode: u8, target_serial: u64) {
+        debug_assert!(mode != TRIM_PENDING_NONE && u64::from(mode) <= TRIM_MODE_MASK);
+        let mut cur = self.pending_trim.load(Ordering::Relaxed);
+        loop {
+            let next = pack_pending_trim(
+                (cur >> 2).max(target_serial),
+                ((cur & TRIM_MODE_MASK) as u8).max(mode),
+            );
+            if next == cur {
+                return;
+            }
+            match self.pending_trim.compare_exchange_weak(
+                cur,
+                next,
+                Ordering::Release,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return,
+                Err(actual) => cur = actual,
+            }
+        }
+    }
+
+    /// Consumes the armed trim mode only when `completed` reaches the armed target serial, no
+    /// newer submission is outstanding (`last_submitted <= completed`), and every submitted serial
+    /// is published (`published >= last_submitted` and `published >= target_serial`), leaving it
+    /// armed on stale snapshots, unpublished submissions, or concurrent upgrades.
+    #[inline]
+    pub(super) fn take_pending_trim(
+        &self,
+        completed: u64,
+        last_submitted: u64,
+        published: u64,
+    ) -> u8 {
+        let raw = self.pending_trim.load(Ordering::Acquire);
+        let target = raw >> 2;
+        if raw == 0
+            || completed < target
+            || last_submitted > completed
+            || published < last_submitted
+            || published < target
+        {
+            return TRIM_PENDING_NONE;
+        }
+        if self
+            .pending_trim
+            .compare_exchange(raw, 0, Ordering::AcqRel, Ordering::Relaxed)
+            .is_ok()
+        {
+            (raw & TRIM_MODE_MASK) as u8
+        } else {
+            TRIM_PENDING_NONE
+        }
+    }
+
+    /// Cancels any armed trim targeting a serial strictly older than `serial`, keeping trims armed
+    /// concurrently after `serial` was allocated. Single `Relaxed` load when unarmed.
+    #[inline]
+    pub(super) fn cancel_pending_trim(&self, serial: u64) {
+        let mut cur = self.pending_trim.load(Ordering::Relaxed);
+        while cur != 0 && (cur >> 2) < serial {
+            match self.pending_trim.compare_exchange_weak(
+                cur,
+                0,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return,
+                Err(actual) => cur = actual,
+            }
+        }
+    }
+
+    /// Returns a pooled, cleared encoder scratch allocation or allocates a fresh one on miss.
+    pub(crate) fn acquire_scratch(&self) -> Box<Dx12EncoderScratch> {
+        if self.is_removed() {
+            self.trim();
+            return Box::default();
+        }
+        self.pop_pool(&self.scratches, POOL_SCRATCHES_NON_EMPTY).unwrap_or_default()
+    }
+
+    /// Clears every retained GPU/COM and tracking reference from `scratch` strictly outside the
+    /// pool mutex and returns the cleared allocation to the bounded idle pool.
+    pub(crate) fn release_scratch(&self, mut scratch: Box<Dx12EncoderScratch>) {
+        scratch.clear();
+        if self.is_removed() {
+            drop(scratch);
+            self.trim();
+            return;
+        }
+        let overflow = self.push_pool(&self.scratches, POOL_SCRATCHES_NON_EMPTY, scratch);
+        drop(overflow);
+        if self.is_removed() {
+            self.trim();
+        }
+    }
+
+    /// Returns `true` when any idle pool is empty, so callers can opportunistically reap
+    /// completed submissions without locking pool mutexes or querying the fence on warm hits.
     #[inline]
     pub(crate) fn needs_reap(&self) -> bool {
-        self.allocators
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .is_empty()
-            || self
-                .lists
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .is_empty()
+        self.non_empty_mask.load(Ordering::Acquire) != POOL_ALL_NON_EMPTY
     }
 
     pub(crate) fn acquire_allocator(
@@ -229,12 +409,7 @@ impl CommandPool {
                 "command allocator requested after device loss".into(),
             ));
         }
-        if let Some(entry) = self
-            .allocators
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .pop()
-        {
+        if let Some(entry) = self.pop_pool(&self.allocators, POOL_ALLOCATORS_NON_EMPTY) {
             return Ok(entry);
         }
         // SAFETY: create a fresh direct command allocator on the live `ID3D12Device`.
@@ -263,7 +438,7 @@ impl CommandPool {
             ));
         }
         loop {
-            let candidate = self.lists.lock().unwrap_or_else(|e| e.into_inner()).pop();
+            let candidate = self.pop_pool(&self.lists, POOL_LISTS_NON_EMPTY);
             let Some(list) = candidate else {
                 break;
             };
@@ -325,11 +500,7 @@ impl CommandPool {
             self.trim();
             return;
         }
-        let overflow = self
-            .lists
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(list);
+        let overflow = self.push_pool(&self.lists, POOL_LISTS_NON_EMPTY, list);
         drop(overflow);
         if self.is_removed() {
             self.trim();
@@ -381,14 +552,9 @@ impl CommandPool {
                 }
             }
         };
-        let overflow = if let Some(alloc) = ready {
-            self.allocators
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push((alloc, trim_state))
-        } else {
-            None
-        };
+        let overflow = ready.and_then(|alloc| {
+            self.push_pool(&self.allocators, POOL_ALLOCATORS_NON_EMPTY, (alloc, trim_state))
+        });
         drop(overflow);
         if self.is_removed() {
             self.trim();
@@ -439,5 +605,13 @@ impl CommandPool {
                 .len(),
             self.lists.lock().unwrap_or_else(|e| e.into_inner()).len(),
         )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scratch_pool_len(&self) -> usize {
+        self.scratches
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }

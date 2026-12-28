@@ -49,14 +49,14 @@ pub fn removed(device: &crate::Device) -> bool {
     if device.is_lost() {
         return true;
     }
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", feature = "dx12-backend"))]
     {
         device
             .try_raw_d3d12_device()
             // SAFETY: plain status query on the live `ID3D12Device`.
             .is_some_and(|d| unsafe { d.GetDeviceRemovedReason() }.is_err())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(all(target_os = "windows", feature = "dx12-backend")))]
     {
         false
     }
@@ -129,18 +129,18 @@ fn lost_or_resume(panic: Box<dyn std::any::Any + Send>) -> Result<crate::PollSta
 /// call on D3D12 (`GetDeviceRemovedReason` is most of it), while this reads a fence of its own,
 /// never signalled, which D3D12 sets to `u64::MAX` when it removes the device.
 pub struct Removal {
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", feature = "dx12-backend"))]
     fence: Option<RemovalFence>,
 }
 
 /// D3D12 fences are free-threaded.
-#[cfg(target_os = "windows")]
+#[cfg(all(target_os = "windows", feature = "dx12-backend"))]
 struct RemovalFence(crate::win_com::ID3D12Fence);
-#[cfg(target_os = "windows")]
+#[cfg(all(target_os = "windows", feature = "dx12-backend"))]
 // SAFETY: ID3D12Fence is free-threaded; it is only read.
 #[allow(unsafe_code)]
 unsafe impl Send for RemovalFence {}
-#[cfg(target_os = "windows")]
+#[cfg(all(target_os = "windows", feature = "dx12-backend"))]
 // SAFETY: as for Send.
 #[allow(unsafe_code)]
 unsafe impl Sync for RemovalFence {}
@@ -149,7 +149,7 @@ impl Removal {
     /// Watches `device`; on other backends, and if the fence can't be made, it never reads removed.
     #[allow(unsafe_code)]
     pub fn watch(device: &crate::Device) -> Removal {
-        #[cfg(target_os = "windows")]
+        #[cfg(all(target_os = "windows", feature = "dx12-backend"))]
         {
             // SAFETY: a fence made on the device's D3D12 interface, only ever read.
             let fence = device
@@ -158,7 +158,7 @@ impl Removal {
                 .map(RemovalFence);
             Removal { fence }
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(all(target_os = "windows", feature = "dx12-backend")))]
         {
             let _ = device;
             Removal {}
@@ -167,27 +167,35 @@ impl Removal {
 
     #[allow(unsafe_code)]
     pub fn removed(&self) -> bool {
-        #[cfg(target_os = "windows")]
+        #[cfg(all(target_os = "windows", feature = "dx12-backend"))]
         {
             // SAFETY: a plain read of a live fence.
             self.fence.as_ref().is_some_and(|f| unsafe { f.0.GetCompletedValue() } == u64::MAX)
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(all(target_os = "windows", feature = "dx12-backend")))]
         false
     }
 }
 
-/// Whether `instance`'s underlying DXGI factory still matches the current adapter and display
-/// topology (`IDXGIFactory1::IsCurrent`). Returns `false` after a Windows GPU driver reinstall
-/// or adapter topology change so callers build a fresh `wgpu::Instance` instead of pairing a
-/// newly created device with a stale factory. Always `true` on non-DX12 backends.
+/// Whether `instance` is still current and safe to reuse from the instance cache.
+///
+/// On Windows DX12 this checks `IDXGIFactory1::IsCurrent` (returning `false` after a driver
+/// reinstall or adapter topology change). On Linux/Android Vulkan this returns `false` when
+/// `VulkanInstance::new` failed transiently (`init_error.is_some()`) so the next retry recreates
+/// the instance instead of replaying the cached error. Always `true` on other backends.
 #[allow(unsafe_code)]
 pub fn instance_is_current(instance: &crate::Instance) -> bool {
-    #[cfg(target_os = "windows")]
+    #[cfg(all(
+        any(all(target_os = "windows", feature = "dx12-backend"), target_os = "linux", target_os = "android"),
+        not(feature = "test-gpu-noop"),
+    ))]
     {
         instance.is_current()
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(all(
+        any(all(target_os = "windows", feature = "dx12-backend"), target_os = "linux", target_os = "android"),
+        not(feature = "test-gpu-noop"),
+    )))]
     {
         let _ = instance;
         true

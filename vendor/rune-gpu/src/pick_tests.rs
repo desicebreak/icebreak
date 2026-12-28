@@ -619,7 +619,7 @@ fn pick_quiet_defers_diagnostic_and_pick_with_propagates_ordinary_request_errors
     assert!(seen.lock().unwrap().is_empty(), "quiet helpers must not invoke diagnostic hooks");
 }
 
-#[cfg(all(target_os = "windows", not(feature = "test-gpu-noop")))]
+#[cfg(all(target_os = "windows", feature = "dx12-backend", not(feature = "test-gpu-noop")))]
 #[test]
 #[allow(unsafe_code)]
 fn dxgi_pick_uses_instance_factory_snapshot_and_rejects_unknown_luid() {
@@ -835,7 +835,7 @@ fn app_adapter_selector_priority_policy_and_automatic_fallback() {
 
     // 1. WGPU_ADAPTER_NAME overrides app selector and pins Policy::Pinned.
     let (picked, reason, _) = pick_sel(
-        Some("Intel"), AppSelector::Callback(&pick_dgpu), Some(HighPerformance), Some(HighPerformance),
+        Some("Intel"), None, AppSelector::Callback(&pick_dgpu), Some(HighPerformance), Some(HighPerformance),
         None, Vec::new, true, true, false, mk_enum(true, true), |_| Err("no request".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason, reason.policy()), ("Intel Iris Xe", Reason::EnvName, Policy::Pinned));
@@ -843,7 +843,7 @@ fn app_adapter_selector_priority_policy_and_automatic_fallback() {
     // 2. App selector overrides WGPU_POWER_PREF, app power preference, display, and LowPower,
     //    with Reason::AppAdapter, Policy::Automatic, and !is_from_env.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_dgpu), Some(LowPower), Some(LowPower),
+        None, None, AppSelector::Callback(&pick_dgpu), Some(LowPower), Some(LowPower),
         None, || vec![(0x8086, 0x9a49)], true, true, true, mk_enum(true, true), |_| Err("selector wins".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason, reason.policy()), ("NVIDIA GeForce RTX 5070", Reason::AppAdapter, Policy::Automatic));
@@ -851,7 +851,7 @@ fn app_adapter_selector_priority_policy_and_automatic_fallback() {
 
     // 3. Returning None falls back cleanly to power preference / automatic selection.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_none), None, Some(HighPerformance),
+        None, None, AppSelector::Callback(&pick_none), None, Some(HighPerformance),
         None, Vec::new, true, true, false, mk_enum(true, true),
         |pref| { assert_eq!(pref, HighPerformance); Ok(dgpu.clone()) }, sw_label,
     ).unwrap();
@@ -859,21 +859,21 @@ fn app_adapter_selector_priority_policy_and_automatic_fallback() {
 
     // 4. Out-of-bounds index (e.g. unplugged GPU) falls back automatically without failing.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_oob), None, None,
+        None, None, AppSelector::Callback(&pick_oob), None, None,
         None, || vec![(0x8086, 0x9a49)], true, true, false, mk_enum(true, true), |_| Err("display wins".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::Display));
 
     // 5. Surface-incompatible index (usable == false) falls back automatically.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_dgpu), None, None,
+        None, None, AppSelector::Callback(&pick_dgpu), None, None,
         None, || vec![(0x8086, 0x9a49)], true, true, false, mk_enum(true, false), |_| Err("display wins".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::Display));
 
     // 6. Compositor-incompatible index (wrong Wayland PCI device) falls back to compositor GPU.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_dgpu), None, None,
+        None, None, AppSelector::Callback(&pick_dgpu), None, None,
         Some("0000:00:02.0"), Vec::new, true, true, false, mk_enum(true, true), |_| Err("compositor wins".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::Compositor));
@@ -881,18 +881,108 @@ fn app_adapter_selector_priority_policy_and_automatic_fallback() {
     // 7. Under hardware_only, a software selector pick falls back to compatible hardware when
     //    available, returns NoHardwareAdapter when only software exists, and succeeds when !hardware_only.
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_sw), None, None,
+        None, None, AppSelector::Callback(&pick_sw), None, None,
         None, || vec![(0x8086, 0x9a49)], true, true, true, mk_enum(true, true), |_| Err("display wins".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::Display));
     let err = pick_sel(
-        None, AppSelector::Preselected(Some(0)), None, None,
+        None, None, AppSelector::Preselected(Some(0)), None, None,
         None, Vec::new, false, true, true, || (vec![sw.clone()], vec![(sw.clone(), true)]), |_| Ok(sw.clone()), sw_label,
     ).unwrap_err();
     assert!(matches!(err, PickError::NoHardwareAdapter(_)), "got {err:?}");
     let (picked, reason, _) = pick_sel(
-        None, AppSelector::Callback(&pick_sw), None, None,
+        None, None, AppSelector::Callback(&pick_sw), None, None,
         None, Vec::new, false, false, false, mk_enum(true, true), |_| Err("no request".into()), sw_label,
     ).unwrap();
     assert_eq!((picked.name.as_str(), reason), ("llvmpipe", Reason::AppAdapter));
+
+    // Invalid (OOB) or software selector fallback with explicit or default power preference must
+    // return NoHardwareAdapter without calling request() when only software adapters exist.
+    for power in [Some(HighPerformance), Some(LowPower), None] {
+        for sel in [AppSelector::Preselected(Some(99)), AppSelector::Preselected(Some(0)), AppSelector::Callback(&pick_oob), AppSelector::Callback(&pick_sw)] {
+            let err = pick_sel(
+                None, None, sel, power, None, None, Vec::new, false, true, true,
+                || (vec![sw.clone()], vec![(sw.clone(), true)]),
+                |_| panic!("request() must not run for software-only fallback under hardware_only"),
+                sw_label,
+            ).unwrap_err();
+            assert!(matches!(err, PickError::NoHardwareAdapter(_)), "power={power:?} got {err:?}");
+        }
+    }
+}
+
+#[test]
+fn hybrid_kepler_nvk_prefers_healthy_igpu_and_honors_pin_and_forced_gpu() {
+    use super::{PickError, Reason, is_auto_deferred_info, pick_with_requirement};
+    use crate::Backend::Vulkan;
+    use crate::DeviceType::{Cpu, DiscreteGpu, IntegratedGpu};
+    use crate::PowerPreference::{HighPerformance, None as NoPref};
+    use crate::fallback::pick_best_adapter;
+
+    let kepler = crate::AdapterInfo {
+        vendor: 0x10DE, device: 0x0FC6, device_pci_bus_id: "0000:01:00.0".into(), driver: "Vulkan".into(),
+        ..info("NVIDIA GeForce GTX 650 (NVK GK107)", Vulkan, DiscreteGpu)
+    };
+    let intel = crate::AdapterInfo {
+        vendor: 0x8086, device: 0x9A49, device_pci_bus_id: "0000:00:02.0".into(), driver: "Vulkan".into(),
+        ..info("Intel Iris Xe", Vulkan, IntegratedGpu)
+    };
+    let sw = info("llvmpipe", Vulkan, Cpu);
+    let defer_label = |a: &crate::AdapterInfo| is_auto_deferred_info(a).then(|| a.name.clone());
+
+    // Ranking puts healthy Intel ahead of Kepler NVK even when Kepler is first or HighPerformance;
+    // when paired only with software, Kepler NVK still ranks ahead of llvmpipe.
+    let hybrid = [(kepler.clone(), true), (intel.clone(), true)];
+    assert_eq!(pick_best_adapter(HighPerformance, &hybrid), Some(1));
+    assert_eq!(pick_best_adapter(NoPref, &hybrid), Some(1));
+    assert_eq!(pick_best_adapter(NoPref, &[(sw.clone(), true), (kepler.clone(), true)]), Some(1));
+
+    let mk_hybrid = || (vec![kepler.clone(), intel.clone()], vec![(kepler.clone(), true), (intel.clone(), true)]);
+    // Compositor on Kepler, HighPerformance, or primary display on Kepler all select Intel under hardware_only.
+    let (picked, reason, _) = pick_with_requirement(
+        None, None, None, Some("0000:01:00.0"), Vec::new, true, true, true, mk_hybrid, |_| Ok(kepler.clone()), defer_label,
+    ).unwrap();
+    assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::LowPower));
+    let (picked, reason, _) = pick_with_requirement(
+        None, Some(HighPerformance), None, None, Vec::new, false, true, true, mk_hybrid, |_| Ok(kepler.clone()), defer_label,
+    ).unwrap();
+    assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::EnvPower));
+    let (picked, reason, _) = pick_with_requirement(
+        None, None, None, None, || vec![(0x10DE, 0x0FC6), (0x8086, 0x9A49)], true, true, true, mk_hybrid, |_| Err("display".into()), defer_label,
+    ).unwrap();
+    assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::Display));
+
+    // Only Kepler NVK + software -> NoHardwareAdapter under hardware_only; allowed when !hardware_only or pinned.
+    let mk_kepler_only = || (vec![kepler.clone(), sw.clone()], vec![(kepler.clone(), true), (sw.clone(), true)]);
+    let err = pick_with_requirement(None, None, None, None, Vec::new, false, true, true, mk_kepler_only, |_| Ok(kepler.clone()), defer_label).unwrap_err();
+    assert!(matches!(err, PickError::NoHardwareAdapter(_)), "got {err:?}");
+    let (picked, reason, _) = pick_with_requirement(None, None, None, None, Vec::new, false, true, false, mk_kepler_only, |_| Ok(kepler.clone()), defer_label).unwrap();
+    assert_eq!((picked.name.as_str(), reason), (kepler.name.as_str(), Reason::LowPower));
+    let (picked, reason, _) = pick_with_requirement(Some("GTX 650"), None, None, None, Vec::new, false, true, true, mk_hybrid, |_| Err("pinned".into()), defer_label).unwrap();
+    assert_eq!((picked.name.as_str(), reason), (kepler.name.as_str(), Reason::EnvName));
+
+    // WGPU_POWER_PREF=none with a DeviceType::Other software adapter (e.g. misclassified lavapipe)
+    // listed first still selects healthy Intel hardware under hardware_only.
+    let other_sw = crate::AdapterInfo { driver: "lavapipe".into(), ..info("Mesa CPU", Vulkan, crate::DeviceType::Other) };
+    let mk_sw_intel = || (vec![other_sw.clone(), intel.clone()], vec![(other_sw.clone(), true), (intel.clone(), true)]);
+    assert_eq!(pick_best_adapter(NoPref, &[(other_sw.clone(), true), (intel.clone(), true)]), Some(1));
+    assert_eq!(pick_best_adapter(NoPref, &[(other_sw.clone(), true), (kepler.clone(), true)]), Some(1));
+    let (picked, reason, _) = pick_with_requirement(
+        None, Some(NoPref), None, None, Vec::new, false, true, true, mk_sw_intel, |_| Ok(other_sw.clone()), defer_label,
+    ).unwrap();
+    assert_eq!((picked.name.as_str(), reason), ("Intel Iris Xe", Reason::EnvPower));
+}
+
+#[test]
+fn pick_error_from_request_separates_probe_failure_from_not_found() {
+    use super::PickError;
+    let probe = crate::RequestAdapterError::ProbeFailed { backend: crate::Backend::Vulkan, message: "oom".into() };
+    assert!(matches!(PickError::from_request(probe), PickError::ProbeFailed(ref m) if m.contains("oom")));
+    let nf = crate::RequestAdapterError::NotFound {
+        active_backends: crate::Backends::empty(), requested_backends: crate::Backends::VULKAN,
+        supported_backends: crate::Backends::VULKAN, no_fallback_backends: crate::Backends::empty(),
+        no_adapter_backends: crate::Backends::VULKAN, incompatible_surface_backends: crate::Backends::empty(),
+    };
+    assert!(matches!(PickError::from_request(nf), PickError::Unavailable(_)));
+    assert!(matches!(PickError::from_request(crate::RequestAdapterError::EnvNotSet), PickError::Unavailable(_)));
 }

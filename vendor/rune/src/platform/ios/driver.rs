@@ -31,7 +31,7 @@ use super::edit_actions::EditAction;
 use super::keys::MappedKey;
 use super::lifecycle;
 use super::picker::{self, IosModalPick};
-use super::text::session::{self as text_session, SessionSnapshot};
+use super::text::session::{self as text_session, ActiveSession, SessionSnapshot};
 
 #[inline]
 fn effective_dark(scheme: ColorScheme, system_dark: bool) -> bool {
@@ -57,6 +57,7 @@ pub(super) struct BoxedApp {
     pending_observability: Option<WindowObservability>,
     pub(super) color_scheme: ColorScheme,
     surface_config: super::host::IosSurfaceConfig,
+    prewarm_shaders: Vec<crate::ShaderSpec>,
     on_window: Option<crate::app::OnWindow>,
     on_window_released: Option<crate::app::OnWindow>,
     pub(super) on_ready: Option<crate::app::OnWindow>,
@@ -109,6 +110,7 @@ impl BoxedApp {
             wide_color_blend: prepared.wide_color_blend,
             wide_color_depth: prepared.wide_color_depth,
             frame_latency: prepared.frame_latency,
+            prewarm_effects: prepared.prewarm_effects,
         };
         let handle = {
             let h = WindowHandle::new(&prepared.window_key);
@@ -123,6 +125,7 @@ impl BoxedApp {
             host: None,
             color_scheme: prepared.color_scheme,
             surface_config,
+            prewarm_shaders: prepared.prewarm_shaders,
             on_window: prepared.on_window,
             on_window_released: prepared.on_window_released,
             on_ready: prepared.on_ready,
@@ -292,6 +295,8 @@ impl IosApp for BoxedApp {
         dark: bool,
         safe_area: [f32; 4],
         keyboard_inset: f32,
+        visible: bool,
+        active: bool,
         wake: Waker,
     ) -> Result<(), String> {
         self.system_dark = dark;
@@ -304,9 +309,9 @@ impl IosApp for BoxedApp {
                 res = unsafe { host.attach_core_animation_layer(rt, layer, viewport, scale) };
             });
             res?;
-            self.state.set_live_visible(true);
-            self.state.window_focus(true);
-            self.state.shared_set_visible(true);
+            self.state.set_live_visible(visible);
+            self.state.window_focus(active);
+            self.state.shared_set_visible(visible);
             self.apply_env(scale);
             return Ok(());
         }
@@ -331,6 +336,7 @@ impl IosApp for BoxedApp {
                 self.surface_config.frame_latency,
             )
         }?;
+        host.set_prewarm(self.surface_config.prewarm_effects, &self.prewarm_shaders);
         host.enable_system_clipboard();
         if let Some(observability) = self.pending_observability.take() {
             host.set_observability(observability, Some(self.handle.key()));
@@ -354,10 +360,10 @@ impl IosApp for BoxedApp {
             picker::enable_host_file_dialogs(rt);
             rt.host.share_sheets = true;
         }
-        self.state.set_live_visible(true);
-        self.state.window_focus(true);
+        self.state.set_live_visible(visible);
+        self.state.window_focus(active);
         self.host = Some(host);
-        self.state.shared_set_visible(true);
+        self.state.shared_set_visible(visible);
         self.apply_env(scale);
         self.announce_created();
         if let Some(menus) = &mut self.menus {
@@ -586,7 +592,8 @@ impl IosApp for BoxedApp {
     fn has_open_text_menu(&self) -> bool { self.state.core().is_some_and(|rt| rt.front_is_text_menu()) }
     fn open_selection_text_menu(&mut self) -> bool { let mut opened = false; self.state.with_driver(&mut |c, a| opened = c.open_selection_text_menu(a)); opened }
     fn resolve_text_menu(&mut self, picked: Option<&str>) { if self.state.core().is_some() { let _ = self.state.resolve_popup(picked); self.flush_clipboard(); } }
-    fn sample_text_session(&mut self) -> Option<SessionSnapshot> { Some(text_session::sample_runtime(self.state.core_mut()?)) }
+    fn sample_text_session(&mut self, previous: Option<&ActiveSession>) -> Option<SessionSnapshot> { Some(text_session::sample_runtime_for(self.state.core_mut()?, previous)) }
+    fn rebind_text_session(&self, sessions: &text_session::SessionManager, id: text_session::SessionId) { if let Some(rt) = self.state.core() { sessions.rebind_active_from(id, rt); } }
     fn queue_keyboard_edit(&mut self, target: KeyboardTarget, edit: KeyboardEdit) { if let Some(rt) = self.state.core_mut() { rt.queue_keyboard_edit(target, edit); } }
     fn queue_keyboard_closed(&mut self, target: KeyboardTarget) { if let Some(rt) = self.state.core_mut() { rt.queue_keyboard_closed(target); } }
 

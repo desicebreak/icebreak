@@ -1,121 +1,217 @@
---- a/crates/rune-gpu/src/vulkan/instance.rs
-+++ b/crates/rune-gpu/src/vulkan/instance.rs
-@@ -627,6 +627,9 @@
-             features |= Features::TIMESTAMP_QUERY | Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
-         }
-         features |= Features::PIPELINE_CACHE;
-+        // Icebreak: NV12/P010 for decoded video, which Rune asked for but never offered.
-+        features |= biplanar_video_features(&instance.raw, physical_device, device_api_version);
-+        features |= norm16_features(&instance.raw, physical_device, device_api_version);
- 
-         Ok(Some(Self {
-             instance,
-@@ -788,3 +791,71 @@
-     exts
- }
- 
-+
-+/// Icebreak: `TEXTURE_FORMAT_NV12` / `TEXTURE_FORMAT_P010` when `physical` has sampler YCbCr conversion
-+/// (core 1.1) and samples and copies the biplanar format with optimal tiling, as Linux dmabuf
-+/// imports of decoded video (`native_surface::linux`) need.
-+fn biplanar_video_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
-+    let mut features = Features::empty();
-+    if api < vk::API_VERSION_1_1 {
-+        return features;
-+    }
-+    let mut ycbcr = vk::PhysicalDeviceSamplerYcbcrConversionFeatures::default();
-+    let mut f2 = vk::PhysicalDeviceFeatures2::default();
-+    // SAFETY: core 1.1 query on a live physical device; the chained struct outlives the call.
-+    unsafe {
-+        vk::push_next(&mut f2, &mut ycbcr);
-+        raw.get_physical_device_features2(physical, &mut f2);
-+    }
-+    if ycbcr.sampler_ycbcr_conversion != vk::TRUE {
-+        return features;
-+    }
-+    let usable = |format| {
-+        let mut props = vk::FormatProperties2::default();
-+        // SAFETY: core 1.1 read-only query on a live physical device.
-+        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
-+        props.format_properties.optimal_tiling_features.contains(
-+            vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::TRANSFER_SRC,
-+        )
-+    };
-+    if usable(vk::Format::G8_B8R8_2PLANE_420_UNORM) {
-+        features |= Features::TEXTURE_FORMAT_NV12;
-+    }
-+    if usable(vk::Format::G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16) {
-+        features |= Features::TEXTURE_FORMAT_P010;
-+    }
-+    features
-+}
-+
-+/// Icebreak: `TEXTURE_FORMAT_16BIT_NORM` when `physical` samples, filters and copies every 16-bit
-+/// normalised format with optimal tiling. A P010 import copies its planes into `R16Unorm` and
-+/// `Rg16Unorm` textures.
-+fn norm16_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
-+    if api < vk::API_VERSION_1_1 {
-+        return Features::empty();
-+    }
-+    let usable = [
-+        vk::Format::R16_UNORM,
-+        vk::Format::R16_SNORM,
-+        vk::Format::R16G16_UNORM,
-+        vk::Format::R16G16_SNORM,
-+        vk::Format::R16G16B16A16_UNORM,
-+        vk::Format::R16G16B16A16_SNORM,
-+    ]
-+    .into_iter()
-+    .all(|format| {
-+        let mut props = vk::FormatProperties2::default();
-+        // SAFETY: core 1.1 read-only query on a live physical device.
-+        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
-+        props.format_properties.optimal_tiling_features.contains(
-+            vk::FormatFeatureFlags::SAMPLED_IMAGE
-+                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR
-+                | vk::FormatFeatureFlags::TRANSFER_SRC,
-+        )
-+    });
-+    if usable {
-+        Features::TEXTURE_FORMAT_16BIT_NORM
-+    } else {
-+        Features::empty()
-+    }
-+}
---- a/crates/rune-gpu/src/vulkan/query.rs
-+++ b/crates/rune-gpu/src/vulkan/query.rs
-@@ -257,7 +257,11 @@
-         if src.sample_count() != dst.sample_count() {
-             return Err(VulkanError::InvalidArgument("copy_texture_to_texture sample counts differ"));
-         }
--        if src.format().remove_srgb_suffix() != dst.format().remove_srgb_suffix() {
-+        // Icebreak: a plane of a multi-planar format (NV12's luma or chroma) copies as that plane's own
-+        // format, as `vkCmdCopyImage` allows (`VK_IMAGE_ASPECT_PLANE_n_BIT`).
-+        let src_format = src.format().aspect_specific_format(src_aspect).unwrap_or(src.format());
-+        let dst_format = dst.format().aspect_specific_format(dst_aspect).unwrap_or(dst.format());
-+        if src_format.remove_srgb_suffix() != dst_format.remove_srgb_suffix() {
-             return Err(VulkanError::InvalidArgument("copy_texture_to_texture formats are incompatible"));
-         }
-         if src_mip >= src.mip_level_count() || dst_mip >= dst.mip_level_count() {
-@@ -266,7 +270,7 @@
-         if extent.width == 0 || extent.height == 0 || extent.depth_or_array_layers == 0 {
-             return Ok(());
-         }
--        let (bw, bh) = src.format().block_dimensions();
-+        let (bw, bh) = src_format.block_dimensions();
-         if !src_origin.x.is_multiple_of(bw)
-             || !src_origin.y.is_multiple_of(bh)
-             || !dst_origin.x.is_multiple_of(bw)
---- a/crates/rune-gpu/src/dx12/device/mod.rs
-+++ b/crates/rune-gpu/src/dx12/device/mod.rs
-@@ -257,6 +257,10 @@
+diff --git a/crates/rune-gpu/src/dx12/device/adapter.rs b/crates/rune-gpu/src/dx12/device/adapter.rs
+index 128b7e317b..e3807c13e1 100644
+--- a/crates/rune-gpu/src/dx12/device/adapter.rs
++++ b/crates/rune-gpu/src/dx12/device/adapter.rs
+@@ -412,7 +412,10 @@ impl Dx12Adapter {
              | types::Features::TEXTURE_COMPRESSION_BC
              | types::Features::TIMESTAMP_QUERY
-             | types::Features::IMMEDIATES
-+            // Icebreak: P010 video is imported as R16Unorm and Rg16Unorm
-+            // planes, which every Direct3D 12 device (feature level 11 and
-+            // up) samples and filters.
-+            | types::Features::TEXTURE_FORMAT_16BIT_NORM
-     }
+             | types::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS
+-            | types::Features::IMMEDIATES;
++            | types::Features::IMMEDIATES
++            // Icebreak: P010 video is imported as R16Unorm and Rg16Unorm planes, which every
++            // Direct3D 12 device (feature level 11 and up) samples and filters.
++            | types::Features::TEXTURE_FORMAT_16BIT_NORM;
+         if !self.is_software
+             && supports_d3d12_pipeline_library_driver(
+                 self.desc.VendorId,
+diff --git a/crates/rune-gpu/src/vulkan/command.rs b/crates/rune-gpu/src/vulkan/command.rs
+index da713109a7..775e98263d 100644
+--- a/crates/rune-gpu/src/vulkan/command.rs
++++ b/crates/rune-gpu/src/vulkan/command.rs
+@@ -86,7 +86,8 @@ impl VulkanCommandPool {
+         let commands = core::mem::take(&mut self.current_submission_commands);
+         let trim_effect = self.pool_trim.step(PoolTrimEvent::Reset { commands });
+         self.free.append(&mut self.discarded);
+-        let has_unused = !self.free.is_empty();
++        // Icebreak: reset and reuse the pool unless unused buffers exceed a high-water mark.
++        let has_unused = self.free.len() > 32;
+         let should_reclaim = has_unused || trim_effect == PoolTrimEffect::RecreatePool;
  
-     #[must_use]
+         if should_reclaim {
+diff --git a/crates/rune-gpu/src/vulkan/command_query_tests.rs b/crates/rune-gpu/src/vulkan/command_query_tests.rs
+index dc14708167..8225604740 100644
+--- a/crates/rune-gpu/src/vulkan/command_query_tests.rs
++++ b/crates/rune-gpu/src/vulkan/command_query_tests.rs
+@@ -870,13 +870,14 @@ fn command_pool_recreate_failure_falls_back_to_trim_and_keeps_retry_state() {
+     // Discard (`has_unused`) recreate failure: free unused buffers, reset, and trim fallback once.
+     let mut discarded_pool = dummy_command_pool(3, 1);
+     let dlog = RefCell::new(PoolResetLog::default());
+-    discarded_pool.discarded.push(cb);
++    // Icebreak: more unused buffers than a reset keeps.
++    discarded_pool.discarded.extend([cb; 33]);
+     reset_pool_recorded(&mut discarded_pool, &dlog, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
+     {
+         let dlog = dlog.borrow();
+         assert_eq!(dlog.created_infos, vec![(1, vk::CommandPoolCreateFlags::TRANSIENT)]);
+         assert!(dlog.destroyed_pools.is_empty());
+-        assert_eq!(dlog.freed_bufs, vec![cb]);
++        assert_eq!(dlog.freed_bufs, vec![cb; 33]);
+         assert_eq!(dlog.resets, 1);
+         assert_eq!(dlog.trimmed_pools, vec![vk::CommandPool::from_raw(3)]);
+     }
+@@ -896,14 +897,14 @@ fn command_pool_recreate_failure_falls_back_to_trim_and_keeps_retry_state() {
+     let mut armed_pool = dummy_command_pool(7, 1);
+     let alog = RefCell::new(PoolResetLog::default());
+     armed_pool.pool_trim = PoolTrimState::Armed { peak };
+-    armed_pool.discarded.push(cb);
++    armed_pool.discarded.extend([cb; 33]);
+     armed_pool.current_submission_commands = 1;
+     reset_pool_recorded(&mut armed_pool, &alog, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
+     {
+         let alog = alog.borrow();
+         assert_eq!(alog.created_infos, vec![(1, vk::CommandPoolCreateFlags::TRANSIENT)]);
+         assert!(alog.destroyed_pools.is_empty());
+-        assert_eq!(alog.freed_bufs, vec![cb]);
++        assert_eq!(alog.freed_bufs, vec![cb; 33]);
+         assert_eq!(alog.resets, 1);
+         assert_eq!(alog.trimmed_pools, vec![vk::CommandPool::from_raw(7)]);
+     }
+@@ -911,10 +912,10 @@ fn command_pool_recreate_failure_falls_back_to_trim_and_keeps_retry_state() {
+     assert!(armed_pool.free.is_empty() && armed_pool.discarded.is_empty() && armed_pool.submitted.is_empty());
+     assert_eq!(armed_pool.pool_trim, PoolTrimState::Armed { peak });
+ 
+-    armed_pool.discarded.push(cb);
++    armed_pool.discarded.extend([cb; 33]);
+     armed_pool.current_submission_commands = peak;
+     reset_pool_recorded(&mut armed_pool, &alog, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
+-    assert_eq!(alog.borrow().freed_bufs, vec![cb, cb]);
++    assert_eq!(alog.borrow().freed_bufs, vec![cb; 66]);
+     assert_eq!(alog.borrow().resets, 2);
+     assert_eq!(alog.borrow().trimmed_pools, vec![vk::CommandPool::from_raw(7), vk::CommandPool::from_raw(7)]);
+     assert_eq!(armed_pool.pool_trim, PoolTrimState::Armed { peak });
+@@ -929,6 +930,12 @@ fn command_pool_discard_recreates_and_destroys_old_pool_without_trimming() {
+     let cb = vk::CommandBuffer::from_raw(13);
+     let log = RefCell::new(PoolResetLog::default());
+ 
++    // Icebreak: up to 32 unused buffers are kept, in the pool they came from.
++    pool.discarded.extend([cb; 32]);
++    reset_pool_recorded(&mut pool, &log, Ok(vk::CommandPool::from_raw(6)));
++    assert_eq!((pool.raw, pool.free.len()), (vk::CommandPool::from_raw(5), 32));
++    assert_eq!(log.borrow().resets, 1);
++    log.replace(PoolResetLog::default());
+     pool.discarded.push(cb);
+     reset_pool_recorded(&mut pool, &log, Ok(vk::CommandPool::from_raw(6)));
+ 
+diff --git a/crates/rune-gpu/src/vulkan/copy_check.rs b/crates/rune-gpu/src/vulkan/copy_check.rs
+index 4f948a8f50..6a9dab0fba 100644
+--- a/crates/rune-gpu/src/vulkan/copy_check.rs
++++ b/crates/rune-gpu/src/vulkan/copy_check.rs
+@@ -280,7 +280,7 @@ pub(crate) fn validate_img_copy_aspects(
+     src_aspect: TextureAspect,
+     dst_format: TextureFormat,
+     dst_aspect: TextureAspect,
+-) -> Result<vk::ImageAspectFlags, VulkanError> {
++) -> Result<(vk::ImageAspectFlags, vk::ImageAspectFlags), VulkanError> {
+     if src_format.aspect_specific_format(src_aspect).is_none() {
+         return Err(VulkanError::InvalidArgument(
+             "copy_texture_to_texture source aspect is invalid for texture format",
+@@ -293,12 +293,22 @@ pub(crate) fn validate_img_copy_aspects(
+     }
+     let src_mask = texture_aspect_flags(src_format, src_aspect);
+     let dst_mask = texture_aspect_flags(dst_format, dst_aspect);
+-    if src_mask != dst_mask {
++    // Icebreak: a plane pairs with a single-plane format's colour (`VUID-vkCmdCopyImage-srcImage-01551`).
++    let planar = src_format.is_multi_planar_format() != dst_format.is_multi_planar_format();
++    if src_mask != dst_mask && !planar {
+         return Err(VulkanError::InvalidArgument(
+             "copy_texture_to_texture source and destination aspect masks must match",
+         ));
+     }
+-    Ok(src_mask)
++    Ok((src_mask, dst_mask))
++}
++
++/// Icebreak: the format `aspect` of `format` copies as, when `format` has several planes.
++fn copied_format(format: TextureFormat, aspect: TextureAspect) -> TextureFormat {
++    if !format.is_multi_planar_format() {
++        return format;
++    }
++    format.aspect_specific_format(aspect).unwrap_or(format)
+ }
+ 
+ /// Validates a texture-to-texture copy (`vkCmdCopyImage`) and builds its `vk::ImageCopy` region.
+@@ -331,17 +341,22 @@ pub(crate) fn build_img_copy_checked(
+     if src.sample_count != dst.sample_count {
+         return Err(VulkanError::InvalidArgument("copy_texture_to_texture sample counts differ"));
+     }
+-    if src.format.remove_srgb_suffix() != dst.format.remove_srgb_suffix() {
++    // Icebreak: a plane of a multi-planar format (NV12's luma or chroma) copies as that plane's own
++    // format, as `vkCmdCopyImage` allows (`VK_IMAGE_ASPECT_PLANE_n_BIT`).
++    let src_format = copied_format(src.format, src_aspect);
++    let dst_format = copied_format(dst.format, dst_aspect);
++    if src_format.remove_srgb_suffix() != dst_format.remove_srgb_suffix() {
+         return Err(VulkanError::InvalidArgument("copy_texture_to_texture formats are incompatible"));
+     }
+-    let aspect_mask = validate_img_copy_aspects(src.format, src_aspect, dst.format, dst_aspect)?;
++    let (src_mask, dst_mask) =
++        validate_img_copy_aspects(src.format, src_aspect, dst.format, dst_aspect)?;
+     if src_mip >= src.mip_level_count || dst_mip >= dst.mip_level_count {
+         return Err(VulkanError::InvalidArgument("copy mip_level out of bounds"));
+     }
+     if extent.width == 0 || extent.height == 0 || extent.depth_or_array_layers == 0 {
+         return Ok(None);
+     }
+-    let (bw, bh) = src.format.block_dimensions();
++    let (bw, bh) = src_format.block_dimensions();
+     if !src_origin.x.is_multiple_of(bw)
+         || !src_origin.y.is_multiple_of(bh)
+         || !dst_origin.x.is_multiple_of(bw)
+@@ -385,7 +400,7 @@ pub(crate) fn build_img_copy_checked(
+     let dst_layer_count = if dst_is_3d { 1 } else { slices };
+     Ok(Some(vk::ImageCopy {
+         src_subresource: vk::ImageSubresourceLayers {
+-            aspect_mask,
++            aspect_mask: src_mask,
+             mip_level: src_mip,
+             base_array_layer: src_base_layer,
+             layer_count: src_layer_count,
+@@ -396,7 +411,7 @@ pub(crate) fn build_img_copy_checked(
+             z: if src_is_3d { offset_i32(src_origin.z)? } else { 0 },
+         },
+         dst_subresource: vk::ImageSubresourceLayers {
+-            aspect_mask,
++            aspect_mask: dst_mask,
+             mip_level: dst_mip,
+             base_array_layer: dst_base_layer,
+             layer_count: dst_layer_count,
+@@ -921,4 +936,40 @@ mod tests {
+             }
+         }
+     }
++
++    /// Icebreak: a DMA-BUF import copies NV12's planes into R8 and RG8 textures.
++    #[test]
++    fn a_plane_copies_into_its_own_format() {
++        let meta = |format, width, height| CopyTextureMeta {
++            format,
++            dimension: TextureDimension::D2,
++            size: Extent3d { width, height, depth_or_array_layers: 1 },
++            mip_level_count: 1,
++            array_layer_count: 1,
++            sample_count: 1,
++        };
++        let copy = |aspect, format, width, height| {
++            build_img_copy_checked(
++                meta(TextureFormat::NV12, 64, 32),
++                TextureUsages::COPY_SRC,
++                0,
++                Origin3d::ZERO,
++                aspect,
++                meta(format, width, height),
++                TextureUsages::COPY_DST,
++                0,
++                Origin3d::ZERO,
++                TextureAspect::All,
++                Extent3d { width, height, depth_or_array_layers: 1 },
++                false,
++            )
++        };
++        let luma = copy(TextureAspect::Plane0, TextureFormat::R8Unorm, 64, 32).unwrap().unwrap();
++        assert_eq!(luma.src_subresource.aspect_mask, vk::ImageAspectFlags::PLANE_0);
++        assert_eq!(luma.dst_subresource.aspect_mask, vk::ImageAspectFlags::COLOR);
++        let chroma = copy(TextureAspect::Plane1, TextureFormat::Rg8Unorm, 32, 16).unwrap().unwrap();
++        assert_eq!(chroma.src_subresource.aspect_mask, vk::ImageAspectFlags::PLANE_1);
++        assert_eq!(chroma.dst_subresource.aspect_mask, vk::ImageAspectFlags::COLOR);
++        assert!(copy(TextureAspect::Plane1, TextureFormat::R8Unorm, 32, 16).is_err());
++    }
+ }

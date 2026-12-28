@@ -3,6 +3,8 @@
 //! `platform/web.rs`, which only builds on `wasm32`, so the tests run headless.
 #![cfg_attr(not(test), allow(dead_code))]
 
+#[cfg(any(all(target_arch = "wasm32", target_os = "unknown"), test))]
+pub(crate) mod a11y_split;
 pub(crate) mod canvas;
 pub(crate) mod click_through;
 pub(crate) mod cpu_canvas;
@@ -27,7 +29,6 @@ pub(crate) mod runtime_start;
 pub(crate) mod startup;
 pub(crate) mod touch_selection;
 pub(crate) mod viewport_keyboard;
-pub(crate) mod wasm_worker;
 
 #[allow(unused_imports)]
 pub(crate) use runtime_start::*;
@@ -35,9 +36,11 @@ pub(crate) use runtime_start::*;
 pub(crate) use startup::{
     CONFIGURE_MAX_FAILURES, CONFIGURE_RETRY_BASE, GPU_START_QUIET, GPU_START_QUIET_LIMIT,
     GpuStartPhase, GpuStartup, GpuStartupEffect, GpuStartupEvent, SurfaceHealth,
-    SurfaceHealthEffect, SurfaceHealthEvent, WebResizeSurfaceAction, gpu_reveal_needs_redraw,
-    initial_web_suspended, needs_ready_yield, plan_web_surface_resize,
-    should_unconfigure_web_surface, web_surface_covered,
+    SurfaceHealthEffect, SurfaceHealthEvent, WebResizeSurfaceAction, WebStartupWake,
+    gpu_reveal_needs_redraw, gpu_reveal_needs_redraw_for, initial_web_suspended, needs_ready_yield,
+    plan_web_surface_resize,
+    should_report_surface_loss, should_unconfigure_web_surface, web_startup_wake,
+    web_surface_covered,
 };
 
 /// The canvas's size in device pixels. `css` is the canvas's CSS box and `reported` what winit
@@ -467,6 +470,22 @@ pub(crate) fn web_miss_action(missed: crate::window::Missed) -> WebMissAction {
     }
 }
 
+/// Whether `WebFrameHost::on_missed` may suppress a fatal acquisition miss
+/// (`Missed::Unconfigured`) before Frame 0.
+///
+/// Suppresses only when `!presented`, the canvas is currently covered, and a recovery path is
+/// already scheduled (intentionally unconfigured until reveal, waiting on a configure retry timer,
+/// device lost, or `ContextLost` awaiting restore). Leaves unrecoverable pre-Frame-0 misses active
+/// so startup never stalls silently.
+#[inline]
+pub(crate) const fn should_suppress_fatal_web_miss(
+    presented: bool,
+    covered: bool,
+    recovery_scheduled: bool,
+) -> bool {
+    !presented && covered && recovery_scheduled
+}
+
 /// Whether `WebFrameHost::post_step_check` should drop the acquired drawable and reblend.
 ///
 /// Skips re-acquiring when this frame already tried reblending for `rt_srgb` (for example on a
@@ -673,6 +692,42 @@ pub(crate) fn web_autoscroll_enabled_from_hint(hint: &str) -> bool {
     let ua = parts.next().unwrap_or("");
     let mobile = parts.next().unwrap_or("") == "1";
     web_autoscroll_enabled(uad, plat, ua, mobile)
+}
+
+/// Fallback CSS pixels per `WheelEvent.DOM_DELTA_LINE` unit when browser layout measurement is
+/// unavailable (matches a default 16 px `line-height: normal` line, ~19–20 CSS px).
+pub(crate) const WEB_WHEEL_LINE_DEFAULT: f32 = 20.0;
+pub(crate) const WEB_WHEEL_LINE_MIN: f32 = 8.0;
+pub(crate) const WEB_WHEEL_LINE_MAX: f32 = 128.0;
+
+/// Sanitizes a measured browser CSS line height for `DOM_DELTA_LINE` scaling: non-finite or
+/// non-positive readings fall back to [`WEB_WHEEL_LINE_DEFAULT`]; positive finite readings clamp
+/// to `[WEB_WHEEL_LINE_MIN, WEB_WHEEL_LINE_MAX]`.
+pub(crate) fn sanitize_web_wheel_line(measured_px: f32) -> f32 {
+    if measured_px.is_finite() && measured_px > 0.0 {
+        measured_px.clamp(WEB_WHEEL_LINE_MIN, WEB_WHEEL_LINE_MAX)
+    } else {
+        WEB_WHEEL_LINE_DEFAULT
+    }
+}
+
+/// Resolves CSS pixels per `DOM_DELTA_LINE` unit. Explicit `App::wheel_line` overrides win without
+/// touching the DOM; `DOM_DELTA_PIXEL` events (`!is_line`) return [`WEB_WHEEL_LINE_DEFAULT`]
+/// without measuring; `DOM_DELTA_LINE` lazily measures and caches the sanitized browser line
+/// height until `cache` is cleared (e.g. on root `text_scale` change).
+pub(crate) fn resolve_web_wheel_line(
+    explicit: Option<f32>,
+    is_line: bool,
+    cache: &mut Option<f32>,
+    measure: impl FnOnce() -> f32,
+) -> f32 {
+    if let Some(points) = explicit {
+        return points;
+    }
+    if !is_line {
+        return WEB_WHEEL_LINE_DEFAULT;
+    }
+    *cache.get_or_insert_with(|| sanitize_web_wheel_line(measure()))
 }
 
 /// Maps a browser `PointerEvent.timeStamp` (milliseconds since `timeOrigin`) onto the runtime

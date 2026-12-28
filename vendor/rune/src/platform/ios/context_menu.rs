@@ -93,6 +93,7 @@ pub(crate) enum ContextMenuNode {
     Action {
         command_id: u32,
         title: String,
+        badge: Option<String>,
         symbol: Option<String>,
         attributes: ItemAttributes,
     },
@@ -202,6 +203,7 @@ fn plan_sections(
                 current.push(ContextMenuNode::Action {
                     command_id,
                     title: item.title().to_owned(),
+                    badge: item.badge_text().map(str::to_owned),
                     symbol,
                     attributes: ItemAttributes {
                         enabled: effective_enabled,
@@ -219,7 +221,7 @@ fn plan_sections(
                 let child_sections = plan_sections(child_menu, effective_enabled, commands);
                 if !child_sections.is_empty() {
                     current.push(ContextMenuNode::Submenu {
-                        title: title.clone(),
+                        title: crate::popup_menu::format_title_with_badge(title, child_menu.badge_text()).into_owned(),
                         enabled: effective_enabled,
                         sections: child_sections,
                     });

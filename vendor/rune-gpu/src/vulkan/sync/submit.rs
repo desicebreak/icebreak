@@ -1,100 +1,41 @@
 //! Direct Vulkan queue submission (`VulkanQueue`), lazy device-local texture zero-initialization,
 //! submission-ordered layout fixups, mapped-buffer rejection, and deferred map scheduling.
 
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::Arc;
+
+use rune_alloc::{SmallBuf, SmallVec};
 
 use crate::types::{
     BufferAsyncError, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,
-    TextureDimension, TextureUsages,
+    TextureDimension,
 };
-use crate::vulkan::buffer::{
-    UploadRef, UploadSlab, UploadSliceGuard, VulkanBuffer, VulkanBufferInner,
-};
+use crate::vulkan::buffer::{UploadRef, UploadSlab, UploadSliceGuard, VulkanBuffer};
 use crate::vulkan::command::{
     SubresourceTransition, VulkanCommandBuffer, VulkanCommandEncoder,
 };
-use crate::vulkan::copy_check::{
-    CopyTextureMeta, pack_write_texture_data, plan_write_texture_upload,
-};
-use crate::vulkan::device::{
-    ImageAccessState, VulkanDeviceShared, VulkanTexture, VulkanTextureInner,
-};
+use crate::vulkan::device::{VulkanDeviceShared, VulkanTexture, VulkanTextureInner};
 use crate::vulkan::query::QueryStateOp;
 use crate::vulkan::swapchain::VulkanSurfaceTexture;
 use crate::vulkan::texture::initial_texture_layout;
 use crate::vulkan::vk_ffi as vk;
 use crate::vulkan::{
     VulkanError, check_same_device, lock_unpoison, state_for_layout, texture_aspect_flags,
-    validate_buffer_span,
 };
 
-use super::{RetainedObject, SubmitSignal, fixup, release_retained};
+use super::pending_init::{self, InitTouch, SkippedPendingInits};
+use super::pending_writes::{self, ClearPendingSerialGuard, PendingSlot, PendingWrites, WorkDoneCallback};
+use super::{RetainedObject, SubmitSignal, fixup, has_stale_swapchain_ref, release_retained_one};
+
+#[path = "external.rs"]
+mod external;
+pub use external::{VkExternalSignal, VkExternalWait, VkSubmitError};
+use external::{SubmitFailure, SyncSpec};
 
 const ZERO_INIT_STRIP_BYTES: u64 = 256 * 1024;
-const PENDING_UPLOAD_FLUSH_OPS: usize = 64;
-const PENDING_UPLOAD_FLUSH_BYTES: u64 = 4 * 1024 * 1024;
+pub(super) const INLINE_SUBMIT_SCRATCH: usize = 8;
+const INLINE_DEFERRED_CALLBACKS: usize = 4;
 
-pub(crate) type DeferredCallbacks = Vec<Box<dyn FnOnce()>>;
-
-/// Cycle-free staged host-to-GPU upload operation queued in [`PendingUploadBatch`].
-///
-/// Holds only `Weak` destination handles and an [`UploadRef`] (which holds `Arc<UploadSlab>`,
-/// never `Arc<VulkanDeviceShared>`), preventing any reference cycles on device teardown.
-enum StagedUploadOp {
-    Buffer {
-        dst: Weak<VulkanBufferInner>,
-        dst_offset: u64,
-        src: UploadRef,
-    },
-    Texture {
-        dst: Weak<VulkanTextureInner>,
-        mip_level: u32,
-        origin: Origin3d,
-        extent: Extent3d,
-        aspect: TextureAspect,
-        src: UploadRef,
-    },
-}
-
-impl StagedUploadOp {
-    #[inline]
-    fn byte_size(&self) -> u64 {
-        match self {
-            Self::Buffer { src, .. } | Self::Texture { src, .. } => src.size,
-        }
-    }
-}
-
-/// Per-device staged queue upload batch drained and prepended to the next `vkQueueSubmit`.
-#[derive(Default)]
-pub(crate) struct PendingUploadBatch {
-    ops: Vec<StagedUploadOp>,
-    staged_bytes: u64,
-}
-
-impl PendingUploadBatch {
-    #[inline]
-    pub(crate) fn is_empty(&self) -> bool {
-        self.ops.is_empty()
-    }
-
-    fn push_op(&mut self, op: StagedUploadOp, bytes: u64) -> bool {
-        self.ops.push(op);
-        self.staged_bytes = self.staged_bytes.saturating_add(bytes);
-        self.ops.len() >= PENDING_UPLOAD_FLUSH_OPS
-            || self.staged_bytes >= PENDING_UPLOAD_FLUSH_BYTES
-    }
-
-    fn take_ops(&mut self) -> Vec<StagedUploadOp> {
-        self.staged_bytes = 0;
-        core::mem::take(&mut self.ops)
-    }
-
-    pub(crate) fn discard_all(&mut self) {
-        self.ops.clear();
-        self.staged_bytes = 0;
-    }
-}
+pub(crate) type DeferredCallbacks = SmallBuf<Box<dyn FnOnce()>, INLINE_DEFERRED_CALLBACKS>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct VulkanQueueWait {
@@ -106,21 +47,29 @@ pub struct VulkanQueueWait {
 #[derive(Clone)]
 pub struct VulkanQueue {
     pub(crate) shared: Arc<VulkanDeviceShared>,
-    pending_waits: Arc<Mutex<Vec<VulkanQueueWait>>>,
+    pending_writes: Option<Arc<PendingWrites>>,
+}
+
+impl Drop for VulkanQueue {
+    fn drop(&mut self) { pending_writes::drop_queue_pending(&self.shared, &mut self.pending_writes); }
 }
 
 impl VulkanQueue {
     pub(crate) fn new(shared: Arc<VulkanDeviceShared>) -> Self {
-        Self {
-            shared,
-            pending_waits: Arc::new(Mutex::new(Vec::new())),
-        }
+        super::trim::register_device(&shared);
+        let pending_writes = Some(shared.pending_writes.attach());
+        Self { shared, pending_writes }
+    }
+
+    #[inline]
+    fn pending(&self) -> &PendingWrites {
+        self.pending_writes.as_deref().expect("VulkanQueue pending writes active before Drop")
     }
 
     /// Stages an external binary or timeline `VkSemaphore` wait (e.g. `vk_sync_fd.rs` `SYNC_FD`)
-    /// consumed by the next submission.
+    /// consumed by the next submission (including automatic pending-write flushes).
     pub fn queue_add_wait_semaphore(&self, semaphore: vk::Semaphore, value: Option<u64>, stage_mask: vk::PipelineStageFlags) {
-        lock_unpoison(&self.pending_waits).push(VulkanQueueWait { semaphore, value, stage_mask });
+        self.shared.pending_writes.push_wait(VulkanQueueWait { semaphore, value, stage_mask });
     }
 
     /// Alias matching the unified Vulkan interop API.
@@ -138,132 +87,8 @@ impl VulkanQueue {
         self.shared.upload_ring.alloc_slice(&self.shared.raw, &self.shared.allocator, size, align)
     }
 
-    /// Stages an already-populated [`UploadRef`] buffer write into `pending_uploads`, flushing
-    /// automatically when batch thresholds are exceeded.
-    pub(crate) fn stage_write_upload_to_buffer(
-        &self,
-        buffer: &VulkanBuffer,
-        offset: u64,
-        uref: UploadRef,
-    ) -> Result<(), VulkanError> {
-        check_same_device(&self.shared, &buffer.inner.shared)?;
-        validate_buffer_span(buffer.size(), offset, uref.size)?;
-        if buffer.inner.is_mapped_or_pending_fast() {
-            return Err(VulkanError::BufferMapped);
-        }
-        if uref.size == 0 {
-            return Ok(());
-        }
-        let bytes = uref.size;
-        let should_flush = lock_unpoison(&self.shared.pending_uploads).push_op(
-            StagedUploadOp::Buffer {
-                dst: Arc::downgrade(&buffer.inner),
-                dst_offset: offset,
-                src: uref,
-            },
-            bytes,
-        );
-        if should_flush {
-            let _ = self.flush_pending_uploads()?;
-        }
-        Ok(())
-    }
-
-    /// Stages a buffer write into `pending_uploads` without issuing an immediate `vkQueueSubmit`.
-    pub(crate) fn stage_write_buffer(
-        &self,
-        buffer: &VulkanBuffer,
-        offset: u64,
-        data: &[u8],
-    ) -> Result<(), VulkanError> {
-        check_same_device(&self.shared, &buffer.inner.shared)?;
-        validate_buffer_span(buffer.size(), offset, data.len() as u64)?;
-        if buffer.inner.is_mapped_or_pending_fast() {
-            return Err(VulkanError::BufferMapped);
-        }
-        if data.is_empty() {
-            return Ok(());
-        }
-        let (uref, mut slice) = self.alloc_upload_slice(data.len() as u64, 4)?;
-        slice.copy_from_slice(data);
-        slice.flush()?;
-        self.stage_write_upload_to_buffer(buffer, offset, uref)
-    }
-
-    /// Stages a tightly-packed texture upload into `pending_uploads`, allocating and copying only
-    /// the active sub-rectangle rows rather than the full strided source slice.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn stage_write_texture_aspect(
-        &self,
-        dst: &VulkanTexture,
-        mip_level: u32,
-        origin: Origin3d,
-        data: &[u8],
-        bytes_per_row: u32,
-        rows_per_image: u32,
-        extent: Extent3d,
-        aspect: TextureAspect,
-    ) -> Result<(), VulkanError> {
-        check_same_device(&self.shared, &dst.inner.shared)?;
-        if !dst.usage().contains(TextureUsages::COPY_DST) {
-            return Err(VulkanError::InvalidArgument(
-                "copy_upload_to_texture destination lacks COPY_DST",
-            ));
-        }
-        let Some(plan) = plan_write_texture_upload(
-            data.len() as u64,
-            bytes_per_row,
-            rows_per_image,
-            CopyTextureMeta::from_texture(dst),
-            mip_level,
-            origin,
-            extent,
-            aspect,
-        )? else {
-            return Ok(());
-        };
-        let (uref, mut slice) = self.alloc_upload_slice(plan.packed_bytes, 16)?;
-        pack_write_texture_data(&mut slice, data, &plan);
-        slice.flush()?;
-        let bytes = uref.size;
-        let should_flush = lock_unpoison(&self.shared.pending_uploads).push_op(
-            StagedUploadOp::Texture {
-                dst: Arc::downgrade(&dst.inner),
-                mip_level,
-                origin,
-                extent,
-                aspect,
-                src: uref,
-            },
-            bytes,
-        );
-        if should_flush {
-            let _ = self.flush_pending_uploads()?;
-        }
-        Ok(())
-    }
-
-    /// Submits any staged uploads currently queued in `pending_uploads`.
-    pub(crate) fn flush_pending_uploads(&self) -> Result<u64, VulkanError> {
-        if lock_unpoison(&self.shared.pending_uploads).is_empty() {
-            return Ok(self.shared.sync.last_submitted_serial());
-        }
-        self.submit(Vec::new())
-    }
-
-    /// Flushes staged uploads for `shared` without requiring a `VulkanQueue` handle.
-    pub(crate) fn flush_pending_uploads_shared(
-        shared: &Arc<VulkanDeviceShared>,
-    ) -> Result<u64, VulkanError> {
-        if lock_unpoison(&shared.pending_uploads).is_empty() {
-            return Ok(shared.sync.last_submitted_serial());
-        }
-        Self::new(Arc::clone(shared)).flush_pending_uploads()
-    }
-
     pub fn write_buffer(&self, buffer: &VulkanBuffer, offset: u64, data: &[u8]) -> Result<u64, VulkanError> {
-        self.stage_write_buffer(buffer, offset, data)?;
-        self.flush_pending_uploads()
+        pending_writes::write_buffer(&self.shared, self.pending(), buffer, offset, data)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -271,16 +96,31 @@ impl VulkanQueue {
         &self, dst: &VulkanTexture, mip_level: u32, origin: Origin3d, data: &[u8],
         bytes_per_row: u32, rows_per_image: u32, extent: Extent3d,
     ) -> Result<u64, VulkanError> {
-        self.stage_write_texture_aspect(
-            dst, mip_level, origin, data, bytes_per_row, rows_per_image, extent, TextureAspect::All,
-        )?;
-        self.flush_pending_uploads()
+        self.write_texture_aspect(dst, mip_level, origin, TextureAspect::All, data, bytes_per_row, rows_per_image, extent)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn write_texture_aspect(
+        &self, dst: &VulkanTexture, mip_level: u32, origin: Origin3d, aspect: TextureAspect,
+        data: &[u8], bytes_per_row: u32, rows_per_image: u32, extent: Extent3d,
+    ) -> Result<u64, VulkanError> {
+        pending_writes::write_texture(&self.shared, self.pending(), dst, mip_level, origin, aspect, data, bytes_per_row, rows_per_image, extent)
     }
 
     /// Atomically submits `command_buffers` with cross-device validation (P0-5), mapped-buffer
     /// rejection (P0-2), submission-ordered layout fixups (P1-1), and cycle-free retirement (P1-4).
-    pub fn submit(&self, cbs: Vec<VulkanCommandBuffer>) -> Result<u64, VulkanError> {
-        let (res, callbacks) = self.submit_inner(cbs, &mut [], false);
+    pub fn submit(&self, mut cbs: Vec<VulkanCommandBuffer>) -> Result<u64, VulkanError> {
+        let (res, callbacks) = self.submit_inner(&mut cbs, &mut [], false);
+        drop(cbs);
+        run_callbacks(callbacks);
+        res
+    }
+
+    /// Single-command-buffer fast path for [`Self::submit`] avoiding a 1-element `Vec` allocation.
+    pub fn submit_one(&self, cb: VulkanCommandBuffer) -> Result<u64, VulkanError> {
+        let mut cbs = [cb];
+        let (res, callbacks) = self.submit_inner(&mut cbs, &mut [], false);
+        drop(cbs);
         run_callbacks(callbacks);
         res
     }
@@ -306,523 +146,350 @@ impl VulkanQueue {
         self.submit_for_surfaces_with_mode(cbs, targets, true)
     }
 
-    /// Like [`Self::submit_for_surfaces_deferred`], letting callers choose whether to transition
-    /// touched swapchain targets to `PRESENT_SRC_KHR` and signal their present semaphores.
+    /// Like [`Self::submit_for_surfaces_deferred`], letting intermediate multi-submit batches
+    /// (`signal_present = false`) consume each target's acquire semaphore without signaling its
+    /// present semaphore until the frame is actually presented.
     pub(crate) fn submit_for_surfaces_with_mode(
         &self,
-        cbs: Vec<VulkanCommandBuffer>,
+        mut cbs: Vec<VulkanCommandBuffer>,
         targets: &mut [&mut VulkanSurfaceTexture],
         signal_present: bool,
     ) -> (Result<u64, VulkanError>, DeferredCallbacks) {
         for t in targets.iter() {
             if let Err(err) = check_same_device(&self.shared, &t.generation.device) {
-                return (Err(err), fail_and_drop_cbs(cbs));
+                return (Err(err), fail_cbs(&mut cbs));
             }
         }
-        self.submit_inner(cbs, targets, signal_present)
+        let result = self.submit_inner(&mut cbs, targets, signal_present);
+        drop(cbs);
+        result
     }
 
     fn submit_inner(
         &self,
-        mut command_buffers: Vec<VulkanCommandBuffer>,
+        command_buffers: &mut [VulkanCommandBuffer],
         surface_targets: &mut [&mut VulkanSurfaceTexture],
         signal_present: bool,
     ) -> (Result<u64, VulkanError>, DeferredCallbacks) {
-        if self.shared.is_lost() || self.shared.error_hub.is_destroyed_or_lost() {
-            return (Err(VulkanError::DeviceLost), fail_and_drop_cbs(command_buffers));
-        }
-        let same_device = command_buffers.iter().try_for_each(|cb| {
-            check_same_device(&self.shared, &cb.shared)?;
-            cb.uses
-                .deferred_maps
-                .iter()
-                .try_for_each(|(buf, _, _, _)| check_same_device(&self.shared, &buf.inner.shared))
-        });
-        if let Err(err) = same_device {
-            return (Err(err), fail_and_drop_cbs(command_buffers));
-        }
-
-        let submit_guard = lock_unpoison(&self.shared.submit_lock);
-
-        // P0-2: reject submission if ANY referenced buffer (direct or via bind group) is mapped/pending.
-        let has_mapped = command_buffers.iter().any(|cb| {
-            cb.uses.buffers.iter().any(|b| b.inner.is_mapped_or_pending_fast())
-                || cb.uses.bind_groups.iter().any(|bg| {
-                    bg.inner.bound_buffers.iter().any(|b| b.inner.is_mapped_or_pending_fast())
-                })
-        });
-        if has_mapped {
-            drop(submit_guard);
-            return (Err(VulkanError::BufferMapped), fail_and_drop_cbs(command_buffers));
-        }
-
-        // Drain staged host uploads and prepend a single batched upload command buffer ahead of
-        // user command buffers (still reconciled by interleaved layout fixups).
-        let staged_uploads = lock_unpoison(&self.shared.pending_uploads).take_ops();
-        if !staged_uploads.is_empty() {
-            match build_staged_upload_cb(&self.shared, &staged_uploads) {
-                Ok(Some(ucb)) => command_buffers.insert(0, ucb),
-                Ok(None) => {}
-                Err(err) => {
-                    restore_pending_uploads(&self.shared, staged_uploads);
-                    drop(submit_guard);
-                    return (Err(err), fail_and_drop_cbs(command_buffers));
-                }
-            }
-        }
-
-        let pending_inits: Vec<Arc<VulkanTextureInner>> = {
-            let mut guard = lock_unpoison(&self.shared.pending_init_textures);
-            if guard.is_empty() {
-                Vec::new()
-            } else {
-                guard.drain(..).filter_map(|w| w.upgrade()).collect()
-            }
-        };
-        let mut init_cb = if pending_inits.is_empty() {
-            None
-        } else {
-            match build_pending_texture_init_cb(&self.shared, &pending_inits) {
-                Ok(cb) => Some(cb),
-                Err(err) => {
-                    restore_pending_uploads(&self.shared, staged_uploads);
-                    restore_pending_inits(&self.shared, &pending_inits);
-                    drop(submit_guard);
-                    drop(pending_inits);
-                    return (Err(err), fail_and_drop_cbs(command_buffers));
-                }
-            }
-        };
-
-        // P1-1: build per-CB interleaved preamble fixups reconciling both pre-submit global state
-        // and intra-batch transitions across command buffers.
-        let mut preambles = match fixup::build_interleaved_layout_fixups(&self.shared, &command_buffers) {
-            Ok(p) => p,
-            Err(err) => {
-                restore_pending_uploads(&self.shared, staged_uploads);
-                restore_pending_inits(&self.shared, &pending_inits);
-                drop(submit_guard);
-                drop(init_cb);
-                drop(pending_inits);
-                return (Err(err), fail_and_drop_cbs(command_buffers));
-            }
-        };
-
-        // Build an epilogue barrier transitioning touched swapchain targets to `PRESENT_SRC_KHR`
-        // inside the SAME `vkQueueSubmit`, eliminating the extra submit in `SurfaceTexture::present`.
-        let (mut present_cb, present_transitioned) =
-            if signal_present && !command_buffers.is_empty() && !surface_targets.is_empty() {
-                match build_surface_present_epilogue_cb(&self.shared, &command_buffers, surface_targets) {
-                    Ok(pair) => pair,
-                    Err(err) => {
-                        restore_pending_uploads(&self.shared, staged_uploads);
-                        restore_pending_inits(&self.shared, &pending_inits);
-                        drop(submit_guard);
-                        drop(preambles);
-                        drop(init_cb);
-                        drop(pending_inits);
-                        return (Err(err), fail_and_drop_cbs(command_buffers));
-                    }
-                }
-            } else {
-                (None, Vec::new())
-            };
-
-        let (serial, signal) = match self.shared.sync.prepare_submit(&self.shared.raw) {
-            Ok(pair) => pair,
-            Err(err) => {
-                restore_pending_uploads(&self.shared, staged_uploads);
-                restore_pending_inits(&self.shared, &pending_inits);
-                drop(submit_guard);
-                drop(present_cb);
-                drop(present_transitioned);
-                drop(preambles);
-                drop(init_cb);
-                drop(pending_inits);
-                return (Err(err), fail_and_drop_cbs(command_buffers));
-            }
-        };
-
-        let preamble_count = preambles.iter().filter(|p| p.is_some()).count();
-        let mut raw_cbs = Vec::with_capacity(
-            command_buffers.len()
-                + preamble_count
-                + usize::from(init_cb.is_some())
-                + usize::from(present_cb.is_some()),
+        let (res, callbacks) = submit_shared(
+            &self.shared, self.pending(), command_buffers, surface_targets, signal_present, false,
         );
-        let mut retained: Vec<RetainedObject> = Vec::new();
-        let mut extra_slabs: Vec<Arc<UploadSlab>> = Vec::new();
-        if let Some(ref mut icb) = init_cb {
-            raw_cbs.push(icb.raw);
-            extra_slabs.extend(icb.uses.upload_slabs.iter().cloned());
-            if let Some(pool) = icb.pool.take() {
-                retained.push(RetainedObject::CommandPool(pool));
-            }
-        }
-        for (pre_slot, cb) in preambles.iter_mut().zip(command_buffers.iter_mut()) {
-            if let Some(mut pre) = pre_slot.take() {
-                raw_cbs.push(pre.raw);
-                if let Some(pool) = pre.pool.take() { retained.push(RetainedObject::CommandPool(pool)); }
-            }
-            raw_cbs.push(cb.raw);
-            extra_slabs.extend(cb.uses.upload_slabs.iter().cloned());
-            if let Some(pool) = cb.pool.take() { retained.push(RetainedObject::CommandPool(pool)); }
-        }
-        if let Some(ref mut pcb) = present_cb {
-            raw_cbs.push(pcb.raw);
-            if let Some(pool) = pcb.pool.take() {
-                retained.push(RetainedObject::CommandPool(pool));
-            }
-        }
-        for slab in self.shared.upload_ring.seal_pending_pins(&extra_slabs) {
-            retained.push(RetainedObject::UploadSlabPin(slab));
-        }
-
-        let staged_waits = core::mem::take(&mut *lock_unpoison(&self.pending_waits));
-        let wait_cap = staged_waits.len() + surface_targets.len().saturating_mul(2);
-        let mut wait_sems = Vec::with_capacity(wait_cap);
-        let mut wait_stages = Vec::with_capacity(wait_cap);
-        let mut wait_vals = Vec::with_capacity(wait_cap);
-        let mut has_timeline_wait = false;
-        for w in &staged_waits {
-            wait_sems.push(w.semaphore);
-            wait_stages.push(w.stage_mask);
-            wait_vals.push(w.value.unwrap_or(0));
-            has_timeline_wait |= w.value.is_some();
-        }
-        let sig_cap = if signal_present { surface_targets.len() } else { 0 } + 1;
-        let mut sig_sems = Vec::with_capacity(sig_cap);
-        let mut sig_vals = Vec::with_capacity(sig_cap);
-        for target in surface_targets.iter() {
-            if !target.acquire_consumed {
-                wait_sems.push(target.acquire_semaphore());
-                wait_stages.push(vk::PipelineStageFlags::ALL_COMMANDS);
-                wait_vals.push(0);
-            }
-            if signal_present {
-                let present_sem = target.present_semaphore();
-                if target.present_signaled && !target.presented {
-                    wait_sems.push(present_sem);
-                    wait_stages.push(vk::PipelineStageFlags::TOP_OF_PIPE);
-                    wait_vals.push(0);
-                }
-                sig_sems.push(present_sem);
-                sig_vals.push(0);
-            }
-        }
-
-        let fence = match &signal {
-            SubmitSignal::Timeline { semaphore, value } => {
-                sig_sems.push(*semaphore);
-                sig_vals.push(*value);
-                vk::Fence::null()
-            }
-            SubmitSignal::Fence { slot, .. } => slot.raw,
-        };
-        let needs_timeline = has_timeline_wait || matches!(signal, SubmitSignal::Timeline { .. });
-        let mut tl_info = vk::TimelineSemaphoreSubmitInfo {
-            wait_semaphore_value_count: wait_vals.len() as u32,
-            p_wait_semaphore_values: wait_vals.as_ptr(),
-            signal_semaphore_value_count: sig_vals.len() as u32,
-            p_signal_semaphore_values: sig_vals.as_ptr(),
-            ..Default::default()
-        };
-        let mut submit_info = vk::SubmitInfo {
-            wait_semaphore_count: wait_sems.len() as u32,
-            p_wait_semaphores: wait_sems.as_ptr(),
-            p_wait_dst_stage_mask: wait_stages.as_ptr(),
-            command_buffer_count: raw_cbs.len() as u32,
-            p_command_buffers: raw_cbs.as_ptr(),
-            signal_semaphore_count: sig_sems.len() as u32,
-            p_signal_semaphores: sig_sems.as_ptr(),
-            ..Default::default()
-        };
-        if needs_timeline {
-            // SAFETY: `submit_info` and `tl_info` have Vulkan headers and stay live across `vkQueueSubmit`.
-            unsafe { vk::push_next(&mut submit_info, &mut tl_info) };
-        }
-
-        let submit_res = {
-            let _q_guard = lock_unpoison(&self.shared.queue_lock);
-            // SAFETY: serialized by `queue_lock`; all handles are live and verified on this device.
-            unsafe { self.shared.raw.queue_submit(self.shared.graphics_queue, &[submit_info], fence) }
-        };
-
-        match submit_res {
-            Ok(()) => {
-                // Commit per-subresource global layouts and stamp `last_used_serial` ONLY on success!
-                if let Some(ref icb) = init_cb {
-                    icb.uses.mark_all_used(serial);
-                }
-                let mut immediate_fail_maps: Vec<Box<dyn FnOnce()>> = Vec::new();
-                let mut deferred_work_done = Vec::new();
-                for cb in &mut command_buffers {
-                    apply_final_image_states(&cb.uses.image_transitions);
-                    for op in &cb.uses.query_ops {
-                        match op {
-                            QueryStateOp::Reset { query_set, range } => query_set.apply_reset(range),
-                            QueryStateOp::Write { query_set, index } => query_set.apply_write(*index),
-                        }
-                    }
-                    cb.uses.mark_all_used(serial);
-                    for (buf, mode, range, callback) in cb.uses.deferred_maps.drain(..) {
-                        match buf.schedule_map_at_locked(serial, mode, range, callback) {
-                            Ok(obj) => retained.push(obj),
-                            Err(fail) => immediate_fail_maps.push(fail),
-                        }
-                    }
-                    deferred_work_done.append(&mut cb.uses.work_done);
-                }
-                if !present_transitioned.is_empty() {
-                    let present_state = state_for_layout(vk::ImageLayout::PRESENT_SRC_KHR);
-                    for (target_idx, opt_tex, needs_tex_update) in &present_transitioned {
-                        let target = &surface_targets[*target_idx];
-                        target
-                            .generation
-                            .set_image_layout(target.index, vk::ImageLayout::PRESENT_SRC_KHR);
-                        if *needs_tex_update {
-                            if let Some(tex) = opt_tex {
-                                if let Some(slot) =
-                                    lock_unpoison(&tex.inner.subresource_states).get_mut(0)
-                                {
-                                    *slot = present_state;
-                                }
-                            }
-                        }
-                    }
-                }
-                for done in deferred_work_done {
-                    retained.push(RetainedObject::Callback(done));
-                }
-                for target in surface_targets.iter_mut() {
-                    target.record_submit_consumption(serial, signal_present);
-                }
-                self.shared.sync.commit_submit(signal, retained);
-                drop(submit_guard);
-                // Drop `command_buffers`, staged uploads, and `EncoderUses` Arcs strictly outside `submit_lock`.
-                drop(present_cb);
-                drop(present_transitioned);
-                drop(preambles);
-                drop(init_cb);
-                drop(pending_inits);
-                drop(staged_uploads);
-                drop(command_buffers);
-                (Ok(serial), immediate_fail_maps)
-            }
-            Err(err) => {
-                self.shared.sync.rollback_submit(signal);
-                restore_pending_inits(&self.shared, &pending_inits);
-                let mapped = VulkanError::from_vk("vkQueueSubmit", err);
-                let is_lost = matches!(mapped, VulkanError::DeviceLost);
-                if is_lost {
-                    self.shared.mark_hardware_lost_locked();
-                } else {
-                    restore_pending_uploads(&self.shared, staged_uploads);
-                    self.shared.record_error();
-                }
-                // P1-5 & P1-6: release `submit_lock` BEFORE dropping failed resources or running callbacks.
-                drop(submit_guard);
-                release_retained(&self.shared, retained);
-                drop(present_cb);
-                drop(present_transitioned);
-                drop(preambles);
-                drop(init_cb);
-                drop(pending_inits);
-                let mut callbacks = fail_and_drop_cbs(command_buffers);
-                if is_lost {
-                    let shared = Arc::clone(&self.shared);
-                    callbacks.push(Box::new(move || shared.notify_hardware_lost()));
-                }
-                (Err(mapped), callbacks)
-            }
-        }
+        (res.map(|opt| opt.unwrap_or_else(|| self.shared.sync.last_submitted_serial())), callbacks)
     }
 
     pub fn on_submitted_work_done(&self, callback: impl FnOnce() + Send + Sync + 'static) {
-        let _ = self.flush_pending_uploads();
-        let serial = self.shared.sync.last_submitted_serial();
-        self.shared.sync.retire_at(&self.shared, serial, RetainedObject::Callback(Box::new(callback)));
+        pending_writes::on_submitted_work_done(&self.shared, self.pending(), callback);
     }
 }
 
-fn restore_pending_uploads(shared: &VulkanDeviceShared, mut ops: Vec<StagedUploadOp>) {
-    if ops.is_empty() {
-        return;
-    }
-    let restored_bytes: u64 = ops.iter().map(StagedUploadOp::byte_size).sum();
-    let mut batch = lock_unpoison(&shared.pending_uploads);
-    ops.append(&mut batch.ops);
-    batch.ops = ops;
-    batch.staged_bytes = batch.staged_bytes.saturating_add(restored_bytes);
-}
-
-fn build_staged_upload_cb(
+pub(super) fn submit_shared(
     shared: &Arc<VulkanDeviceShared>,
-    ops: &[StagedUploadOp],
-) -> Result<Option<VulkanCommandBuffer>, VulkanError> {
-    let mut enc: Option<VulkanCommandEncoder> = None;
-    let mut touched_textures: Vec<(VulkanTexture, u32, u32, u32)> = Vec::new();
-    for op in ops {
-        match op {
-            StagedUploadOp::Buffer { dst, dst_offset, src } => {
-                let Some(inner) = dst.upgrade() else { continue };
-                if inner.is_mapped_or_pending_fast() {
-                    return Err(VulkanError::BufferMapped);
-                }
-                let buf = VulkanBuffer { inner };
-                let e = match enc.as_mut() {
-                    Some(e) => e,
-                    None => enc.insert(VulkanCommandEncoder::new(shared)?),
-                };
-                e.copy_upload_to_buffer(src, &buf, *dst_offset, src.size)?;
+    pending_writes: &PendingWrites,
+    command_buffers: &mut [VulkanCommandBuffer],
+    surface_targets: &mut [&mut VulkanSurfaceTexture],
+    signal_present: bool,
+    only_if_pending: bool,
+) -> (Result<Option<u64>, VulkanError>, DeferredCallbacks) {
+    let (res, callbacks) = submit_shared_with_sync(
+        shared, pending_writes, command_buffers, surface_targets, signal_present, only_if_pending, SyncSpec::PendingWaits,
+    );
+    (res.map_err(SubmitFailure::into_vulkan_error), callbacks)
+}
+
+fn submit_shared_with_sync(
+    shared: &Arc<VulkanDeviceShared>,
+    pending_writes: &PendingWrites,
+    command_buffers: &mut [VulkanCommandBuffer],
+    surface_targets: &mut [&mut VulkanSurfaceTexture],
+    signal_present: bool,
+    only_if_pending: bool,
+    sync_spec: SyncSpec<'_>,
+) -> (Result<Option<u64>, SubmitFailure>, DeferredCallbacks) {
+    if pending_writes::is_device_lost(shared) {
+        let mut callbacks = fail_cbs(command_buffers);
+        if shared.pending_writes.has_pending() {
+            pending_writes::extend_callbacks(&mut callbacks, pending_writes.discard(shared));
+        }
+        return (Err(SubmitFailure::PreSubmit(VulkanError::DeviceLost)), callbacks);
+    }
+    let same_device = command_buffers.iter().try_for_each(|cb| {
+        check_same_device(shared, &cb.shared)?;
+        cb.uses
+            .deferred_maps
+            .iter()
+            .try_for_each(|(buf, _, _, _)| check_same_device(shared, &buf.inner.shared))
+    });
+    if let Err(err) = same_device {
+        return (Err(SubmitFailure::PreSubmit(err)), fail_cbs(command_buffers));
+    }
+
+    // Declared before `submit_guard` so Rust's LIFO drop order releases `submit_lock` strictly
+    // before dropping any encoder, preamble, `init_cb`, `pending_cb`, `pending_inits`,
+    // `retained`, or `extra_slabs` (including on early `Err` returns and panic unwinds). Callers
+    // drop `command_buffers` after `submit_shared` returns (also strictly outside `submit_lock`).
+    let mut pending_inits: SmallBuf<Arc<VulkanTextureInner>, INLINE_SUBMIT_SCRATCH> = SmallBuf::new();
+    let (mut init_encoder, mut init_cb): (Option<VulkanCommandEncoder>, Option<VulkanCommandBuffer>) = (None, None);
+    let (mut pending_enc, mut pending_cb): (Option<VulkanCommandEncoder>, Option<VulkanCommandBuffer>) = (None, None);
+    let (mut discarded_pending, mut pending_work_done): (Option<PendingSlot>, Vec<WorkDoneCallback>) = (None, Vec::new());
+    let mut preambles: SmallBuf<Option<VulkanCommandBuffer>, INLINE_SUBMIT_SCRATCH> = SmallBuf::new();
+    let mut deferred_encoders: SmallBuf<VulkanCommandEncoder, INLINE_SUBMIT_SCRATCH> = SmallBuf::new();
+    let mut retained: SmallBuf<RetainedObject, INLINE_SUBMIT_SCRATCH> = SmallBuf::new();
+    let mut extra_slabs: SmallBuf<Arc<UploadSlab>, INLINE_SUBMIT_SCRATCH> = SmallBuf::new();
+    let submit_guard = lock_unpoison(&shared.submit_lock);
+
+    if pending_writes::is_device_lost(shared) {
+        let (slot, done) = pending_writes::take_discard_locked(shared, pending_writes);
+        (discarded_pending, pending_work_done) = (slot, done);
+        drop((submit_guard, discarded_pending));
+        return (Err(SubmitFailure::PreSubmit(VulkanError::DeviceLost)), fail_with_work_done(command_buffers, pending_work_done));
+    }
+    // P0-2: reject submission if ANY referenced buffer (direct or via bind group) is mapped/pending.
+    // Checked before taking `pending_writes` so a rejected user CB leaves staged writes intact.
+    let has_mapped = command_buffers.iter().any(|cb| {
+        cb.uses.buffers.iter().any(|b| b.inner.is_mapped_or_pending())
+            || cb.uses.bind_groups.iter().any(|bg| {
+                bg.inner.bound_buffers.iter().any(|b| b.inner.is_mapped_or_pending())
+            })
+    });
+    if has_mapped {
+        drop(submit_guard);
+        return (Err(SubmitFailure::PreSubmit(VulkanError::BufferMapped)), fail_cbs(command_buffers));
+    }
+    if command_buffers.iter().any(has_stale_swapchain_ref) {
+        drop(submit_guard);
+        return (Err(SubmitFailure::PreSubmit(VulkanError::InvalidArgument("command buffer references a swapchain surface texture that is no longer active"))), fail_cbs(command_buffers));
+    }
+
+    let mut pending_guard = ClearPendingSerialGuard::disarmed(&shared.pending_writes);
+    let pending_reserved = match pending_writes::take_and_finish_pending(
+        shared, pending_writes, &mut pending_enc, &mut pending_cb, &mut pending_work_done, &mut pending_guard,
+    ) {
+        Ok(reserved) => reserved,
+        Err(err) => {
+            drop((pending_guard, submit_guard));
+            return (Err(SubmitFailure::PreSubmit(err)), fail_with_work_done(command_buffers, pending_work_done));
+        }
+    };
+    if only_if_pending && pending_cb.is_none() {
+        drop((pending_guard, submit_guard));
+        return (Ok(None), SmallBuf::new());
+    }
+
+    {
+        let mut guard = lock_unpoison(&shared.pending_init_textures);
+        if !guard.is_empty() {
+            pending_inits.extend(guard.drain(..).filter_map(|w| w.upgrade()));
+        }
+    }
+    let pending_offset = usize::from(pending_cb.is_some());
+    let has_image_transitions = pending_cb.as_ref().is_some_and(|cb| !cb.uses.image_transitions.is_empty())
+        || command_buffers.iter().any(|cb| !cb.uses.image_transitions.is_empty());
+    let skipped_inits = if !pending_inits.is_empty() && has_image_transitions {
+        pending_init::collect_skipped_pending_inits(
+            pending_inits.iter().map(|t| Arc::as_ptr(t).addr()),
+            pending_cb.iter().chain(command_buffers.iter()).map(|cb| {
+                (
+                    cb.uses.has_raw_vk_cmd(),
+                    cb.uses.image_transitions.iter().map(|tr| InitTouch {
+                        tex_key: Arc::as_ptr(&tr.texture.inner).addr(),
+                        first_use_full_overwrite: tr.first_use_full_overwrite,
+                    }),
+                )
+            }),
+        )
+    } else {
+        SkippedPendingInits::empty()
+    };
+    let needs_init_cb = !pending_inits.is_empty()
+        && (skipped_inits.is_empty()
+            || pending_inits.iter().any(|t| !skipped_inits.contains(Arc::as_ptr(t).addr())));
+    // P1-1: build optional lazy-init CB, interleaved per-CB layout fixup preambles, and sync signal.
+    let prepared = (|| {
+        if needs_init_cb {
+            init_cb = Some(build_pending_texture_init_cb(shared, &pending_inits, &skipped_inits, &mut init_encoder)?);
+        }
+        let has_buffer_checks = pending_cb.iter().chain(command_buffers.iter()).any(|cb| cb.uses.has_transfer_writes);
+        if has_image_transitions || has_buffer_checks {
+            fixup::build_interleaved_layout_fixups(
+                shared, pending_cb.as_ref(), command_buffers, &skipped_inits, &mut preambles, &mut deferred_encoders,
+            )?;
+        }
+        shared.sync.prepare_submit(&shared.raw)
+    })();
+    let (serial, signal) = match prepared {
+        Ok(pair) => pair,
+        Err(err) => {
+            restore_pending_inits(shared, &pending_inits);
+            pending_writes::restore_pending_on_err(
+                shared, pending_writes, &mut pending_cb, &mut pending_work_done, &mut pending_guard, pending_reserved, &err,
+            );
+            drop((pending_guard, submit_guard));
+            return (Err(SubmitFailure::PreSubmit(err)), fail_with_work_done(command_buffers, pending_work_done));
+        }
+    };
+
+    let preamble_count = preambles.iter().filter(|p| p.is_some()).count();
+    let mut raw_cbs: SmallVec<vk::CommandBuffer, INLINE_SUBMIT_SCRATCH> = SmallVec::with_capacity(
+        command_buffers.len() + pending_offset + preamble_count + usize::from(init_cb.is_some()),
+    );
+    if let Some(ref mut icb) = init_cb {
+        push_raw_cb(&mut raw_cbs, &mut extra_slabs, &mut retained, None, icb, true);
+    }
+    if let Some(ref mut pcb) = pending_cb {
+        // Keep `pcb.pool` attached until `vkQueueSubmit` succeeds so recoverable failures can restore it intact.
+        let pre = preambles.get_mut(0).and_then(Option::as_mut);
+        push_raw_cb(&mut raw_cbs, &mut extra_slabs, &mut retained, pre, pcb, false);
+    }
+    for (idx, cb) in command_buffers.iter_mut().enumerate() {
+        let pre = preambles.get_mut(idx + pending_offset).and_then(Option::as_mut);
+        push_raw_cb(&mut raw_cbs, &mut extra_slabs, &mut retained, pre, cb, true);
+    }
+    for slab in shared.upload_ring.seal_pending_pins_iter(&extra_slabs) {
+        retained.push(RetainedObject::UploadSlabPin(slab));
+    }
+
+    let (staged_waits, submit_res) = external::execute_queue_submit(
+        shared, &raw_cbs, surface_targets, signal_present, &signal, sync_spec,
+    );
+
+    match submit_res {
+        Ok(()) => {
+            // Commit per-subresource global layouts and stamp `last_used_serial` ONLY on success!
+            if let Some(ref mut icb) = init_cb {
+                icb.uses.mark_all_used(serial);
             }
-            StagedUploadOp::Texture { dst, mip_level, origin, extent, aspect, src } => {
-                let Some(inner) = dst.upgrade() else { continue };
-                let tex = VulkanTexture { inner };
-                let e = match enc.as_mut() {
-                    Some(e) => e,
-                    None => enc.insert(VulkanCommandEncoder::new(shared)?),
-                };
-                if let Some((base_layer, layer_count)) = e.copy_upload_to_texture_deferred(
-                    src, 0, 0, &tex, *mip_level, *origin, *extent, *aspect,
-                )? {
-                    let already = touched_textures.iter().any(|(t, m, bl, lc)| {
-                        Arc::ptr_eq(&t.inner, &tex.inner)
-                            && *m == *mip_level
-                            && *bl == base_layer
-                            && *lc == layer_count
-                    });
-                    if !already {
-                        touched_textures.push((tex, *mip_level, base_layer, layer_count));
+            if let Some(ref mut pcb) = pending_cb {
+                apply_final_image_states(&pcb.uses.image_transitions);
+                pcb.uses.mark_all_used(serial);
+                if let Some(pool) = pcb.pool.take() { retained.push(RetainedObject::CommandPool(pool)); }
+            }
+            let mut immediate_fail_maps: DeferredCallbacks = SmallBuf::new();
+            let mut has_work_done = false;
+            for cb in command_buffers.iter_mut() {
+                apply_final_image_states(&cb.uses.image_transitions);
+                for op in &cb.uses.query_ops {
+                    match op {
+                        QueryStateOp::Reset { query_set, range } => query_set.apply_reset(range),
+                        QueryStateOp::Write { query_set, index } => query_set.apply_write(*index),
                     }
                 }
+                cb.uses.mark_all_used(serial);
+                for (buf, mode, range, callback) in cb.uses.deferred_maps.drain(..) {
+                    match buf.schedule_map_at_locked(serial, mode, range, callback) {
+                        Ok(obj) => retained.push(obj),
+                        Err(fail) => immediate_fail_maps.push(fail),
+                    }
+                }
+                has_work_done |= !cb.uses.work_done.is_empty();
             }
-        }
-    }
-    let Some(mut e) = enc else {
-        return Ok(None);
-    };
-    for (tex, mip, base_layer, layer_count) in touched_textures {
-        if let Some(layout) = tex.post_write_shader_layout() {
-            e.transition_subresources(&tex, mip, 1, base_layer, layer_count, state_for_layout(layout));
-        }
-    }
-    e.flush_pending_transfer_barrier();
-    Ok(Some(e.finish()?))
-}
-
-fn build_surface_present_epilogue_cb(
-    shared: &Arc<VulkanDeviceShared>,
-    command_buffers: &[VulkanCommandBuffer],
-    surface_targets: &[&mut VulkanSurfaceTexture],
-) -> Result<(Option<VulkanCommandBuffer>, Vec<(usize, Option<VulkanTexture>, bool)>), VulkanError> {
-    let mut barriers: Vec<vk::ImageMemoryBarrier> = Vec::new();
-    let mut transitioned: Vec<(usize, Option<VulkanTexture>, bool)> = Vec::new();
-    let mut src_stage = vk::PipelineStageFlags::empty();
-    for (target_idx, target) in surface_targets.iter().enumerate() {
-        let img = target.raw_image();
-        let mut last_state: Option<(ImageAccessState, VulkanTexture)> = None;
-        let mut touched = false;
-        for cb in command_buffers {
-            for tr in &cb.uses.image_transitions {
-                if tr.texture.raw() == img && tr.mip == 0 && tr.layer == 0 {
-                    last_state = Some((tr.final_state, tr.texture.clone()));
-                    touched = true;
+            if !pending_work_done.is_empty() || has_work_done {
+                // Drain after every CB's deferred maps so map callbacks fire before work-done, and
+                // fire earlier deferred queue callbacks ahead of newer CB-attached ones.
+                for done in pending_work_done.drain(..) { retained.push(RetainedObject::Callback(done)); }
+                for cb in command_buffers.iter_mut() {
+                    for done in cb.uses.work_done.drain(..) { retained.push(RetainedObject::Callback(done)); }
                 }
             }
-            if !touched && cb.uses.touched_images.contains(&img) {
-                touched = true;
+            for target in surface_targets.iter_mut() {
+                target.record_submit_consumption(serial, signal_present);
             }
+            if pending_reserved != 0 && serial > pending_reserved {
+                shared.pending_writes.record_remap(pending_reserved, serial, shared.sync.last_completed_serial());
+            }
+            shared.sync.commit_submit(signal, retained.into_vec());
+            drop((pending_guard, submit_guard));
+            // Drop all scratch/resource containers strictly outside `submit_lock` and pool locks.
+            drop((extra_slabs, deferred_encoders, preambles, pending_cb, pending_enc, discarded_pending, pending_work_done, init_cb, init_encoder, pending_inits));
+            (Ok(Some(serial)), immediate_fail_maps)
         }
-        if !touched {
-            continue;
+        Err(err) => {
+            shared.sync.rollback_submit(signal);
+            restore_pending_inits(shared, &pending_inits);
+            let mapped = VulkanError::from_vk("vkQueueSubmit", err);
+            let is_lost = matches!(mapped, VulkanError::DeviceLost);
+            if is_lost { shared.mark_hardware_lost_locked(); } else { shared.record_error(); }
+            if !is_lost && !pending_writes::is_device_lost(shared) {
+                shared.pending_writes.restore_waits_front(staged_waits);
+            }
+            pending_writes::restore_pending_on_err(
+                shared, pending_writes, &mut pending_cb, &mut pending_work_done, &mut pending_guard, pending_reserved, &mapped,
+            );
+            // P1-5 & P1-6: release `submit_lock` BEFORE dropping failed resources or running callbacks.
+            drop((pending_guard, submit_guard));
+            for item in retained { release_retained_one(shared, item); }
+            drop((extra_slabs, deferred_encoders, preambles, pending_cb, pending_enc, discarded_pending, init_cb, init_encoder, pending_inits));
+            let mut callbacks = fail_with_work_done(command_buffers, pending_work_done);
+            if is_lost {
+                let shared = Arc::clone(shared);
+                callbacks.push(Box::new(move || shared.notify_hardware_lost()));
+            }
+            (Err(SubmitFailure::QueueSubmit { raw: err, mapped }), callbacks)
         }
-        let (post_state, opt_tex) = match last_state {
-            Some((state, tex)) => (state, Some(tex)),
-            None => (state_for_layout(target.generation.image_layout(target.index)), None),
-        };
-        if post_state.layout == vk::ImageLayout::PRESENT_SRC_KHR {
-            transitioned.push((target_idx, opt_tex, false));
-            continue;
-        }
-        src_stage |= post_state.stage;
-        barriers.push(vk::ImageMemoryBarrier {
-            src_access_mask: post_state.access,
-            dst_access_mask: vk::AccessFlags::empty(),
-            old_layout: post_state.layout,
-            new_layout: vk::ImageLayout::PRESENT_SRC_KHR,
-            src_queue_family_index: vk::QUEUE_FAMILY_IGNORED,
-            dst_queue_family_index: vk::QUEUE_FAMILY_IGNORED,
-            image: img,
-            subresource_range: vk::ImageSubresourceRange {
-                aspect_mask: vk::ImageAspectFlags::COLOR,
-                base_mip_level: 0,
-                level_count: 1,
-                base_array_layer: 0,
-                layer_count: 1,
-            },
-            ..Default::default()
-        });
-        transitioned.push((target_idx, opt_tex, true));
     }
-    if barriers.is_empty() {
-        return Ok((None, transitioned));
-    }
-    let mut enc = VulkanCommandEncoder::new(shared)?;
-    // SAFETY: every target image in `barriers` is kept live by `surface_targets` and
-    // `command_buffers`, and `enc.active` is recording outside any render pass.
-    unsafe {
-        enc.pipeline_barrier_raw(
-            src_stage,
-            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-            &[],
-            &[],
-            &barriers,
-        );
-    }
-    let cb = enc.finish()?;
-    Ok((Some(cb), transitioned))
 }
 
-fn restore_pending_inits(shared: &VulkanDeviceShared, inits: &[Arc<VulkanTextureInner>]) {
+fn push_raw_cb(
+    raw_cbs: &mut SmallVec<vk::CommandBuffer, INLINE_SUBMIT_SCRATCH>,
+    extra_slabs: &mut SmallBuf<Arc<UploadSlab>, INLINE_SUBMIT_SCRATCH>,
+    retained: &mut SmallBuf<RetainedObject, INLINE_SUBMIT_SCRATCH>,
+    preamble: Option<&mut VulkanCommandBuffer>,
+    cb: &mut VulkanCommandBuffer,
+    take_pool: bool,
+) {
+    if let Some(pre) = preamble {
+        raw_cbs.push(pre.raw);
+        if let Some(pool) = pre.pool.take() { retained.push(RetainedObject::CommandPool(pool)); }
+    }
+    raw_cbs.push(cb.raw);
+    extra_slabs.extend(cb.uses.upload_slabs.iter().cloned());
+    if take_pool { if let Some(pool) = cb.pool.take() { retained.push(RetainedObject::CommandPool(pool)); } }
+}
+
+fn fail_with_work_done(command_buffers: &mut [VulkanCommandBuffer], done: Vec<WorkDoneCallback>) -> DeferredCallbacks {
+    let mut callbacks = fail_cbs(command_buffers);
+    pending_writes::extend_callbacks(&mut callbacks, done);
+    callbacks
+}
+
+fn restore_pending_inits(
+    shared: &VulkanDeviceShared,
+    inits: &SmallBuf<Arc<VulkanTextureInner>, INLINE_SUBMIT_SCRATCH>,
+) {
     if !inits.is_empty() {
         lock_unpoison(&shared.pending_init_textures).extend(inits.iter().map(Arc::downgrade));
     }
 }
 
-fn run_callbacks(callbacks: DeferredCallbacks) {
+pub(super) fn run_callbacks(callbacks: DeferredCallbacks) {
     for callback in callbacks {
         callback();
     }
 }
 
-fn fail_and_drop_cbs(mut command_buffers: Vec<VulkanCommandBuffer>) -> DeferredCallbacks {
-    let mut callbacks: DeferredCallbacks = Vec::new();
-    for cb in &mut command_buffers {
+fn fail_cbs(command_buffers: &mut [VulkanCommandBuffer]) -> DeferredCallbacks {
+    let mut callbacks: DeferredCallbacks = SmallBuf::new();
+    for cb in command_buffers {
         cb.uses.work_done.clear();
         for (_, _, _, callback) in cb.uses.deferred_maps.drain(..) {
             callbacks.push(Box::new(move || callback(Err(BufferAsyncError))));
         }
     }
-    drop(command_buffers);
     callbacks
 }
 
 fn build_pending_texture_init_cb(
     shared: &Arc<VulkanDeviceShared>,
-    textures: &[Arc<VulkanTextureInner>],
+    textures: &SmallBuf<Arc<VulkanTextureInner>, INLINE_SUBMIT_SCRATCH>,
+    skipped: &SkippedPendingInits,
+    deferred_encoder: &mut Option<VulkanCommandEncoder>,
 ) -> Result<VulkanCommandBuffer, VulkanError> {
-    for tex in textures {
-        if tex.format.is_multi_planar_format() {
-            return Err(VulkanError::Unsupported(
-                "multi-planar textures cannot be lazily zero-initialized",
-            ));
-        }
-    }
-    let mut enc = VulkanCommandEncoder::new(shared)?;
+    debug_assert!(deferred_encoder.is_none());
+    let enc = deferred_encoder.insert(VulkanCommandEncoder::new(shared)?);
     let mut zero_buf: Option<UploadRef> = None;
-    let mut to_dst_barriers = Vec::with_capacity(textures.len());
     for tex in textures {
+        if !skipped.is_empty() && skipped.contains(Arc::as_ptr(tex).addr()) {
+            continue;
+        }
         let range = vk::ImageSubresourceRange {
             aspect_mask: texture_aspect_flags(tex.format, TextureAspect::All),
             base_mip_level: 0,
@@ -830,7 +497,7 @@ fn build_pending_texture_init_cb(
             base_array_layer: 0,
             layer_count: tex.array_layer_count,
         };
-        to_dst_barriers.push(vk::ImageMemoryBarrier {
+        let to_dst = vk::ImageMemoryBarrier {
             src_access_mask: vk::AccessFlags::empty(),
             dst_access_mask: vk::AccessFlags::TRANSFER_WRITE,
             old_layout: vk::ImageLayout::UNDEFINED,
@@ -840,24 +507,17 @@ fn build_pending_texture_init_cb(
             image: tex.raw,
             subresource_range: range,
             ..Default::default()
-        });
-    }
-    if !to_dst_barriers.is_empty() {
-        // SAFETY: every texture is retained in `enc.uses.textures` below and `enc.active` is recording.
+        };
+        // SAFETY: `tex` is kept alive in `enc.uses.textures` and `enc.active` is recording.
         unsafe {
             enc.pipeline_barrier_raw(
                 vk::PipelineStageFlags::TOP_OF_PIPE,
                 vk::PipelineStageFlags::TRANSFER,
                 &[],
                 &[],
-                &to_dst_barriers,
+                &[to_dst],
             );
         }
-    }
-    let mut to_init_barriers = Vec::with_capacity(textures.len());
-    let mut dst_stage = vk::PipelineStageFlags::empty();
-    for (tex, to_dst) in textures.iter().zip(to_dst_barriers.iter()) {
-        let range = to_dst.subresource_range;
         if tex.format.is_depth_stencil_format() {
             let val = vk::ClearDepthStencilValue { depth: 0.0, stencil: 0 };
             // SAFETY: depth/stencil image is in `TRANSFER_DST_OPTIMAL` and retained below.
@@ -872,7 +532,11 @@ fn build_pending_texture_init_cb(
             }
             enc.record_cmd(1);
         } else if tex.format.is_compressed() {
-            record_compressed_zero_init(shared, &mut enc, tex, &mut zero_buf)?;
+            record_compressed_zero_init(shared, enc, tex, &mut zero_buf)?;
+        } else if tex.format.is_multi_planar_format() {
+            return Err(VulkanError::Unsupported(
+                "multi-planar textures cannot be lazily zero-initialized",
+            ));
         } else {
             let val = vk::ClearColorValue { uint32: [0; 4] };
             // SAFETY: color image is in `TRANSFER_DST_OPTIMAL` and retained below.
@@ -890,8 +554,7 @@ fn build_pending_texture_init_cb(
         let init_layout = initial_texture_layout(tex.usage);
         if init_layout != vk::ImageLayout::TRANSFER_DST_OPTIMAL {
             let dst = state_for_layout(init_layout);
-            dst_stage |= dst.stage;
-            to_init_barriers.push(vk::ImageMemoryBarrier {
+            let to_init = vk::ImageMemoryBarrier {
                 src_access_mask: vk::AccessFlags::TRANSFER_WRITE,
                 dst_access_mask: dst.access,
                 old_layout: vk::ImageLayout::TRANSFER_DST_OPTIMAL,
@@ -901,23 +564,21 @@ fn build_pending_texture_init_cb(
                 image: tex.raw,
                 subresource_range: range,
                 ..Default::default()
-            });
+            };
+            // SAFETY: `tex` is retained below and transitions into its seeded `init_layout`.
+            unsafe {
+                enc.pipeline_barrier_raw(
+                    vk::PipelineStageFlags::TRANSFER,
+                    dst.stage,
+                    &[],
+                    &[],
+                    &[to_init],
+                );
+            }
         }
         enc.uses.textures.push(VulkanTexture { inner: Arc::clone(tex) });
     }
-    if !to_init_barriers.is_empty() {
-        // SAFETY: all textures are retained in `enc.uses.textures` and transition into their seeded `init_layout`.
-        unsafe {
-            enc.pipeline_barrier_raw(
-                vk::PipelineStageFlags::TRANSFER,
-                dst_stage,
-                &[],
-                &[],
-                &to_init_barriers,
-            );
-        }
-    }
-    let mut cb = enc.finish()?;
+    let mut cb = enc.finish_in_place()?;
     cb.uses.image_transitions.clear();
     Ok(cb)
 }
@@ -931,7 +592,7 @@ fn record_compressed_zero_init(
     let (bw, bh) = tex.format.block_dimensions();
     let block_bytes = u64::from(tex.format.block_copy_size(None).unwrap_or(16).max(1));
     let is_3d = tex.dimension == TextureDimension::D3;
-    let mut regions = Vec::new();
+    let mut regions: SmallVec<vk::BufferImageCopy, 4> = SmallVec::new();
     for mip in 0..tex.mip_level_count {
         let mip_ext = tex.extent.mip_level_size(mip, tex.dimension);
         let blocks_x = mip_ext.width.div_ceil(bw);
@@ -947,7 +608,7 @@ fn record_compressed_zero_init(
             )?;
             slice.fill(0);
             slice.flush()?;
-            enc.uses.push_upload_slab(&uref.slab);
+            enc.uses.upload_slabs.push(Arc::clone(&uref.slab));
             *zero_buf = Some(uref);
         }
         let uref = zero_buf.as_ref().expect("allocated above");
@@ -1003,8 +664,10 @@ pub(crate) fn submit_empty_drain(
     dev: &VulkanDeviceShared,
     wait_sems: &[vk::Semaphore],
 ) -> Result<u64, VulkanError> {
-    let wait_stages = vec![vk::PipelineStageFlags::TOP_OF_PIPE; wait_sems.len()];
-    let wait_vals = vec![0u64; wait_sems.len()];
+    let wait_stages: SmallVec<vk::PipelineStageFlags, INLINE_SUBMIT_SCRATCH> =
+        core::iter::repeat_n(vk::PipelineStageFlags::TOP_OF_PIPE, wait_sems.len()).collect();
+    let wait_vals: SmallVec<u64, INLINE_SUBMIT_SCRATCH> =
+        core::iter::repeat_n(0, wait_sems.len()).collect();
     let (res, hardware_lost) = {
         let _sub = lock_unpoison(&dev.submit_lock);
         match dev.sync.prepare_submit(&dev.raw) {
@@ -1014,7 +677,8 @@ pub(crate) fn submit_empty_drain(
                 (Err(err), lost)
             }
             Ok((serial, signal)) => {
-                let (mut sig_sems, mut sig_vals) = (Vec::new(), Vec::new());
+                let mut sig_sems: SmallVec<vk::Semaphore, INLINE_SUBMIT_SCRATCH> = SmallVec::new();
+                let mut sig_vals: SmallVec<u64, INLINE_SUBMIT_SCRATCH> = SmallVec::new();
                 let fence = match &signal {
                     SubmitSignal::Timeline { semaphore, value } => {
                         sig_sems.push(*semaphore);

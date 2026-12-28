@@ -14,6 +14,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::*;
 
+use crate::error_hub::{ErrorHub, ErrorScopeGuard as HubErrorScopeGuard};
 use crate::types::{
     AdapterInfo, AllocatorReport, Backend, Backends, CreateSurfaceError, DeviceDescriptor,
     DeviceKey, DeviceLostReason, DeviceType, Error, ErrorFilter, Features,
@@ -30,6 +31,7 @@ use super::bindings::{
 };
 use super::cache::{Atom, error_filter_atom, with_atom, with_cached_str};
 use super::resources::{QueueInner, WebGpuQueue};
+use super::staged_write::is_webkit_user_agent;
 use super::surface::WebGpuSurface;
 use super::{
     classify_adapter_device_type, features_from_webgpu_names, features_to_webgpu_names,
@@ -68,18 +70,30 @@ pub(crate) fn classify_gpu_error(err: &JsValue) -> Error {
     }
 }
 
-/// Discovers `navigator.gpu` in either a browser `Window` or a `WorkerGlobalScope`.
-fn discover_navigator_gpu() -> Option<Gpu> {
-    if let Some(window) = web_sys::window() {
-        if let Some(gpu) =
-            get_prop(window.as_ref(), Atom::Navigator).and_then(|n| get_prop(&n, Atom::Gpu))
-        {
-            return Some(gpu.unchecked_into());
-        }
+/// Discovers `navigator` in either a browser `Window` or a `WorkerGlobalScope`.
+fn discover_navigator() -> Option<JsValue> {
+    if let Some(window) = web_sys::window()
+        && let Some(nav) = get_prop(window.as_ref(), Atom::Navigator)
+    {
+        return Some(nav);
     }
     let global = js_sys::global();
-    let gpu = get_prop(global.as_ref(), Atom::Navigator).and_then(|n| get_prop(&n, Atom::Gpu))?;
-    Some(gpu.unchecked_into())
+    get_prop(global.as_ref(), Atom::Navigator)
+}
+
+/// Discovers `navigator.gpu` in either a browser `Window` or a `WorkerGlobalScope`.
+fn discover_navigator_gpu() -> Option<Gpu> {
+    let nav = discover_navigator()?;
+    Some(get_prop(&nav, Atom::Gpu)?.unchecked_into())
+}
+
+/// Builds a [`WebGpuQueue`], enabling staged `copyBufferToTexture` uploads on WebKit only.
+fn make_queue(raw_device: &GpuDevice, max_buffer_size: u64) -> WebGpuQueue {
+    let is_webkit = discover_navigator()
+        .and_then(|nav| get_string(&nav, Atom::UserAgent))
+        .is_some_and(|ua| is_webkit_user_agent(&ua));
+    let staging_device = is_webkit.then(|| raw_device.clone());
+    WebGpuQueue::new(QueueInner::new(raw_device.queue(), staging_device, max_buffer_size))
 }
 
 /// Direct WebGPU instance wrapping the browser's `navigator.gpu` entrypoint.
@@ -240,6 +254,25 @@ impl WebGpuAdapter {
         PresentationTimestamp::INVALID_TIMESTAMP
     }
     #[must_use] pub fn is_surface_supported(&self, _surface: &WebGpuSurface<'_>) -> bool { true }
+    #[must_use] pub const fn drm_node_ids(&self) -> Option<crate::types::DrmNodeIds> { None }
+    #[inline] #[must_use] pub fn as_js_value(&self) -> &JsValue { self.raw.as_ref() }
+
+    /// Wraps an already-acquired browser `GPUAdapter` JS object without calling `requestAdapter`
+    /// (for example across an in-page `wasm32` dev-module swap). Returns `None` if `value` is not
+    /// an object.
+    #[must_use]
+    pub fn from_js_value(value: JsValue) -> Option<Self> {
+        if !value.is_object() {
+            return None;
+        }
+        let raw: GpuAdapter = value.unchecked_into();
+        Some(Self {
+            features: read_feature_set(&raw.features()),
+            limits: read_supported_limits(&raw.limits()),
+            info: read_adapter_info(&raw),
+            raw,
+        })
+    }
 
     /// Requests a logical [`WebGpuDevice`] and [`WebGpuQueue`], rejecting unsupported required
     /// features or limits cleanly instead of silently downgrading required capabilities.
@@ -289,7 +322,7 @@ impl WebGpuAdapter {
             let raw_device: GpuDevice = dev_val.unchecked_into();
             let granted_features = read_feature_set(&raw_device.features());
             let granted_limits = read_supported_limits(&raw_device.limits());
-            let queue = WebGpuQueue::new(QueueInner::new(raw_device.queue()));
+            let queue = make_queue(&raw_device, granted_limits.max_buffer_size);
             let device = WebGpuDevice::new(
                 raw_device,
                 queue.clone(),
@@ -313,6 +346,7 @@ pub(crate) struct DeviceInner {
     pub(crate) info: AdapterInfo,
     pub(crate) lost: Cell<bool>,
     pub(crate) error_gen: Cell<u64>,
+    pub(crate) error_hub: Arc<ErrorHub>,
     uncaptured_handler: RefCell<Option<Arc<dyn UncapturedErrorHandler>>>,
     lost_callback: RefCell<Option<LostCallback>>,
     lost_detail: RefCell<Option<(DeviceLostReason, String)>>,
@@ -337,6 +371,7 @@ impl Drop for DeviceInner {
 #[derive(Clone)]
 pub struct WebGpuDevice {
     pub(crate) inner: Rc<DeviceInner>,
+    mipmap_cache: Rc<crate::mipmap::DeviceMipmapCache>,
 }
 
 impl fmt::Debug for WebGpuDevice {
@@ -375,6 +410,7 @@ impl WebGpuDevice {
             info,
             lost: Cell::new(false),
             error_gen: Cell::new(0),
+            error_hub: ErrorHub::new(),
             uncaptured_handler: RefCell::new(None),
             lost_callback: RefCell::new(None),
             lost_detail: RefCell::new(None),
@@ -427,13 +463,14 @@ impl WebGpuDevice {
             }
         });
 
-        Self { inner }
+        Self { inner, mipmap_cache: Rc::default() }
     }
 
     #[inline] #[must_use] pub fn identity(&self) -> NonZeroU64 { self.inner.identity }
     #[inline] #[must_use] pub fn key(&self) -> DeviceKey { DeviceKey(self.inner.identity) }
+    #[inline] pub(crate) fn mipmap_cache(&self) -> &crate::mipmap::DeviceMipmapCache { &self.mipmap_cache }
     #[inline] #[must_use] pub fn is_lost(&self) -> bool { self.inner.lost.get() }
-    #[inline] #[must_use] pub fn error_gen(&self) -> u64 { self.inner.error_gen.get() }
+    #[inline] #[must_use] pub fn error_gen(&self) -> u64 { self.inner.error_gen.get().wrapping_add(self.inner.error_hub.error_gen()) }
     #[inline] #[must_use] pub fn as_js_value(&self) -> &JsValue { self.inner.raw.as_ref() }
     #[inline] pub(crate) fn raw(&self) -> &GpuDevice { &self.inner.raw }
     #[inline] #[must_use] pub fn as_webgpu(&self) -> Option<&GpuDevice> { Some(&self.inner.raw) }
@@ -442,6 +479,8 @@ impl WebGpuDevice {
     #[must_use] pub fn adapter_info(&self) -> AdapterInfo { self.inner.info.clone() }
 
     pub fn on_uncaptured_error(&self, handler: Arc<dyn UncapturedErrorHandler>) {
+        let forward = Arc::clone(&handler);
+        self.inner.error_hub.on_uncaptured_error(Arc::new(move |err| forward(err)));
         *self.inner.uncaptured_handler.borrow_mut() = Some(handler);
     }
 
@@ -459,8 +498,9 @@ impl WebGpuDevice {
     }
 
     pub fn push_error_scope(&self, filter: ErrorFilter) -> ErrorScopeGuard {
+        let hub_guard = self.inner.error_hub.push_error_scope(filter);
         with_atom(error_filter_atom(filter), |f| self.inner.raw.push_error_scope(f));
-        ErrorScopeGuard { device: self.inner.raw.clone(), popped: false }
+        ErrorScopeGuard { device: self.inner.raw.clone(), hub_guard: Some(hub_guard), popped: false }
     }
 
     pub fn poll(&self, _poll_type: PollType) -> Result<PollStatus, PollError> {
@@ -471,8 +511,39 @@ impl WebGpuDevice {
         }
     }
 
+    /// Wraps an already-acquired browser `GPUDevice` JS object and its `GPUQueue` without calling
+    /// `requestDevice` (for example across an in-page `wasm32` dev-module swap). Attaches a fresh
+    /// `uncapturederror` listener and `device.lost` watcher. Returns `None` if `value` is not an
+    /// object.
+    #[must_use]
+    pub fn from_js_value(value: JsValue, adapter_info: AdapterInfo) -> Option<(Self, WebGpuQueue)> {
+        if !value.is_object() {
+            return None;
+        }
+        let raw_device: GpuDevice = value.unchecked_into();
+        let granted_features = read_feature_set(&raw_device.features());
+        let granted_limits = read_supported_limits(&raw_device.limits());
+        let queue = make_queue(&raw_device, granted_limits.max_buffer_size);
+        let device = Self::new(
+            raw_device,
+            queue.clone(),
+            granted_features,
+            granted_limits,
+            adapter_info,
+        );
+        Some((device, queue))
+    }
+
+    /// Releases this handle's retained scratch pools and mipmap cache without destroying the
+    /// underlying browser `GPUDevice`, preparing it to be handed off to a replacement Wasm module.
+    pub fn release_caches(&self) {
+        self.inner.queue.clear_retained_scratch_pool();
+        self.mipmap_cache.destroy();
+    }
+
     pub fn destroy(&self) {
         self.inner.lost.set(true);
+        self.release_caches();
         self.inner.raw.destroy();
     }
 
@@ -491,15 +562,17 @@ pub fn raw_js_device(device: &WebGpuDevice) -> &JsValue {
 #[must_use = "ErrorScopeGuard should be explicitly popped via `.pop()` to observe captured errors"]
 pub struct ErrorScopeGuard {
     device: GpuDevice,
+    hub_guard: Option<HubErrorScopeGuard>,
     popped: bool,
 }
 
 impl ErrorScopeGuard {
     pub fn pop(mut self) -> impl Future<Output = Option<Error>> + 'static {
         self.popped = true;
+        let local = self.hub_guard.take().and_then(|g| g.pop().into_inner());
         let promise = self.device.pop_error_scope();
         async move {
-            match JsFuture::from(promise).await {
+            let browser = match JsFuture::from(promise).await {
                 Ok(val) if val.is_null() || val.is_undefined() => None,
                 Ok(val) => Some(classify_gpu_error(&val)),
                 Err(err) => {
@@ -510,7 +583,8 @@ impl ErrorScopeGuard {
                         Some(classify_gpu_error(&err))
                     }
                 }
-            }
+            };
+            local.or(browser)
         }
     }
 }

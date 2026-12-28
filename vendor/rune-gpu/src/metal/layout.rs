@@ -7,6 +7,7 @@
 //! adding the layout's base.
 
 use std::sync::Arc;
+use rune_alloc::{SmallBuf, SmallVec};
 use super::submit::TextureUses;
 
 use rune_objc::metal::{MTLSamplerState, MTLTexture};
@@ -15,24 +16,21 @@ use super::shader::{
     BindExternalTextureTarget, BindSamplerTarget, BindTarget, EntryPointResources, ResourceBinding,
 };
 
+use crate::bind_check::{
+    AllocatedSlots, DynamicBufferCheck, allocate_entry_slots, plan_pipeline_layout_slots,
+    validate_bind_group_layout_entries,
+};
 use crate::lazy_init::SubresourceRange;
+use super::exports::resources::MetalMapState;
 use super::resource::{Live, TextureRaw, ViewRaw};
 use super::store::Store;
 use super::{Obj, Shared, send_sync};
 
 /// The stages a pipeline binds resources for: vertex and fragment for render pipelines, then compute.
-pub(super) const STAGES: [crate::types::ShaderStages; 3] = [crate::types::ShaderStages::VERTEX, crate::types::ShaderStages::FRAGMENT, crate::types::ShaderStages::COMPUTE];
+pub(super) use crate::bind_check::{STAGES, StageCounts as Counts};
 
 /// The compute stage's index in `STAGES`.
 pub(super) const COMPUTE: usize = 2;
-
-/// Slots of each kind a stage has handed out.
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Counts {
-    pub(super) buffers: u8,
-    pub(super) textures: u8,
-    pub(super) samplers: u8,
-}
 
 pub(crate) struct BindGroupLayout {
     /// Sorted by binding.
@@ -50,9 +48,13 @@ pub(crate) struct LayoutRaw {
     pub(super) invalid: bool,
     /// Each group's first slots, per stage.
     pub(super) bases: Vec<[Counts; 3]>,
+    /// Total slots used per stage (including `immediates_buffer` and `sizes_buffer`).
+    pub(super) stage_counts: [Counts; 3],
+    /// Bit `i` is set when group slot `i` was declared as `Some(&BindGroupLayout)`.
+    pub(super) required_groups: u8,
     pub(super) stages: [EntryPointResources; 3],
     pub(super) immediates: u32,
-    /// Each group's entries, for `get_bind_group_layout` and binding-array validation.
+    /// Each group's entries, for `get_bind_group_layout`, binding-array validation, and pass-time compatibility.
     groups: Vec<Arc<[crate::types::BindGroupLayoutEntry]>>,
 }
 
@@ -65,6 +67,30 @@ impl LayoutRaw {
             .binary_search_by_key(&binding, |e| e.binding)
             .ok()
             .map(|i| &entries[i])
+    }
+
+    /// Returns the sorted layout entries declared for group slot `index`, if within range.
+    #[inline]
+    pub(super) fn group_entries(&self, index: usize) -> Option<&Arc<[crate::types::BindGroupLayoutEntry]>> {
+        self.groups.get(index)
+    }
+
+    /// Returns `true` when group slot `index` was explicitly declared in this pipeline layout.
+    #[inline]
+    pub(super) fn group_required(&self, index: usize) -> bool {
+        index < crate::bind_check::MAX_BIND_GROUPS && (self.required_groups & (1u8 << index)) != 0
+    }
+
+    /// Bitmask of group slots explicitly declared (`Some`) in this pipeline layout.
+    #[inline]
+    pub(super) fn required_groups_mask(&self) -> u8 {
+        self.required_groups
+    }
+
+    /// Total hardware slots consumed per stage (including `immediates_buffer` and `sizes_buffer`).
+    #[inline]
+    pub(super) fn stage_counts(&self) -> &[Counts; 3] {
+        &self.stage_counts
     }
 
     /// Returns `(group, binding, count)` for every binding-array entry visible to
@@ -87,10 +113,6 @@ impl LayoutRaw {
     }
 }
 
-pub(crate) struct BindGroup {
-    pub(super) raw: Arc<GroupRaw>,
-}
-
 impl GroupRaw {
     pub(super) fn new_for_device(device_id: usize, live: Live) -> Self {
         Self {
@@ -107,21 +129,28 @@ pub(crate) struct GroupRaw {
     pub(super) invalid: bool,
     /// Owning logical `MetalDevice` identity (`Shared::device_id`).
     pub(super) device_id: usize,
+    /// Sorted layout entries this bind group was created from, for pass-time layout compatibility checks.
+    pub(super) layout_entries: Arc<[crate::types::BindGroupLayoutEntry]>,
     /// Number of dynamic buffer offsets expected when binding this group.
     pub(super) dynamic_count: usize,
+    /// Per-dynamic-buffer metadata (in ascending binding order) for alignment and bounds validation.
+    pub(super) dynamic_bindings: SmallVec<DynamicBufferCheck, 2>,
     pub(super) stages: [StageBinds; 3],
     /// Storage buffers' bound lengths by `(binding, array_index, byte_size)`, which the sizes
     /// buffer reports (`array_index == 0` for non-array storage buffers).
-    pub(super) sizes: Vec<(u32, u32, u32)>,
+    pub(super) sizes: SmallVec<(u32, u32, u32), 4>,
     /// Samplers referenced via `gpuResourceID()` inside Tier 2 argument buffers (not `MTLResource`,
     /// so not passed to `useResource:`, but retained until GPU execution completes).
     #[allow(dead_code, reason = "held to keep samplers referenced via gpuResourceID alive")]
     pub(super) retained_samplers: Vec<Obj<MTLSamplerState>>,
     /// In-flight usage counters of shared textures bound by this group.
-    pub(super) texture_uses: Vec<Arc<TextureUses>>,
+    pub(super) texture_uses: SmallBuf<Arc<TextureUses>, 2>,
     /// Lazy-initialized texture views (Private render targets and uninitialized Shared textures)
     /// bound by this group.
-    pub(super) lazy_views: Vec<(Arc<TextureRaw>, SubresourceRange)>,
+    pub(super) lazy_views: SmallBuf<(Arc<TextureRaw>, SubresourceRange), 2>,
+    /// Device-independent buffer map trackers referenced by this group, for mapped-buffer
+    /// submission checks (never `Buffer`, which would close a `Keep -> GroupRaw -> MetalBuffer -> Shared` cycle).
+    pub(crate) bound_buffers: SmallBuf<Arc<MetalMapState>, 4>,
     /// Owners of the textures it binds that this backend didn't make.
     #[allow(dead_code, reason = "held, never read")]
     owners: Vec<super::Owner>,
@@ -131,9 +160,9 @@ pub(crate) struct GroupRaw {
 
 #[derive(Debug, Default)]
 pub(super) struct StageBinds {
-    pub(super) buffers: Vec<BufferBind>,
-    pub(super) textures: Vec<(u8, Obj<MTLTexture>)>,
-    pub(super) samplers: Vec<(u8, Obj<MTLSamplerState>)>,
+    pub(super) buffers: SmallBuf<BufferBind, 4>,
+    pub(super) textures: SmallBuf<(u8, Obj<MTLTexture>), 4>,
+    pub(super) samplers: SmallBuf<(u8, Obj<MTLSamplerState>), 2>,
 }
 
 #[derive(Debug)]
@@ -142,67 +171,40 @@ pub(super) struct BufferBind {
     /// Resolved to its current storage when the group is applied.
     pub(super) store: Arc<Store>,
     pub(super) offset: u64,
+    /// Bound byte length (at least `min_binding_size`) validated against `buffer.size` at pass apply.
+    pub(super) bound_size: u64,
     /// Its index among the group's dynamic offsets.
     pub(super) dynamic: Option<usize>,
 }
 
 send_sync!(GroupRaw);
-super::shader::debug_stub!(BindGroupLayout, PipelineLayout, LayoutRaw, BindGroup, GroupRaw);
+super::shader::debug_stub!(BindGroupLayout, PipelineLayout, LayoutRaw, GroupRaw);
 
-/// The bind target an entry takes in a stage, advancing `counts` with overflow checks.
-pub(super) fn try_target(entry: &crate::types::BindGroupLayoutEntry, counts: &mut Counts) -> Result<BindTarget, String> {
+fn bind_target_from_slots(allocated: AllocatedSlots) -> BindTarget {
     let mut target = BindTarget::default();
-    if entry.count.is_some() {
-        let Some(next) = counts.buffers.checked_add(1) else {
-            return Err("stage buffer binding slots exceed maximum (255)".into());
-        };
-        target.buffer = Some(counts.buffers);
-        counts.buffers = next;
-        return Ok(target);
-    }
-    match entry.ty {
-        crate::types::BindingType::Buffer { ty, .. } => {
-            let Some(next) = counts.buffers.checked_add(1) else {
-                return Err("stage buffer binding slots exceed maximum (255)".into());
-            };
-            target.buffer = Some(counts.buffers);
-            target.mutable = matches!(ty, crate::types::BufferBindingType::Storage { read_only: false });
-            counts.buffers = next;
+    match allocated {
+        AllocatedSlots::Buffer { slot, mutable } => {
+            target.buffer = Some(slot);
+            target.mutable = mutable;
         }
-        crate::types::BindingType::Sampler(_) => {
-            let Some(next) = counts.samplers.checked_add(1) else {
-                return Err("stage sampler binding slots exceed maximum (255)".into());
-            };
-            target.sampler = Some(BindSamplerTarget::Resource(counts.samplers));
-            counts.samplers = next;
+        AllocatedSlots::Sampler(slot) => {
+            target.sampler = Some(BindSamplerTarget::Resource(slot));
         }
-        crate::types::BindingType::Texture { .. } => {
-            let Some(next) = counts.textures.checked_add(1) else {
-                return Err("stage texture binding slots exceed maximum (255)".into());
-            };
-            target.texture = Some(counts.textures);
-            counts.textures = next;
+        AllocatedSlots::Texture { slot, mutable } => {
+            target.texture = Some(slot);
+            target.mutable = mutable;
         }
-        crate::types::BindingType::StorageTexture { access, .. } => {
-            let Some(next) = counts.textures.checked_add(1) else {
-                return Err("stage texture binding slots exceed maximum (255)".into());
-            };
-            target.texture = Some(counts.textures);
-            target.mutable = access != crate::types::StorageTextureAccess::ReadOnly;
-            counts.textures = next;
-        }
-        crate::types::BindingType::ExternalTexture => {
-            let Some((planes, params, next_textures, next_buffers)) =
-                crate::external_texture::allocate_external_texture_slots(counts.textures, counts.buffers)
-            else {
-                return Err("stage external texture binding slots exceed maximum (255)".into());
-            };
+        AllocatedSlots::ExternalTexture { planes, params } => {
             target.external_texture = Some(BindExternalTextureTarget { planes, params });
-            counts.textures = next_textures;
-            counts.buffers = next_buffers;
         }
     }
-    Ok(target)
+    target
+}
+
+/// The bind target an entry takes in a stage, advancing `counts` within Metal's hardware
+/// argument-table limits (`31` buffers, `16` samplers, `128` textures).
+pub(super) fn try_target(entry: &crate::types::BindGroupLayoutEntry, counts: &mut Counts) -> Result<BindTarget, String> {
+    allocate_entry_slots(entry, counts).map(bind_target_from_slots)
 }
 
 /// Records shared-texture usage tracking, lazy-clear tracking, and foreign owner retention for
@@ -239,12 +241,9 @@ impl BindGroupLayout {
         let label = desc.label.unwrap_or("bind group layout");
         let mut entries = desc.entries.to_vec();
         rune_core::sort::small_sort_unstable_by(&mut entries, |a, b| a.binding < b.binding);
-        for entry in &entries {
-            if let Err(msg) = crate::external_texture::validate_bind_group_layout_entry(device_features, entry, label)
-            {
-                shared.report(crate::types::ErrorFilter::Validation, msg);
-                return Self::invalid();
-            }
+        if let Err(msg) = validate_bind_group_layout_entries(device_features, &entries, label) {
+            shared.report(crate::types::ErrorFilter::Validation, msg);
+            return Self::invalid();
         }
         BindGroupLayout { entries: entries.into(), valid: true }
     }
@@ -266,6 +265,8 @@ impl PipelineLayout {
             raw: Arc::new(LayoutRaw {
                 invalid: true,
                 bases: Vec::new(),
+                stage_counts: [Counts::default(); 3],
+                required_groups: 0,
                 stages: Default::default(),
                 immediates: 0,
                 groups: Vec::new(),
@@ -278,6 +279,8 @@ impl PipelineLayout {
         Arc::new(LayoutRaw {
             invalid: false,
             bases: Vec::new(),
+            stage_counts: [Counts::default(); 3],
+            required_groups: 0,
             stages: Default::default(),
             immediates: 0,
             groups: Vec::new(),
@@ -288,36 +291,35 @@ impl PipelineLayout {
         if groups.iter().flatten().any(|l| !l.valid) {
             return Ok(Self::invalid());
         }
-        let mut counts = [Counts::default(); 3];
         let mut stages: [EntryPointResources; 3] = Default::default();
-        let mut storage = [false; 3];
-        if immediate_size > 0 {
-            for (s, resources) in stages.iter_mut().enumerate() {
-                resources.immediates_buffer = Some(counts[s].buffers);
-                counts[s].buffers += 1;
-            }
-        }
-        let mut bases = Vec::with_capacity(groups.len());
-        let mut entries = Vec::with_capacity(groups.len());
-        for (group, layout) in groups.iter().enumerate() {
-            bases.push(counts);
-            entries.push(layout.map_or_else(|| Arc::from([]), |l| l.entries.clone()));
-            let Some(layout) = layout else { continue };
-            for entry in layout.entries.iter() {
-                let binding = ResourceBinding { group: group as u32, binding: entry.binding };
-                let is_storage = matches!(entry.ty, crate::types::BindingType::Buffer { ty: crate::types::BufferBindingType::Storage { .. }, .. });
-                for (s, stage) in STAGES.iter().enumerate() {
-                    if !entry.visibility.contains(*stage) { continue }
-                    storage[s] |= is_storage;
-                    stages[s].resources.insert(binding, try_target(entry, &mut counts[s])?);
-                }
-            }
-        }
+        let slices: SmallVec<Option<&[crate::types::BindGroupLayoutEntry]>, 8> =
+            groups.iter().map(|slot| slot.map(|l| l.entries.as_ref())).collect();
+        let planned = plan_pipeline_layout_slots(
+            &slices,
+            immediate_size,
+            super::MAX_IMMEDIATE_SIZE,
+            |s, group, binding, allocated| {
+                stages[s].insert(ResourceBinding { group, binding }, bind_target_from_slots(allocated));
+            },
+        )?;
         for s in 0..3 {
-            if storage[s] { stages[s].sizes_buffer = Some(counts[s].buffers); }
+            stages[s].immediates_buffer = planned.immediates_buffer[s];
+            stages[s].sizes_buffer = planned.sizes_buffer[s];
         }
+        let entries = groups
+            .iter()
+            .map(|layout| layout.map_or_else(|| Arc::from([]), |l| l.entries.clone()))
+            .collect();
         Ok(PipelineLayout {
-            raw: Arc::new(LayoutRaw { invalid: false, bases, stages, immediates: immediate_size, groups: entries }),
+            raw: Arc::new(LayoutRaw {
+                invalid: false,
+                bases: planned.bases,
+                stage_counts: planned.stage_counts,
+                required_groups: planned.required_groups,
+                stages,
+                immediates: immediate_size,
+                groups: entries,
+            }),
         })
     }
 }

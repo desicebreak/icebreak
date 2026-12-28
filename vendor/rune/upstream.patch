@@ -1,6 +1,8 @@
---- a/android/src/main/java/dev/rune/RuneActivity.kt
-+++ b/android/src/main/java/dev/rune/RuneActivity.kt
-@@ -116,7 +116,8 @@
+diff --git a/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt b/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt
+index 46a48ad3ab..c31c3dfec1 100644
+--- a/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt
++++ b/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt
+@@ -149,7 +149,8 @@ open class RuneActivity : Activity() {
          lastFontScale = fontScale(resources.configuration)
          lastLocaleTags = localeTags(resources.configuration)
          val retained = takeRetainedInstance()
@@ -8,9 +10,9 @@
 +        // Icebreak: or a host that ran on without an activity.
 +        val hostToken = retained?.hostToken ?: RuneView.takeBackgroundHost()
          pendingPickRequestId = retained?.pendingPickRequestId
-         RuneView.stageSavedState(savedInstanceState?.getByteArray(KEY_SAVED_STATE))
-         runeView = RuneView(this, nativeLibraryName(), hostToken)
-@@ -457,6 +458,12 @@
+         pendingPhotoPickRequestId = retained?.pendingPhotoPickRequestId
+         retained?.pendingPhotoPickRequestCodes?.let { photoPickSlots.restore(it) }
+@@ -715,6 +716,12 @@ open class RuneActivity : Activity() {
          )
      }
  
@@ -23,8 +25,8 @@
      override fun onDestroy() {
          unregisterBackCallback()
          if (::displayFeatures.isInitialized) {
-@@ -475,6 +482,12 @@
-                 runeView.onFirstFrame = null
+@@ -744,6 +751,12 @@ open class RuneActivity : Activity() {
+                 renderErrorView = null
                  runeView.detachForConfigChange()
              }
 +        } else if (::runeView.isInitialized && keepsHost() && runeView.detachForBackground()) {
@@ -36,9 +38,11 @@
          } else {
              val abandonedToken = retainedHostToken
              retainedHostToken = 0L
---- a/android/src/main/java/dev/rune/RuneView.kt
-+++ b/android/src/main/java/dev/rune/RuneView.kt
-@@ -932,6 +932,15 @@
+diff --git a/crates/rune/android/src/main/java/dev/rune/RuneView.kt b/crates/rune/android/src/main/java/dev/rune/RuneView.kt
+index af2b051bf6..d82b50ce92 100644
+--- a/crates/rune/android/src/main/java/dev/rune/RuneView.kt
++++ b/crates/rune/android/src/main/java/dev/rune/RuneView.kt
+@@ -1010,6 +1010,15 @@ open class RuneView @JvmOverloads constructor(
      @Suppress("DEPRECATION")
      internal fun onImeKeyEvent(event: KeyEvent): Boolean {
          if (detached) return false
@@ -54,7 +58,7 @@
          return when (event.action) {
              KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
              KeyEvent.ACTION_UP -> dispatchKeyUp(event)
-@@ -2879,6 +2888,23 @@
+@@ -3339,6 +3348,23 @@ open class RuneView @JvmOverloads constructor(
          nativeConfigureInspectSocket(endpoint)
      }
  
@@ -77,8 +81,8 @@
 +
      fun onDestroy() {
          destroyed = true
-         if (detached) return
-@@ -3241,6 +3267,39 @@
+         hostActivity()?.let { nativeNotifyDetachActivity(it) }
+@@ -3786,6 +3812,39 @@ open class RuneView @JvmOverloads constructor(
  
          @JvmStatic
          private external fun nativeDestroyParked(token: Long): Boolean
@@ -118,8 +122,10 @@
          private const val MAX_COMMIT_CONTENT_BYTES: Int = 25 * 1024 * 1024
          private val SUPPORTED_CONTENT_MIME_TYPES: Array<String> = arrayOf(
              "image/png",
---- a/src/platform/android/editor.rs
-+++ b/src/platform/android/editor.rs
+diff --git a/crates/rune/src/platform/android/editor.rs b/crates/rune/src/platform/android/editor.rs
+index 19f899e489..a7dfbfe1d7 100644
+--- a/crates/rune/src/platform/android/editor.rs
++++ b/crates/rune/src/platform/android/editor.rs
 @@ -5,7 +5,7 @@
  //! off-device.
  
@@ -129,7 +135,7 @@
  
  // Android `android.text.InputType` constants.
  pub(crate) const TYPE_CLASS_TEXT: i32 = 0x0000_0001;
-@@ -24,7 +24,13 @@
+@@ -24,7 +24,13 @@ pub(crate) const TYPE_NUMBER_VARIATION_PASSWORD: i32 = 0x0000_0010;
  pub(crate) const TYPE_NUMBER_FLAG_DECIMAL: i32 = 0x0000_2000;
  
  // Android `android.view.inputmethod.EditorInfo` constants.
@@ -143,7 +149,7 @@
  pub(crate) const IME_ACTION_DONE: i32 = 0x0000_0006;
  pub(crate) const IME_FLAG_NO_PERSONALIZED_LEARNING: i32 = 0x0100_0000;
  pub(crate) const IME_FLAG_NO_FULLSCREEN: i32 = 0x0200_0000;
-@@ -81,6 +87,24 @@
+@@ -81,6 +87,24 @@ impl EditorConfig {
          }
      }
  
@@ -168,7 +174,7 @@
      /// Returns a copy of this configuration with `accepts_content` set to `accepts`.
      pub(crate) const fn with_accepts_content(mut self, accepts: bool) -> Self {
          self.accepts_content = accepts;
-@@ -239,6 +263,7 @@
+@@ -239,6 +263,7 @@ pub(crate) const fn editor_config_with_content(
  /// secure password/PIN field) or an app-owned `El::ime_cursor` wants a soft keyboard.
  pub(crate) fn active_editor_config(rt: &RuntimeCore) -> Option<EditorConfig> {
      if let Some((mode, single_line, secure)) = rt.focused_editable_input() {
@@ -176,7 +182,7 @@
          return editor_config_with_content(
              mode,
              single_line,
-@@ -247,7 +272,8 @@
+@@ -247,7 +272,8 @@ pub(crate) fn active_editor_config(rt: &RuntimeCore) -> Option<EditorConfig> {
              rt.focused_editable_accepts_content(),
              rt.focused_editable_autocapitalize(),
              rt.focused_editable_autocorrect(),
@@ -186,17 +192,11 @@
      }
      rt.ime_area.map(|_| {
          EditorConfig::default_multiline().with_accepts_content(rt.accepts_commit_content())
---- a/src/platform/android/host/jni.rs
-+++ b/src/platform/android/host/jni.rs
-@@ -20,6 +20,7 @@
- use crate::platform::android::input::{self, MappedKey, TextInputAction};
- use crate::platform::android::machine::Event;
- use crate::platform::android::picker::PickAnswer;
-+use crate::platform::android::touch::{ACTION_DOWN, ACTION_MASK};
- use crate::platform::android::selection::{self, Presentation};
- use crate::platform::android::{
-     a11y, document, incoming_share, links, logcat, presence_jni, selection_jni, spell_jni,
-@@ -81,6 +82,7 @@
+diff --git a/crates/rune/src/platform/android/host/jni.rs b/crates/rune/src/platform/android/host/jni.rs
+index 6c18b9241d..98e032ab0e 100644
+--- a/crates/rune/src/platform/android/host/jni.rs
++++ b/crates/rune/src/platform/android/host/jni.rs
+@@ -77,6 +77,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
              jni_method(c"nativeDetachForConfigChange", c"()J", native_detach_for_config_change as *const () as *mut c_void),
              jni_method(c"nativeReattach", c"(J)Z", native_reattach as *const () as *mut c_void),
              jni_method(c"nativeDestroyParked", c"(J)Z", native_destroy_parked as *const () as *mut c_void),
@@ -204,41 +204,7 @@
              jni_method(c"nativeTrimMemory", c"(I)V", native_trim_memory as *const () as *mut c_void),
              jni_method(c"nativeClockChanged", c"(I)V", super::native_clock_changed as *const () as *mut c_void),
              jni_method(c"nativeDestroy", c"()V", native_destroy as *const () as *mut c_void),
-@@ -157,6 +159,13 @@
-     accepted
- }
- 
-+/// Icebreak: a press acts on the text as it stands. Android's own fields hold the word
-+/// still composing in their text, where a Send button reads it; Rune holds it apart, so it
-+/// is committed as the press begins.
-+fn finish_composition_for_press(env: *mut JNIEnv) {
-+    let _ = deliver_ime_edit(env, ImeEdit::FinishComposingText);
-+}
-+
- pub(crate) fn query_ime_window<R>(f: impl FnOnce(&ImeWindow) -> R) -> Option<R> {
-     HOST.with(|slot| {
-         let borrow = slot.borrow();
-@@ -513,6 +522,9 @@
-             touch_major_px,
-             touch_minor_px,
-         };
-+        if action & ACTION_MASK == ACTION_DOWN {
-+            finish_composition_for_press(env);
-+        }
-         let _ = dispatch(
-             env,
-             this,
-@@ -555,6 +567,9 @@
-         let raw = crate::platform::android::touch::RawAndroidMouseButton {
-             pressed: pressed != JNI_FALSE, pointer_id, button_bit, x_px, y_px,
-         };
-+        if pressed != JNI_FALSE {
-+            finish_composition_for_press(env);
-+        }
-         dispatch(env, this, Event::MouseButton(raw), ptr::null_mut());
-     })
- }
-@@ -777,6 +792,22 @@
+@@ -744,6 +745,22 @@ unsafe extern "system" fn native_destroy_parked(
      })
  }
  
@@ -261,9 +227,61 @@
  unsafe extern "system" fn native_trim_memory(env: *mut JNIEnv, this: jobject, level: jint) {
      jni_guard((), || {
          if this.is_null() {
---- a/src/platform/android/ime_window.rs
-+++ b/src/platform/android/ime_window.rs
-@@ -124,6 +124,8 @@
+diff --git a/crates/rune/src/platform/android/host/touch.rs b/crates/rune/src/platform/android/host/touch.rs
+index 10208c9531..4cc947cc23 100644
+--- a/crates/rune/src/platform/android/host/touch.rs
++++ b/crates/rune/src/platform/android/host/touch.rs
+@@ -11,9 +11,10 @@ use rune_core::android_ffi::{
+ };
+ 
+ use crate::platform::android::bridge::{jni_guard, jni_method};
++use crate::platform::android::ime_window::ImeEdit;
+ use crate::platform::android::machine::Event;
+ use crate::platform::android::touch::{
+-    RawAndroidMouseButton, RawAndroidScroll, RawAndroidTouch, RawAndroidTouchTelemetry,
++    ACTION_DOWN, ACTION_MASK, RawAndroidMouseButton, RawAndroidScroll, RawAndroidTouch, RawAndroidTouchTelemetry,
+ };
+ 
+ use super::emit::dispatch;
+@@ -49,6 +50,13 @@ pub(super) fn native_methods() -> [JNINativeMethod; 5] {
+     ]
+ }
+ 
++/// Icebreak: a press acts on the text as it stands. Android's own fields hold the word
++/// still composing in their text, where a Send button reads it; Rune holds it apart, so it
++/// is committed as the press begins.
++fn finish_composition_for_press(env: *mut JNIEnv) {
++    let _ = super::deliver_ime_edit(env, ImeEdit::FinishComposingText);
++}
++
+ #[allow(clippy::too_many_arguments)]
+ unsafe extern "system" fn native_touch(
+     env: *mut JNIEnv,
+@@ -88,6 +96,9 @@ unsafe extern "system" fn native_touch(
+             time_ns,
+             telemetry,
+         };
++        if action & ACTION_MASK == ACTION_DOWN {
++            finish_composition_for_press(env);
++        }
+         let _ = dispatch(env, this, Event::Touch(raw), ptr::null_mut());
+     })
+ }
+@@ -135,6 +146,9 @@ unsafe extern "system" fn native_mouse_button(
+             x_px,
+             y_px,
+         };
++        if pressed != JNI_FALSE {
++            finish_composition_for_press(env);
++        }
+         dispatch(env, this, Event::MouseButton(raw), ptr::null_mut());
+     })
+ }
+diff --git a/crates/rune/src/platform/android/ime_window.rs b/crates/rune/src/platform/android/ime_window.rs
+index 004c436412..ef81644a70 100644
+--- a/crates/rune/src/platform/android/ime_window.rs
++++ b/crates/rune/src/platform/android/ime_window.rs
+@@ -124,6 +124,8 @@ struct VisibleWindow {
  pub(crate) struct ImeWindow {
      phase: WindowPhase,
      last_reported: Option<SelectionState>,
@@ -272,7 +290,7 @@
  }
  
  // The same UTF-16 <-> UTF-8 conversions the Windows and iOS bridges use
-@@ -304,6 +306,12 @@
+@@ -304,6 +306,12 @@ impl ImeWindow {
          })
      }
  
@@ -285,7 +303,7 @@
      /// Reconciles the cached window with `RuntimeCore` after a frame completes.
      ///
      /// - When `ime_text` is `Some(next)`, updates the committed window and signals
-@@ -319,6 +327,7 @@
+@@ -319,6 +327,7 @@ impl ImeWindow {
          preedit: Option<(&str, Option<(usize, usize)>)>,
          host_restarted: bool,
      ) -> WindowSync {
@@ -293,7 +311,7 @@
          if !ime_allowed {
              self.clear();
              return WindowSync::NONE;
-@@ -496,24 +505,17 @@
+@@ -496,24 +505,17 @@ impl ImeWindow {
      }
  
      fn edit_finish_composing_text(&mut self) -> Vec<TextInputAction> {
@@ -328,7 +346,7 @@
      }
  
      fn edit_set_composing_region(&mut self, start_u16: i32, end_u16: i32) -> Vec<TextInputAction> {
-@@ -541,7 +543,20 @@
+@@ -541,7 +543,20 @@ impl ImeWindow {
              return actions;
          }
  
@@ -350,45 +368,19 @@
          let region_text = base.text[b_start..b_end].to_owned();
          let field_range = (base.start + b_start)..(base.start + b_end);
  
---- a/src/platform/android/input.rs
-+++ b/src/platform/android/input.rs
-@@ -440,6 +440,13 @@
-         })
-     }
- 
-+    /// Icebreak: a key, or the keyboard's action key, acts on the text as it stands, as in
-+    /// Android's own fields. Rune holds a composition apart from the text and drops Return
-+    /// while one is open, so it is committed first; the keyboard then hears that it was.
-+    fn finish_composition_first(env: *mut JNIEnv) {
-+        let _ = host::deliver_ime_edit(env, ImeEdit::FinishComposingText);
-+    }
-+
-     unsafe extern "system" fn native_editor_action(
-         env: *mut JNIEnv,
-         _this: jobject,
-@@ -449,6 +456,7 @@
-             let Some(event) = map_editor_action(action_code) else {
-                 return JNI_FALSE;
-             };
-+            finish_composition_first(env);
-             if host::deliver_text_input(env, TextInputAction::key_down(event, false)) {
-                 JNI_TRUE
-             } else {
-@@ -470,6 +478,7 @@
-             let Some(mapped) = map_key(key_code, meta_state, unicode_char, unmodified_char) else {
-                 return JNI_FALSE;
-             };
-+            finish_composition_first(env);
-             if host::deliver_text_input(env, TextInputAction::mapped_key_down(mapped, repeat != JNI_FALSE)) {
-                 JNI_TRUE
-             } else {
---- a/src/platform/android/page.rs
-+++ b/src/platform/android/page.rs
-@@ -546,6 +546,7 @@
+diff --git a/crates/rune/src/platform/android/page.rs b/crates/rune/src/platform/android/page.rs
+index 3f42f26fe3..b246285456 100644
+--- a/crates/rune/src/platform/android/page.rs
++++ b/crates/rune/src/platform/android/page.rs
+@@ -546,7 +546,10 @@ impl AndroidPage for TypedPage {
          self.ensure_runtime(env, wake);
          let Some(core) = self.state.core() else { return false };
-         if let TextInputAction::KeyDown { repeat, .. } = &action {
-+            self.ime_window.note_typed();
-             self.observability.report_key(true, *repeat, core.has_focus(), None);
+         match &action {
+-            TextInputAction::KeyDown { repeat, .. } => self.observability.report_key(true, *repeat, core.has_focus(), None),
++            TextInputAction::KeyDown { repeat, .. } => {
++                self.ime_window.note_typed();
++                self.observability.report_key(true, *repeat, core.has_focus(), None);
++            }
+             TextInputAction::EditorAction(_) => self.observability.report_key(true, false, core.has_focus(), None),
+             _ => {}
          }
-         let mut action = Some(action);

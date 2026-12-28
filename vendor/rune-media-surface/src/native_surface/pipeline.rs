@@ -35,12 +35,11 @@ use super::*;
 use importer::Imported;
 use rune_core::Blend;
 
-/// The video pass's shader; on Windows its DX12 bytecode ships precompiled (`dxbc.rs`).
 #[cfg(all(
     not(any(target_os = "linux", target_os = "android")),
     any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface")
 ))]
-pub(super) const WGSL: &str = include_str!("video.wgsl");
+include!("wgsl_gen.rs.inc");
 // Icebreak: Linux and Android tone map HDR as Icebreak's screen share does. The SPIR-V archive
 // is built from this file, so the other platforms' bytecode still matches `video.wgsl`.
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -78,6 +77,12 @@ impl SurfaceRenderer {
         match self.0 {}
     }
     pub fn srgb_blend(&self) -> bool {
+        match self.0 {}
+    }
+    pub fn set_target_format(&mut self, _: rune_gpu::TextureFormat) {
+        match self.0 {}
+    }
+    pub fn target_format(&self) -> rune_gpu::TextureFormat {
         match self.0 {}
     }
     pub fn set_edr_headroom(&mut self, _: f32) {
@@ -219,6 +224,12 @@ impl SurfaceRenderer {
     pub fn encode_waits(&self, _: &mut rune_gpu::CommandEncoder) {
         match self.0 {}
     }
+    pub fn set_collect_sampled_surfaces(&self, _: bool) {
+        match self.0 {}
+    }
+    pub fn collect_sampled_surfaces(&self, _: &mut Vec<SampledSurfaceFrame>) {
+        match self.0 {}
+    }
     pub fn submit(&self, _: &rune_gpu::Queue, _: rune_gpu::CommandEncoder) -> rune_gpu::SubmissionIndex {
         match self.0 {}
     }
@@ -255,7 +266,38 @@ struct SurfaceExtras {
     staging: Option<rune_staging::Staging>,
     byte_rings: byte_ring::ByteRingPool,
     damage: damage::SurfaceDamageTracker,
+    live_keys: rune_core::FxHashSet<usize>,
+    slot_index: damage::DrawSlotIndex,
     quiet_prepares: u32,
+}
+
+#[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
+const LIVE_KEY_SET_THRESHOLD: usize = 16;
+
+#[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
+#[inline]
+fn key_in_draws(
+    draws: &[SurfaceDraw],
+    live_keys: Option<&rune_core::FxHashSet<usize>>,
+    key: usize,
+) -> bool {
+    match live_keys {
+        Some(set) => set.contains(&key),
+        None => draws.iter().any(|d| d.surface.key() == key),
+    }
+}
+
+#[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
+struct PreparedBinding {
+    bind: rune_gpu::BindGroup,
+    uniform: rune_staging::OwnedBuffer,
+    /// Last uniform bytes uploaded to `uniform` and the `Staging::lost()` generation at upload
+    /// time, so identical frames skip redundant GPU writes while staying coherent with
+    /// `SurfaceRenderer::target` viewport updates and dropped staging encoders.
+    uniform_cache: frame::UniformCache,
+    /// Bind groups this draw made for other textures/filters, newest last: a decoder cycles a
+    /// few, so a new picture in one it drew before binds with no allocation.
+    binds: std::collections::VecDeque<([rune_gpu::Texture; 2], ImageFilter, rune_gpu::BindGroup)>,
 }
 
 #[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
@@ -264,19 +306,19 @@ struct Prepared {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     wait_encoded: std::sync::atomic::AtomicBool,
     before: u32,
-    bind: rune_gpu::BindGroup,
-    uniform: rune_staging::OwnedBuffer,
-    /// Last uniform bytes uploaded to `uniform` and the `Staging::lost()` generation at upload
-    /// time, so identical frames skip redundant GPU writes while staying coherent with
-    /// `SurfaceRenderer::target` viewport updates and dropped staging encoders.
-    uniform_cache: std::sync::Mutex<frame::UniformCache>,
+    /// Guarded so `SurfaceRenderer::target(&self, ...)` can swap in a fresh uniform buffer when
+    /// the current buffer is referenced by an unsubmitted draw.
+    binding: std::sync::Mutex<PreparedBinding>,
     imported: Arc<Imported>,
     surface: NativeSurface,
-    /// Sampling filter currently bound in `bind`.
+    surface_id: NativeSurfaceId,
+    rect: [f32; 4],
+    clip: [f32; 4],
+    visible: std::sync::atomic::AtomicBool,
+    /// Sampling filter currently bound in `binding`.
     filter: ImageFilter,
-    /// Bind groups this draw made for other textures/filters, newest last: a decoder cycles a
-    /// few, so a new picture in one it drew before binds with no allocation.
-    binds: std::collections::VecDeque<([rune_gpu::Texture; 2], ImageFilter, rune_gpu::BindGroup)>,
+    /// `SurfaceDamageTracker::submit_epoch` when `binding.uniform` was last bound, or `u64::MAX`.
+    uniform_encoded_epoch: std::sync::atomic::AtomicU64,
     /// Its place is punched out of the window's pixels, for the clip's own layer underneath.
     punch: bool,
     /// It was drawn inside an isolated layer, where a punch can't reach the window.
@@ -404,6 +446,8 @@ pub struct SurfaceRenderer {
     queries_used: std::sync::atomic::AtomicBool,
     pipeline: rune_gpu::RenderPipeline,
     format: rune_gpu::TextureFormat,
+    /// Active composition target format used for HDR headroom gating and `draw`.
+    target_format: rune_gpu::TextureFormat,
     extra: Vec<(rune_gpu::TextureFormat, rune_gpu::RenderPipeline)>,
     additive: Option<(rune_gpu::TextureFormat, rune_gpu::RenderPipeline)>,
     layout: rune_gpu::BindGroupLayout,
@@ -411,19 +455,22 @@ pub struct SurfaceRenderer {
     sampler_nearest: rune_gpu::Sampler,
     importer: SurfaceImporter,
     draws: Vec<Prepared>,
-    /// Surfaces whose place is punched out (by key), and the pipeline that does it: the video's
-    /// coverage, opacity and clip, writing `dst * (1 - coverage)` to colour and alpha alike.
+    collect_samples: std::sync::atomic::AtomicBool,
+    sampled_surfaces: std::sync::Mutex<submit::SampledSurfaceLog>,
+    /// Surfaces whose place is punched out (by key), and format-keyed pipelines that do it: the
+    /// video's coverage, opacity and clip, writing `dst * (1 - coverage)` to colour and alpha.
     punched: Vec<usize>,
-    punch: Option<rune_gpu::RenderPipeline>,
+    punch: Vec<(rune_gpu::TextureFormat, rune_gpu::RenderPipeline)>,
     #[cfg(not(target_arch = "wasm32"))]
-    punch_building: Option<std::sync::mpsc::Receiver<rune_gpu::RenderPipeline>>,
+    punch_building: Option<(rune_gpu::TextureFormat, std::sync::mpsc::Receiver<rune_gpu::RenderPipeline>)>,
     srgb_blend: bool,
     /// Current Extended Dynamic Range headroom multiplier (`>= 1.0`, default `1.0`).
     /// Applied on floating-point linear targets when tone-mapping `Transfer::Pq` and
     /// `Transfer::Hlg`; non-float and `srgb_blend` targets always tone-map to `1.0`.
     edr_headroom: f32,
-    /// Lazily boxed staging handle, 2-slot `ByteFrame` texture ring, and per-surface damage state.
-    /// Stored behind `Option<Box<_>>` so `SurfaceRenderer::with_pipeline` initializes `staging: None`.
+    /// Lazily boxed staging handle, 2-slot `ByteFrame` texture ring, reusable live-key set, and
+    /// per-surface damage state. Stored behind `Option<Box<_>>` so `SurfaceRenderer::with_pipeline`
+    /// initializes `staging: None`.
     staging: Option<Box<SurfaceExtras>>,
     #[cfg(test)]
     uniform_writes: std::sync::atomic::AtomicUsize,
@@ -473,6 +520,16 @@ impl SurfaceRenderer {
         self.edr_headroom = hdr::sanitize_headroom(headroom);
     }
 
+    /// Sets the active composition target format used by [`Self::prepare`] and [`Self::draw`].
+    pub fn set_target_format(&mut self, format: rune_gpu::TextureFormat) {
+        self.target_format = format;
+    }
+
+    /// The active composition target format (defaults to the format passed to [`Self::new`]).
+    pub fn target_format(&self) -> rune_gpu::TextureFormat {
+        self.target_format
+    }
+
     /// The configured Extended Dynamic Range (EDR) headroom multiplier (`>= 1.0`, default `1.0`).
     pub fn edr_headroom(&self) -> f32 {
         self.edr_headroom
@@ -492,10 +549,7 @@ impl SurfaceRenderer {
     pub fn set_staging(&mut self, staging: rune_staging::Staging) {
         self.extras_mut().staging = Some(staging);
         for p in &mut self.draws {
-            p.uniform_cache
-                .get_mut()
-                .unwrap_or_else(|e| e.into_inner())
-                .invalidate();
+            p.binding.get_mut().unwrap_or_else(|e| e.into_inner()).uniform_cache.invalidate();
         }
     }
 
@@ -519,10 +573,14 @@ impl SurfaceRenderer {
                 |tex| importer.is_cached_texture(tex),
                 &mut evicted,
             );
+            extras.damage.trim_unused();
+            extras.live_keys.clear();
+            extras.live_keys.shrink_to_fit();
+            extras.slot_index.trim_unused();
         }
         if !evicted.is_empty() {
             for p in &mut self.draws {
-                p.binds.retain(|(tex, _, _)| !evicted.contains(&tex[0]));
+                p.binding.get_mut().unwrap_or_else(|e| e.into_inner()).binds.retain(|(tex, _, _)| !evicted.contains(&tex[0]));
             }
         }
         if self.draws.is_empty() {
@@ -625,7 +683,7 @@ impl SurfaceRenderer {
         };
         if let Some(retired_tex) = retired {
             for p in &mut self.draws {
-                p.binds.retain(|(tex, _, _)| tex[0] != retired_tex);
+                p.binding.get_mut().unwrap_or_else(|e| e.into_inner()).binds.retain(|(tex, _, _)| tex[0] != retired_tex);
             }
         }
         res
@@ -654,6 +712,7 @@ impl SurfaceRenderer {
     /// Advances the importer's frame generation after a plain submission that bypassed [`Self::submit`].
     #[doc(hidden)]
     pub fn note_frame_submitted(&self) {
+        self.commit_sampled_surfaces();
         if let Some(extras) = self.staging.as_deref() {
             extras.damage.mark_committed();
         }
@@ -684,7 +743,7 @@ impl SurfaceRenderer {
 
     #[cfg(test)]
     pub(super) fn kept_bind_counts(&self) -> Vec<usize> {
-        self.draws.iter().map(|d| d.binds.len()).collect()
+        self.draws.iter().map(|d| d.binding.lock().unwrap_or_else(|e| e.into_inner()).binds.len()).collect()
     }
 
     #[cfg(all(test, target_os = "windows"))]

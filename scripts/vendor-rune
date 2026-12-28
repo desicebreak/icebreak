@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Vendor the Rune crates Icebreak patches from a Rune checkout, and move the pin.
+
+    scripts/vendor-rune CHECKOUT             copy the crates from CHECKOUT's HEAD
+    scripts/vendor-rune CHECKOUT --patches BASE
+                                             write CHECKOUT's changes since BASE back
+
+CHECKOUT is a clone of Rune at the commit to move to. Copying applies each
+crate's `upstream.patch` (and rune-media-surface's `tonemap.patch`) to the copy,
+writes out its `workspace = true` keys and puts the commit in every manifest,
+README and script that names the old one. A patch that no longer applies stops
+it: apply it in another checkout with `git apply --3way`, resolve and test it
+there, commit, and write the patches back with `--patches`, BASE being Rune's own
+commit. That takes the SPIR-V archive built there as well.
+"""
+
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RUNE = "https://github.com/anomalyco/rune"
+SURFACE = "crates/rune-media-surface/src/native_surface"
+# What goes in tonemap.patch, and what is built from it rather than patched.
+TONEMAP = [f"{SURFACE}/pipeline.rs", f"{SURFACE}/spv_tests.rs"]
+BUILT = [f"{SURFACE}/spv_table.rs", "crates/rune-media-surface/shaders/vulkan/surface_vulkan.spv"]
+WGSL = (f"{SURFACE}/video.wgsl", f"{SURFACE}/video_vulkan.wgsl")
+# What each copy leaves out: paths no build of Icebreak reads.
+LEFT_OUT = {
+    "rune": r"(tests|examples|assets|web|benches)/|src/platform/web(\.rs|/)|README\.md|.*\.mjs"
+    r"|src/(.*/)?([^/]*_)?tests(\.rs|/)",
+    "rune-gpu": r"tests/|.*\.mjs",
+    "rune-media-surface": r"tests/|.*\.mjs",
+}
+
+
+def run(*args, **options):
+    return subprocess.run(args, check=True, text=True, **options)
+
+
+def git(checkout, *args):
+    return run("git", "-C", checkout, *args, stdout=subprocess.PIPE).stdout
+
+
+def pinned():
+    text = (ROOT / "Cargo.toml").read_text()
+    return re.search(rf'git = "{RUNE}", rev = "([0-9a-f]+)"', text)[1]
+
+
+def value(item):
+    """`item` as inline TOML."""
+    if isinstance(item, bool):
+        return str(item).lower()
+    if isinstance(item, str):
+        return '"' + item.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(item, list):
+        return "[" + ", ".join(map(value, item)) + "]"
+    if isinstance(item, dict):
+        return "{ " + ", ".join(f"{key} = {value(part)}" for key, part in item.items()) + " }"
+    return str(item)
+
+
+def without_section(text, name):
+    return re.sub(rf"(?ms)^\[+{name}[^\n]*\n.*?(?=^\[|\Z)", "", text)
+
+
+def write_out(manifest, workspace, rev):
+    """A crate's manifest without what it inherits from Rune's workspace."""
+    text = manifest
+    for section in (r"dev-dependencies\b", r"target\.[^\n]*\.dev-dependencies\b", r"\[(test|example|bench)\]\]"):
+        text = without_section(text, section)
+    for key, item in workspace["package"].items():
+        text = re.sub(rf"(?m)^{key}\.workspace = true$", lambda _: f"{key} = {value(item)}", text)
+
+    def dependency(match):
+        name = match[1]
+        base = workspace["dependencies"][name]
+        base = {"version": base} if isinstance(base, str) else dict(base)
+        if base.pop("path", None):
+            base = {"git": RUNE, "rev": rev} | base
+        features = base.pop("features", [])
+        lead = ", ".join(f"{key} = {value(part)}" for key, part in base.items())
+        rest = match[2]
+        if "default-features" in rest and "default-features" in base:
+            lead = ", ".join(f"{k} = {value(v)}" for k, v in base.items() if k != "default-features")
+        if features:
+            if "features = [" in rest:
+                rest = rest.replace("features = [", "features = [" + value(features)[1:-1] + ", ", 1)
+            else:
+                lead += f", features = {value(features)}"
+        return f"{name} = {{ {lead}{rest}"
+
+    text = re.sub(r"(?m)^([\w-]+) = \{ workspace = true(.*)$", dependency, text)
+    lints = {tool: dict(rules) for tool, rules in workspace["lints"].items()}
+    lints["rust"]["unused_imports"] = "allow"
+    written = "".join(
+        f"[lints.{tool}]\n" + "".join(f"{name} = {value(rule)}\n" for name, rule in rules.items()) + "\n"
+        for tool, rules in lints.items()
+    )
+    text = re.sub(r"(?m)^\[lints\]\nworkspace = true\n", lambda _: written, text)
+    if re.search(r"(?m)^[^#\n]*workspace = true", text):
+        sys.exit("a `workspace = true` key was not written out")
+    note = "# Icebreak: written by scripts/vendor-rune from Rune's manifest; see README.icebreak.md.\n"
+    return note + text.rstrip() + "\n"
+
+
+def write_patches(checkout, base):
+    for crate in LEFT_OUT:
+        tone = [f":!{path}" for path in TONEMAP + BUILT + [WGSL[1]]]
+        patch = git(checkout, "diff", base, "HEAD", "--", f"crates/{crate}", *tone)
+        (ROOT / "vendor" / crate / "upstream.patch").write_text(patch)
+    shader = run_diff(checkout, *WGSL)
+    patch = git(checkout, "diff", base, "HEAD", "--", *TONEMAP) + shader
+    (ROOT / "vendor/rune-media-surface/tonemap.patch").write_text(patch)
+    for path in BUILT:
+        shutil.copyfile(checkout / path, ROOT / "vendor" / path.removeprefix("crates/"))
+
+
+def run_diff(checkout, old, new):
+    """The change from `old` to `new`, as a patch of `new`."""
+    args = ["diff", "-u", "--label", f"a/{new}", "--label", f"b/{new}", old, new]
+    return subprocess.run(args, cwd=checkout, text=True, stdout=subprocess.PIPE).stdout
+
+
+def vendor(checkout, crate, workspace, rev):
+    home = ROOT / "vendor" / crate
+    kept = {p.name: p.read_bytes() for p in home.iterdir() if p.is_file() and ("icebreak" in p.name or p.suffix == ".patch" or p.name == "rustfmt.toml")}
+    ignored = re.search(r"(?ms)^\[package\.metadata\.cargo-machete\].*?(?=^\[|\Z)", (home / "Cargo.toml").read_text())
+    shutil.rmtree(home)
+    for name in git(checkout, "ls-tree", "-r", "--name-only", rev, f"crates/{crate}/").splitlines():
+        path = name.removeprefix(f"crates/{crate}/")
+        if re.fullmatch(f"(?:{LEFT_OUT[crate]}).*", path):
+            continue
+        (home / path).parent.mkdir(parents=True, exist_ok=True)
+        blob = subprocess.run(["git", "-C", checkout, "show", f"{rev}:{name}"], check=True, stdout=subprocess.PIPE).stdout
+        (home / path).write_bytes(blob)
+    (home / "LICENSE").write_text(git(checkout, "show", f"{rev}:LICENSE"))
+    for name, content in kept.items():
+        (home / name).write_bytes(content)
+    if crate == "rune-media-surface":
+        shutil.copy(home / WGSL[0].removeprefix(f"crates/{crate}/"), home / WGSL[1].removeprefix(f"crates/{crate}/"))
+    for patch in sorted(home.glob("*.patch"), reverse=True):
+        if patch.stat().st_size:
+            run("git", "apply", "-p3", f"--directory=vendor/{crate}", patch, cwd=ROOT)
+    manifest = write_out((home / "Cargo.toml").read_text(), workspace, rev)
+    if ignored:
+        manifest += "\n" + ignored[0].rstrip() + "\n"
+    (home / "Cargo.toml").write_text(manifest)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
+        sys.exit(__doc__)
+    checkout = pathlib.Path(sys.argv[1]).resolve()
+    if "--patches" in sys.argv:
+        return write_patches(checkout, sys.argv[-1])
+    rev, old = git(checkout, "rev-parse", "HEAD").strip(), pinned()
+    workspace = tomllib.loads(git(checkout, "show", f"{rev}:Cargo.toml"))["workspace"]
+    for crate in LEFT_OUT:
+        vendor(checkout, crate, workspace, rev)
+        print(f"vendor/{crate}: {rev[:12]}")
+    named = run("git", "grep", "-lF", old, "--", ":!Cargo.lock", ":!*/Cargo.lock", cwd=ROOT, stdout=subprocess.PIPE)
+    for name in named.stdout.splitlines():
+        path = ROOT / name
+        path.write_text(path.read_text().replace(old, rev))
+    print("Next: --patches for the SPIR-V archive, then cargo update.")
+
+
+if __name__ == "__main__":
+    main()

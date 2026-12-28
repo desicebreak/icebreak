@@ -5,44 +5,45 @@
 use crate::native_surface::dmabuf_format::{ALPHA_FILL_WGSL, SWAP_RB_WGSL};
 use crate::native_surface::pipeline;
 
+const SCRATCH_FORMAT: rune_gpu::TextureFormat = rune_gpu::TextureFormat::Rgb10a2Unorm;
+
 struct SwizzlePipelines {
     layout: rune_gpu::BindGroupLayout,
     alpha: rune_gpu::RenderPipeline,
     opaque: rune_gpu::RenderPipeline,
 }
 
-struct ScratchCache {
+/// Cached `SCRATCH_FORMAT` staging target and descriptor state for `copy_swap_rb_10bit`.
+///
+/// Ordered `bind`, `_view`, `texture` so the descriptor set drops before the image view and the
+/// view drops before the backing texture (alongside `rune-gpu`'s `Arc`-retained deferred Vulkan
+/// retirement). `_view` also keeps the view handle alive on backends whose bind groups do not
+/// retain it.
+struct Scratch {
     size: [u32; 2],
+    bind: rune_gpu::BindGroup,
+    _view: rune_gpu::TextureView,
     texture: rune_gpu::Texture,
-    bind_group: rune_gpu::BindGroup,
 }
 
+/// Per-device post-copy normalization caches owned 1:1 by `linux::Importer`.
 #[derive(Default)]
 pub(super) struct PostProcess {
     alpha_pipelines: Vec<(rune_gpu::TextureFormat, rune_gpu::RenderPipeline)>,
     swizzle: Option<SwizzlePipelines>,
-    scratch: Option<ScratchCache>,
+    scratch: Option<Scratch>,
 }
 
 impl PostProcess {
-    /// Forces the alpha channel of `target` to `1.0` while leaving copied RGB texels untouched.
+    /// Forces the alpha channel of `dst_view` to `1.0` while leaving copied RGB texels untouched.
     pub(super) fn fill_alpha_one(
         &mut self,
         device: &rune_gpu::Device,
         encoder: &mut rune_gpu::CommandEncoder,
-        target: &rune_gpu::Texture,
-        target_view: Option<&rune_gpu::TextureView>,
+        dst_view: &rune_gpu::TextureView,
         format: rune_gpu::TextureFormat,
     ) {
         let idx = self.ensure_alpha_pipeline(device, format);
-        let owned_view;
-        let dst_view = match target_view {
-            Some(v) => v,
-            None => {
-                owned_view = target.create_view(&Default::default());
-                &owned_view
-            }
-        };
         let mut pass = encoder.begin_render_pass(&rune_gpu::RenderPassDescriptor {
             label: Some("dmabuf alpha fill"),
             color_attachments: &[Some(rune_gpu::RenderPassColorAttachment {
@@ -58,37 +59,27 @@ impl PostProcess {
     }
 
     /// Copies raw 32-bit `A2R10G10B10` texels from `source` into a reusable `Rgb10a2Unorm` scratch
-    /// texture, then swaps R and B into `target` (forcing alpha to `1.0` when `opaque` is true).
-    #[allow(clippy::too_many_arguments)]
+    /// texture, then swaps R and B into `dst_view` (forcing alpha to `1.0` when `opaque` is true).
     pub(super) fn copy_swap_rb_10bit(
         &mut self,
         device: &rune_gpu::Device,
         encoder: &mut rune_gpu::CommandEncoder,
         source: &rune_gpu::Texture,
-        target: &rune_gpu::Texture,
-        target_view: Option<&rune_gpu::TextureView>,
+        dst_view: &rune_gpu::TextureView,
         size: [u32; 2],
         opaque: bool,
     ) {
         self.ensure_swizzle_pipelines(device);
-        self.ensure_scratch(device, size);
-        let (Some(swizzle), Some(scratch)) = (self.swizzle.as_ref(), self.scratch.as_ref()) else {
+        let Some(swizzle) = self.swizzle.as_ref() else {
             return;
         };
+        let scratch = acquire_scratch(&mut self.scratch, device, &swizzle.layout, size);
         let extent = rune_gpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
         encoder.copy_texture_to_texture(
             source.as_image_copy(),
             scratch.texture.as_image_copy(),
             extent,
         );
-        let owned_view;
-        let dst_view = match target_view {
-            Some(v) => v,
-            None => {
-                owned_view = target.create_view(&Default::default());
-                &owned_view
-            }
-        };
         let mut pass = encoder.begin_render_pass(&rune_gpu::RenderPassDescriptor {
             label: Some("dmabuf swap rb"),
             color_attachments: &[Some(rune_gpu::RenderPassColorAttachment {
@@ -103,8 +94,19 @@ impl PostProcess {
             ..Default::default()
         });
         pass.set_pipeline(if opaque { &swizzle.opaque } else { &swizzle.alpha });
-        pass.set_bind_group(0, &scratch.bind_group, &[]);
+        pass.set_bind_group(0, &scratch.bind, &[]);
         pass.draw(0..3, 0..1);
+    }
+
+    /// Drops the cached 10-bit swizzle scratch target, view, and bind group, returning `true` when
+    /// a resident allocation was released.
+    pub(super) fn drop_scratch(&mut self) -> bool {
+        self.scratch.take().is_some()
+    }
+
+    /// Logical bytes and allocation count (`0` or `1`) of the cached 10-bit swizzle scratch.
+    pub(super) fn scratch_residency(&self) -> (u64, u32) {
+        self.scratch.as_ref().map_or((0, 0), |s| (scratch_bytes(s.size), 1))
     }
 
     fn ensure_alpha_pipeline(&mut self, device: &rune_gpu::Device, format: rune_gpu::TextureFormat) -> usize {
@@ -154,6 +156,7 @@ impl PostProcess {
         if self.swizzle.is_some() {
             return;
         }
+        self.scratch = None;
         crate::native_surface::spv::register_builtin_library();
         let shader = device.create_shader_module(rune_gpu::ShaderModuleDescriptor {
             label: Some("dmabuf swap rb"),
@@ -195,7 +198,7 @@ impl PostProcess {
                     entry_point: Some(entry),
                     compilation_options: Default::default(),
                     targets: &[Some(rune_gpu::ColorTargetState {
-                        format: rune_gpu::TextureFormat::Rgb10a2Unorm,
+                        format: SCRATCH_FORMAT,
                         blend: None,
                         write_mask: rune_gpu::ColorWrites::ALL,
                     })],
@@ -211,25 +214,50 @@ impl PostProcess {
         });
     }
 
-    fn ensure_scratch(&mut self, device: &rune_gpu::Device, size: [u32; 2]) {
-        if self.scratch.as_ref().is_some_and(|s| s.size == size) {
-            return;
-        }
-        let Some(swizzle) = self.swizzle.as_ref() else {
-            return;
-        };
-        let mut desc = pipeline::descriptor(size[0], size[1], rune_gpu::TextureFormat::Rgb10a2Unorm);
+}
+
+fn acquire_scratch<'a>(
+    slot: &'a mut Option<Scratch>,
+    device: &rune_gpu::Device,
+    layout: &rune_gpu::BindGroupLayout,
+    size: [u32; 2],
+) -> &'a Scratch {
+    if slot.as_ref().is_some_and(|s| s.size != size) {
+        *slot = None;
+    }
+    slot.get_or_insert_with(|| {
+        let mut desc = pipeline::descriptor(size[0], size[1], SCRATCH_FORMAT);
         desc.usage |= rune_gpu::TextureUsages::COPY_DST;
         let texture = device.create_texture(&desc);
-        let src_view = texture.create_view(&Default::default());
-        let bind_group = device.create_bind_group(&rune_gpu::BindGroupDescriptor {
+        let view = texture.create_view(&Default::default());
+        let bind = device.create_bind_group(&rune_gpu::BindGroupDescriptor {
             label: Some("dmabuf swap rb"),
-            layout: &swizzle.layout,
+            layout,
             entries: &[rune_gpu::BindGroupEntry {
                 binding: 0,
-                resource: rune_gpu::BindingResource::TextureView(&src_view),
+                resource: rune_gpu::BindingResource::TextureView(&view),
             }],
         });
-        self.scratch = Some(ScratchCache { size, texture, bind_group });
+        Scratch { size, bind, _view: view, texture }
+    })
+}
+
+fn scratch_bytes(size: [u32; 2]) -> u64 {
+    let bpp = u64::from(SCRATCH_FORMAT.block_copy_size(None).unwrap_or(4));
+    u64::from(size[0]).saturating_mul(u64::from(size[1])).saturating_mul(bpp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PostProcess, scratch_bytes};
+
+    #[test]
+    fn default_post_process_has_zero_scratch_residency() {
+        let mut post = PostProcess::default();
+        assert_eq!(post.scratch_residency(), (0, 0));
+        assert!(!post.drop_scratch());
+        assert_eq!(scratch_bytes([0, 0]), 0);
+        assert_eq!(scratch_bytes([3840, 2160]), 33_177_600);
+        assert_eq!(scratch_bytes([u32::MAX, u32::MAX]), u64::MAX);
     }
 }

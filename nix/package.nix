@@ -55,7 +55,7 @@ rustPlatform.buildRustPackage {
       "const_panic-0.2.15" = "sha256-zEmo8lKncnNhn2LL5aRT95AZD/LqjmNcRg2qTKXLcic=";
       "matrix-rtc-bridge-0.4.0-rc.1" = "sha256-Zm+5xARhyrix22Ihz2fesWkwg21FaT/eqi240eT1lnQ=";
       "matrix-sdk-0.19.1" = "sha256-MzEIaDxJVssAiTd2r7qRSdkZvD+IYpC71shuJU5TATE=";
-      "rune-core-0.0.1" = "sha256-0K5/Hja+eCw+yxRlg0KYRsQewP0vqK35FRZsr6leey4=";
+      "rune-core-0.0.1" = "sha256-nqWSkQm9QPyrQj475XhDxf+SRTRu5896AKoFf8WdLuI=";
     };
   };
   buildNoDefaultFeatures = true;

@@ -71,7 +71,7 @@ sampled each app's whole process tree once a second.
 
 The table above is the 0.2.0 release, which drew its window with iced. The
 Rune window (`crates/icebreak-rune`) has replaced it. Its idle memory was system
-fonts that Rune read into the heap on NixOS; `vendor/rune-text-fonts` now maps
+fonts that Rune read into the heap on NixOS; it now maps
 them, and the window idles near 0.2.0's figure.
 
 Measured on 19 December 2026 on the PC above (NixOS, Linux 7.3): the default
@@ -125,15 +125,14 @@ Sans Mono face, Noto Sans (two files), Noto Sans Symbols and Symbols 2, and Noto
 Color Emoji, which is 10.7 MB and 48% of it, then Noto Sans Math and Music for a
 math character. The preview's first screen is enough to start it, because the
 chrome draws its icons as characters: 🔊 🧭 😊 🎙 🎧 ⚙ ▼ ⌄ ✓. That is 22 files,
-22.2 MB. Rune maps a font file only when it is under `/usr/share/fonts` or
-`/usr/local/share/fonts` (`rune-text-fonts`, `system_fonts/mmap.rs`,
-`is_immutable_system_font_path`), and reads any other into an owned `Vec`
-(`read_bounded`): anonymous memory, where a mapped file is shared page cache that
+22.2 MB. Rune mapped a font file only when it was under `/usr/share/fonts` or
+`/usr/local/share/fonts`, and read any other into an owned `Vec`: anonymous
+memory, where a mapped file is shared page cache that
 counts only the pages touched. On NixOS the fonts are in `/nix/store`, so all 22
-were read: 23 of the preview's 36.8 MB of `RssAnon` then. The vendored copy
-(`vendor/rune-text-fonts`, [its README](../../vendor/rune-text-fonts/README.icebreak.md))
-also treats a file in `/nix/store` as immutable, so they are mapped; the same
-change for Rune is `vendor/rune-text-fonts/upstream.patch`. Nothing else in
+were read: 23 of the preview's 36.8 MB of `RssAnon` then. Rune now also maps a
+root-owned, read-only file in `/nix/store` (`rune-text-fonts`,
+`system_fonts/mmap.rs`), as Icebreak's own copy of the crate did before.
+Nothing else in
 the load path copies a font: only a file under 16 KiB is read, which no
 fallback font is, and the fallback thread passes the `FontBlob` handle on
 as it is.

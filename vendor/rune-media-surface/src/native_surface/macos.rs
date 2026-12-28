@@ -328,7 +328,7 @@ impl PixelBuffer {
         let transfer = unsafe { b.copy_attachment(kCVImageBufferTransferFunctionKey, None) };
         let transfer = match transfer {
             None => match format {
-                Format::Bgra => Transfer::Srgb,
+                Format::Bgra | Format::Rgbx | Format::Bgrx => Transfer::Srgb,
                 Format::Rgba16Float => Transfer::Linear,
                 Format::Nv12Video | Format::Nv12Full | Format::P010Video | Format::P010Full => Transfer::Bt709,
             },
@@ -391,6 +391,19 @@ impl PixelBuffer {
         };
         Ok((size, format, ColorInfo { matrix, transfer, gamut }))
     }
+    /// Returns `true` when CoreVideo tags this buffer with
+    /// `kCVImageBufferAlphaChannelMode_PremultipliedAlpha` (for example, default
+    /// HEVC-with-Alpha frames decoded by VideoToolbox/AVFoundation).
+    pub fn is_premultiplied_alpha(&self) -> bool {
+        // SAFETY: `self.buffer` is a live `CVPixelBuffer`, and `kCVImageBufferAlphaChannelModeKey`
+        // and `kCVImageBufferAlphaChannelMode_PremultipliedAlpha` are immutable static
+        // `CFStringRef` constants (macOS 10.15+ / iOS 13+).
+        unsafe {
+            self.buffer
+                .copy_attachment(kCVImageBufferAlphaChannelModeKey, None)
+                .is_some_and(|v| cf_equal_ref(&v, kCVImageBufferAlphaChannelMode_PremultipliedAlpha))
+        }
+    }
     /// Reads declared HDR content peak luminance in `cd/m²` (nits) from CoreVideo HDR10
     /// attachments: non-zero `MaxCLL` (`kCVImageBufferContentLightLevelInfoKey`) takes priority,
     /// falling back to `max_display_mastering_luminance`
@@ -446,6 +459,9 @@ impl PixelBuffer {
         };
         let format = match frame.format {
             Format::Bgra => kCVPixelFormatType_32BGRA,
+            Format::Rgbx | Format::Bgrx => {
+                return Err("RGBX/BGRX formats are only supported for CPU ByteFrame uploads".into());
+            }
             Format::Rgba16Float => kCVPixelFormatType_64RGBAHalf,
             Format::Nv12Video => kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
             Format::Nv12Full => kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
@@ -652,6 +668,9 @@ impl Importer {
             Format::Bgra => {
                 let a = plane(0, size[0], size[1], MTLPixelFormat::BGRA8Unorm, rune_gpu::TextureFormat::Bgra8Unorm)?;
                 [a.clone(), a]
+            }
+            Format::Rgbx | Format::Bgrx => {
+                return Err("RGBX/BGRX formats are only supported for CPU ByteFrame uploads".into());
             }
             Format::Rgba16Float => {
                 let a = plane(0, size[0], size[1], MTLPixelFormat::RGBA16Float, rune_gpu::TextureFormat::Rgba16Float)?;

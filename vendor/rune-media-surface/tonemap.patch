@@ -1,4 +1,38 @@
---- a/crates/rune-media-surface/src/native_surface/video.wgsl
+diff --git a/crates/rune-media-surface/src/native_surface/pipeline.rs b/crates/rune-media-surface/src/native_surface/pipeline.rs
+index 3432d6e097..dd100770db 100644
+--- a/crates/rune-media-surface/src/native_surface/pipeline.rs
++++ b/crates/rune-media-surface/src/native_surface/pipeline.rs
+@@ -35,8 +35,15 @@ use super::*;
+ use importer::Imported;
+ use rune_core::Blend;
+ 
+-#[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
++#[cfg(all(
++    not(any(target_os = "linux", target_os = "android")),
++    any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface")
++))]
+ include!("wgsl_gen.rs.inc");
++// Icebreak: Linux and Android tone map HDR as Icebreak's screen share does. The SPIR-V archive
++// is built from this file, so the other platforms' bytecode still matches `video.wgsl`.
++#[cfg(any(target_os = "linux", target_os = "android"))]
++pub(super) const WGSL: &str = include_str!("video_vulkan.wgsl");
+ 
+ #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(feature = "web-surface")))]
+ #[doc(hidden)]
+diff --git a/crates/rune-media-surface/src/native_surface/spv_tests.rs b/crates/rune-media-surface/src/native_surface/spv_tests.rs
+index f9bb66cfa9..3976d253e7 100644
+--- a/crates/rune-media-surface/src/native_surface/spv_tests.rs
++++ b/crates/rune-media-surface/src/native_surface/spv_tests.rs
+@@ -37,7 +37,7 @@ fn surface_spv_archive_and_table_are_valid_and_sorted() {
+     spv::register_builtin_library();
+     rune_gpu::register_builtin_spv_library(spv::LIBRARY, spv::table::ENTRIES);
+     for (label, wgsl) in [
+-        ("video.wgsl", include_str!("video.wgsl")),
++        ("video.wgsl", super::pipeline::WGSL),
+         ("dmabuf ALPHA_FILL_WGSL", dmabuf_format::ALPHA_FILL_WGSL),
+         ("dmabuf SWAP_RB_WGSL", dmabuf_format::SWAP_RB_WGSL),
+     ] {
+--- a/crates/rune-media-surface/src/native_surface/video_vulkan.wgsl
 +++ b/crates/rune-media-surface/src/native_surface/video_vulkan.wgsl
 @@ -83,9 +83,25 @@
      if ys <= 0.0 { return vec3<f32>(0.0); }

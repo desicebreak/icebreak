@@ -16,14 +16,15 @@ use crate::types::{
     BufferDescriptor, BufferUsages, ExternalTextureDescriptor, ExternalTextureParams, Extent3d,
     ImageSubresourceRange, InternalCounters, Label, MapMode, Origin3d,
     QUERY_RESOLVE_BUFFER_ALIGNMENT, QuerySetDescriptor, QueryType, TextureAspect, TextureDimension,
-    TextureUsages,
 };
 
 use super::command::{VulkanCommandEncoder, VulkanComputePass, VulkanRenderPass};
 use super::descriptors::VulkanTextureView;
 use super::device::{TextureMemoryKind, VulkanDeviceShared, VulkanTexture};
 use super::readback::VulkanBuffer;
+use super::copy_check::{BufferSpan, CopyTextureMeta};
 use super::sync::RetainedObject;
+use super::sync::pending_init::{is_full_texture_clear_range, is_full_texture_copy_overwrite};
 use super::{VulkanError, check_same_device, state_for_layout, validate_buffer_span};
 
 /// Live atomic resource counters reported via `Device::get_internal_counters`.
@@ -78,7 +79,9 @@ pub(crate) struct VulkanQuerySetInner {
 
 impl VulkanQuerySetInner {
     pub(crate) fn mark_used(&self, serial: u64) {
-        self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
+        if self.last_used_serial.load(Ordering::Relaxed) < serial {
+            self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
+        }
     }
 }
 
@@ -248,66 +251,30 @@ impl VulkanCommandEncoder {
     ) -> Result<(), VulkanError> {
         check_same_device(&self.shared, &src.inner.shared)?;
         check_same_device(&self.shared, &dst.inner.shared)?;
-        if !src.usage().contains(TextureUsages::COPY_SRC) {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture source lacks COPY_SRC"));
-        }
-        if !dst.usage().contains(TextureUsages::COPY_DST) {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture destination lacks COPY_DST"));
-        }
-        if src.sample_count() != dst.sample_count() {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture sample counts differ"));
-        }
-        // Icebreak: a plane of a multi-planar format (NV12's luma or chroma) copies as that plane's own
-        // format, as `vkCmdCopyImage` allows (`VK_IMAGE_ASPECT_PLANE_n_BIT`).
-        let src_format = src.format().aspect_specific_format(src_aspect).unwrap_or(src.format());
-        let dst_format = dst.format().aspect_specific_format(dst_aspect).unwrap_or(dst.format());
-        if src_format.remove_srgb_suffix() != dst_format.remove_srgb_suffix() {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture formats are incompatible"));
-        }
-        if src_mip >= src.mip_level_count() || dst_mip >= dst.mip_level_count() {
-            return Err(VulkanError::InvalidArgument("copy mip_level out of bounds"));
-        }
-        if extent.width == 0 || extent.height == 0 || extent.depth_or_array_layers == 0 {
+        let same_texture = Arc::ptr_eq(&src.inner, &dst.inner);
+        let dst_meta = CopyTextureMeta::from_texture(dst);
+        let Some(region) = super::copy_check::build_img_copy_checked(
+            CopyTextureMeta::from_texture(src),
+            src.usage(),
+            src_mip,
+            src_origin,
+            src_aspect,
+            dst_meta,
+            dst.usage(),
+            dst_mip,
+            dst_origin,
+            dst_aspect,
+            extent,
+            same_texture,
+        )? else {
             return Ok(());
-        }
-        let (bw, bh) = src_format.block_dimensions();
-        if !src_origin.x.is_multiple_of(bw)
-            || !src_origin.y.is_multiple_of(bh)
-            || !dst_origin.x.is_multiple_of(bw)
-            || !dst_origin.y.is_multiple_of(bh)
-            || !extent.width.is_multiple_of(bw)
-            || !extent.height.is_multiple_of(bh)
-        {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture origin/extent not block-aligned"));
-        }
-        let src_mip_ext = src.extent().mip_level_size(src_mip, src.inner.dimension);
-        let dst_mip_ext = dst.extent().mip_level_size(dst_mip, dst.inner.dimension);
-        let src_is_3d = src.inner.dimension == TextureDimension::D3;
-        let dst_is_3d = dst.inner.dimension == TextureDimension::D3;
-        let slices = extent.depth_or_array_layers;
-        let src_z_limit = if src_is_3d { src_mip_ext.depth_or_array_layers } else { src.array_layer_count() };
-        let dst_z_limit = if dst_is_3d { dst_mip_ext.depth_or_array_layers } else { dst.array_layer_count() };
-        if src_origin.x.checked_add(extent.width).is_none_or(|e| e > src_mip_ext.width)
-            || src_origin.y.checked_add(extent.height).is_none_or(|e| e > src_mip_ext.height)
-            || src_origin.z.checked_add(slices).is_none_or(|e| e > src_z_limit)
-            || dst_origin.x.checked_add(extent.width).is_none_or(|e| e > dst_mip_ext.width)
-            || dst_origin.y.checked_add(extent.height).is_none_or(|e| e > dst_mip_ext.height)
-            || dst_origin.z.checked_add(slices).is_none_or(|e| e > dst_z_limit)
-        {
-            return Err(VulkanError::InvalidArgument("copy_texture_to_texture region out of bounds"));
-        }
-        if Arc::ptr_eq(&src.inner, &dst.inner) && src_mip == dst_mip {
-            let z_overlap = src_origin.z < dst_origin.z.saturating_add(slices)
-                && dst_origin.z < src_origin.z.saturating_add(slices);
-            if z_overlap {
-                return Err(VulkanError::InvalidArgument("copy_texture_to_texture overlapping copy on same subresource"));
-            }
-        }
-        let same_3d_subresource = Arc::ptr_eq(&src.inner, &dst.inner) && src_mip == dst_mip && src_is_3d;
-        let src_base_layer = if src_is_3d { 0 } else { src_origin.z };
-        let dst_base_layer = if dst_is_3d { 0 } else { dst_origin.z };
-        let src_layer_count = if src_is_3d { 1 } else { slices };
-        let dst_layer_count = if dst_is_3d { 1 } else { slices };
+        };
+        let src_base_layer = region.src_subresource.base_array_layer;
+        let dst_base_layer = region.dst_subresource.base_array_layer;
+        let src_layer_count = region.src_subresource.layer_count;
+        let dst_layer_count = region.dst_subresource.layer_count;
+        let same_3d_subresource =
+            same_texture && src_mip == dst_mip && src.inner.dimension == TextureDimension::D3;
         self.flush_pending_transfer_barrier();
 
         let (src_layout, dst_layout) = if same_3d_subresource {
@@ -318,41 +285,13 @@ impl VulkanCommandEncoder {
                 src, src_mip, 1, src_base_layer, src_layer_count,
                 state_for_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL),
             );
-            self.transition_subresources(
+            let full_dst = !same_texture
+                && is_full_texture_copy_overwrite(src.format(), src_aspect, dst_meta, dst_mip, dst_origin, extent, dst_aspect);
+            self.transition_subresources_overwrite(
                 dst, dst_mip, 1, dst_base_layer, dst_layer_count,
-                state_for_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL),
+                state_for_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL), full_dst,
             );
             (vk::ImageLayout::TRANSFER_SRC_OPTIMAL, vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-        };
-
-        let region = vk::ImageCopy {
-            src_subresource: vk::ImageSubresourceLayers {
-                aspect_mask: super::texture_aspect_flags(src.format(), src_aspect),
-                mip_level: src_mip,
-                base_array_layer: src_base_layer,
-                layer_count: src_layer_count,
-            },
-            src_offset: vk::Offset3D {
-                x: src_origin.x as i32,
-                y: src_origin.y as i32,
-                z: if src_is_3d { src_origin.z as i32 } else { 0 },
-            },
-            dst_subresource: vk::ImageSubresourceLayers {
-                aspect_mask: super::texture_aspect_flags(dst.format(), dst_aspect),
-                mip_level: dst_mip,
-                base_array_layer: dst_base_layer,
-                layer_count: dst_layer_count,
-            },
-            dst_offset: vk::Offset3D {
-                x: dst_origin.x as i32,
-                y: dst_origin.y as i32,
-                z: if dst_is_3d { dst_origin.z as i32 } else { 0 },
-            },
-            extent: vk::Extent3D {
-                width: extent.width,
-                height: extent.height,
-                depth: if src_is_3d || dst_is_3d { slices } else { 1 },
-            },
         };
 
         // SAFETY: `src` and `dst` are validated, transitioned, and retained in `self.uses`.
@@ -376,8 +315,8 @@ impl VulkanCommandEncoder {
         } else {
             self.emit_transfer_write_barrier();
         }
-        self.uses.push_texture(src);
-        self.uses.push_texture(dst);
+        self.uses.textures.push(src.clone());
+        self.uses.textures.push(dst.clone());
         self.record_cmd(2);
         Ok(())
     }
@@ -401,16 +340,15 @@ impl VulkanCommandEncoder {
         if len == 0 {
             return Ok(());
         }
-        self.flush_pending_transfer_barrier();
+        let dst_span = BufferSpan::new(buffer.raw(), offset, offset + len);
+        self.prepare_buffer_transfer(BufferSpan::empty(), dst_span, buffer);
         // SAFETY: `buffer` is bounds-checked, 4-byte aligned, and retained.
         unsafe {
-            self.shared
-                .raw
-                .cmd_fill_buffer(self.active, buffer.raw(), offset, len, 0);
+            self.shared.raw.cmd_fill_buffer(self.active, buffer.raw(), offset, len, 0);
         }
-        self.emit_transfer_write_barrier();
-        self.uses.push_buffer(buffer);
-        self.record_cmd(2);
+        self.uses.buffers.push(buffer.clone());
+        self.record_cmd(1);
+        self.finish_buffer_copy(None, BufferSpan::empty(), buffer, dst_span);
         Ok(())
     }
 
@@ -430,9 +368,13 @@ impl VulkanCommandEncoder {
         };
         let (mip_count, layer_count) = (vk_range.level_count, vk_range.layer_count);
         self.flush_pending_transfer_barrier();
-        self.transition_subresources(
+        let full_clear = is_full_texture_clear_range(
+            CopyTextureMeta::from_texture(texture),
+            range.base_mip_level, mip_count, range.base_array_layer, layer_count, range.aspect,
+        );
+        self.transition_subresources_overwrite(
             texture, range.base_mip_level, mip_count, range.base_array_layer, layer_count,
-            state_for_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL),
+            state_for_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL), full_clear,
         );
         if texture.format().is_depth_stencil_format() {
             let val = vk::ClearDepthStencilValue { depth: 0.0, stencil: 0 };
@@ -464,7 +406,7 @@ impl VulkanCommandEncoder {
         } else {
             self.emit_transfer_write_barrier();
         }
-        self.uses.push_texture(texture);
+        self.uses.textures.push(texture.clone());
         self.record_cmd(2);
         Ok(())
     }
@@ -488,7 +430,7 @@ impl VulkanCommandEncoder {
                 .cmd_reset_query_pool(self.active, query_set.raw(), range.start, count);
         }
         self.record_query_reset(query_set, range);
-        self.uses.push_query_set(query_set);
+        self.uses.query_sets.push(query_set.clone());
         self.record_cmd(1);
         Ok(())
     }
@@ -521,7 +463,7 @@ impl VulkanCommandEncoder {
             );
         }
         self.record_query_write(query_set, query_index);
-        self.uses.push_query_set(query_set);
+        self.uses.query_sets.push(query_set.clone());
         self.record_cmd(2);
         Ok(())
     }
@@ -558,6 +500,7 @@ impl VulkanCommandEncoder {
             ));
         }
         self.flush_pending_transfer_barrier();
+        self.ensure_pre_transfer_buffer_barrier(destination);
         // SAFETY: `query_set` and `destination` are validated and retained.
         unsafe {
             self.shared.raw.cmd_copy_query_pool_results(
@@ -571,9 +514,10 @@ impl VulkanCommandEncoder {
                 vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT,
             );
         }
+        self.note_buffer_access(destination, super::buffer_hazard::ACCESS_TRANSFER | super::buffer_hazard::ACCESS_TRANSFER_WRITE, false);
         self.emit_transfer_write_barrier();
-        self.uses.push_query_set(query_set);
-        self.uses.push_buffer(destination);
+        self.uses.query_sets.push(query_set.clone());
+        self.uses.buffers.push(destination.clone());
         self.record_cmd(2);
         Ok(())
     }
@@ -604,6 +548,8 @@ impl VulkanCommandEncoder {
         f: impl FnOnce(&vk::Device, vk::CommandBuffer) -> R,
     ) -> R {
         self.flush_pending_transfer_barrier();
+        self.pre_transfer.reset();
+        self.uses.mark_raw_vk_cmd();
         self.record_cmd(1);
         f(&self.shared.raw, self.active)
     }
@@ -624,6 +570,20 @@ fn push_immediates_checked(
     )? else {
         return Ok(());
     };
+    if encoder.pass_binds.needs_push_constants_zero(&pl) {
+        let zeros = [0u8; 256];
+        for range in &pl.push_ranges {
+            let mut pos = range.offset;
+            let end = range.offset.saturating_add(range.size);
+            while pos < end {
+                let chunk = ((end - pos) as usize).min(zeros.len());
+                // SAFETY: `pl.raw()` is live and `pos..pos + chunk` is a 4-byte-aligned subrange of `range`.
+                unsafe { encoder.shared.raw.cmd_push_constants(encoder.active, pl.raw(), range.stage_flags, pos, &zeros[..chunk]) };
+                encoder.record_cmd(1);
+                pos += chunk as u32;
+            }
+        }
+    }
     // SAFETY: `pl.raw()` is live and `data` is bounds-checked and stage-matched against `pl.push_ranges`.
     unsafe { encoder.shared.raw.cmd_push_constants(encoder.active, pl.raw(), stages, offset, data) };
     encoder.pass_binds.note_push_constants(&pl);
@@ -648,7 +608,8 @@ impl VulkanRenderPass<'_> {
                 .raw
                 .cmd_draw_indirect(self.encoder.active, buffer.raw(), offset, 1, 16);
         }
-        self.encoder.uses.push_buffer(buffer);
+        self.encoder.note_buffer_access(buffer, super::buffer_hazard::ACCESS_DRAW_INDIRECT, false);
+        self.encoder.uses.buffers.push(buffer.clone());
         self.encoder.record_cmd(1);
         Ok(())
     }
@@ -660,6 +621,7 @@ impl VulkanRenderPass<'_> {
     ) -> Result<(), VulkanError> {
         check_same_device(&self.encoder.shared, &buffer.inner.shared)?;
         validate::validate_indirect_buffer(buffer.usage(), buffer.size(), offset, 20)?;
+        self.encoder.pass_binds.validate_index_buffer()?;
         super::pass_state::flush_graphics(self.encoder)?;
         // SAFETY: `buffer` is bounds-checked and retained in `self.encoder.uses`.
         unsafe {
@@ -671,7 +633,8 @@ impl VulkanRenderPass<'_> {
                 20,
             );
         }
-        self.encoder.uses.push_buffer(buffer);
+        self.encoder.note_buffer_access(buffer, super::buffer_hazard::ACCESS_DRAW_INDIRECT, false);
+        self.encoder.uses.buffers.push(buffer.clone());
         self.encoder.record_cmd(1);
         Ok(())
     }
@@ -713,7 +676,7 @@ impl VulkanRenderPass<'_> {
             );
         }
         self.encoder.record_query_write(&qs_clone, query_index);
-        self.encoder.uses.push_query_set(&qs_clone);
+        self.encoder.uses.query_sets.push(qs_clone);
         self.active_occlusion_query = Some(query_index);
         self.encoder.record_cmd(1);
         Ok(())
@@ -759,8 +722,9 @@ impl VulkanComputePass<'_> {
                 .raw
                 .cmd_dispatch_indirect(self.encoder.active, buffer.raw(), offset);
         }
+        self.encoder.note_buffer_access(buffer, super::buffer_hazard::ACCESS_DRAW_INDIRECT, false);
         self.encoder.emit_compute_write_barrier();
-        self.encoder.uses.push_buffer(buffer);
+        self.encoder.uses.buffers.push(buffer.clone());
         self.encoder.record_cmd(2);
         Ok(())
     }

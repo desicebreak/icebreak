@@ -103,7 +103,7 @@ re_mp4 = { version = "0.6", optional = true }
 # Sound files on phones, whose libraries have no FFmpeg: Rune's decoder in
 # Rust, from the Rune the window is built on.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-rune-audio = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+rune-audio = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", optional = true }
 
 # Phones encode and decode video in hardware, and only VP8 in software, so iOS
 # builds neither FFmpeg's codecs nor x264; Linux encodes video on a GPU only.
@@ -130,7 +130,7 @@ matroska-demuxer = "0.8"
 mp4-atom = "0.18"
 re_mp4 = "0.6"
 # A phone's sound decoder, tested here too.
-rune-audio = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+rune-audio = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72" }
 
 [target.'cfg(target_os = "android")'.dev-dependencies]
 # The recordings a watched stream's decoder is tested with, on a device.

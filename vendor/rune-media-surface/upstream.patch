@@ -1,4 +1,194 @@
-diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
+diff --git a/crates/rune-media-surface/src/native_surface/android.rs b/crates/rune-media-surface/src/native_surface/android.rs
+index 38da7ac32c..db250e1c45 100644
+--- a/crates/rune-media-surface/src/native_surface/android.rs
++++ b/crates/rune-media-surface/src/native_surface/android.rs
+@@ -109,6 +109,8 @@ pub struct HardwareBuffer {
+     pub(super) explicit_color: Option<ColorInfo>,
+     pub(super) explicit_full_range: Option<bool>,
+     hdr_peak_nits: Option<f32>,
++    /// Icebreak: the part of the buffer that is the picture.
++    crop: Option<crate::frame::CropRect>,
+ }
+ 
+ impl std::fmt::Debug for HardwareBuffer {
+@@ -177,6 +179,7 @@ impl HardwareBuffer {
+             explicit_color: None,
+             explicit_full_range: None,
+             hdr_peak_nits: None,
++            crop: None,
+         })
+     }
+ 
+@@ -220,6 +223,14 @@ impl HardwareBuffer {
+         self
+     }
+ 
++    /// Icebreak: the part of the buffer to show, its left, top, width and
++    /// height, as a decoder's image says:
++    /// its buffers may be larger than its video.
++    pub fn with_crop(mut self, [x, y, width, height]: [u32; 4]) -> Self {
++        self.crop = Some(crate::frame::CropRect::new(x, y, width, height));
++        self
++    }
++
+     /// Runs `f` once when Rune is done reading this `AHardwareBuffer` (and after Rune has called
+     /// `AHardwareBuffer_release`) — including on drop, push validation error, import error,
+     /// `NativeSurface::clear`, or superseding push before draw.
+@@ -287,10 +298,11 @@ impl NativeSurface {
+     ) -> Result<(), String> {
+         validate_orient(orient)?;
+         let (size, format, color) = (frame.size(), frame.format(), frame.color());
++        let crop = frame.crop;
+         gpu_frame::validate_gpu_size(size)?;
+         let hdr_peak_nits =
+             gpu_frame::resolve_hdr_peak_nits(color.transfer, frame.hdr_peak_nits(), || None);
+-        self.replace(Frame::from_source(
++        let mut pushed = Frame::from_source(
+             frame_id,
+             Source::HardwareBuffer(frame),
+             size,
+@@ -299,7 +311,16 @@ impl NativeSurface {
+             hdr_peak_nits,
+             orient,
+             crate::frame::FrameStorageKind::Gpu,
+-        ));
++        );
++        // Icebreak: as the producer cropped it.
++        if let Some(crop) = crop {
++            pushed.meta.display = pushed
++                .meta
++                .display
++                .with_crop(crop)
++                .map_err(|error| error.to_string())?;
++        }
++        self.replace(pushed);
+         Ok(())
+     }
+ }
+diff --git a/crates/rune-media-surface/src/native_surface/android/acquire.rs b/crates/rune-media-surface/src/native_surface/android/acquire.rs
+index db87189fae..37d088471c 100644
+--- a/crates/rune-media-surface/src/native_surface/android/acquire.rs
++++ b/crates/rune-media-surface/src/native_surface/android/acquire.rs
+@@ -10,7 +10,7 @@ use std::sync::Arc;
+ use std::time::Duration;
+ 
+ pub(crate) use vk_sync_fd::WaitSemGuard;
+-pub(super) use vk_sync_fd::{destroy_semaphores, make_wait_step, stage_wait_semaphores};
++pub(super) use vk_sync_fd::{destroy_semaphores, stage_wait_semaphores};
+ 
+ use super::ndk::OwnedAhb;
+ use super::ycbcr_blit::BlitInFlight;
+diff --git a/crates/rune-media-surface/src/native_surface/android/importer.rs b/crates/rune-media-surface/src/native_surface/android/importer.rs
+index 080e449a12..9b309a720d 100644
+--- a/crates/rune-media-surface/src/native_surface/android/importer.rs
++++ b/crates/rune-media-surface/src/native_surface/android/importer.rs
+@@ -202,7 +202,7 @@ impl Importer {
+                         Some(acquire::import_sync_file_semaphore(&self.device, acq.dup_fd()?)?);
+                 }
+                 fence::WaitStrategy::DeferOffThread => {
+-                    return Ok(fence::ImportStep::Deferred(acquire::make_wait_step(acq.dup_fd()?)));
++                    return Ok(fence::ImportStep::DeferredFd(acq.dup_fd()?));
+                 }
+             }
+         }
+diff --git a/crates/rune-media-surface/src/native_surface/dmabuf_barrier.rs b/crates/rune-media-surface/src/native_surface/dmabuf_barrier.rs
+index bb44923bca..8f84881c84 100644
+--- a/crates/rune-media-surface/src/native_surface/dmabuf_barrier.rs
++++ b/crates/rune-media-surface/src/native_surface/dmabuf_barrier.rs
+@@ -255,17 +255,19 @@ struct SlotEntry<K, V> {
+ pub(crate) struct ExternalSlotRing<K, V> {
+     max_entries: usize,
+     max_bytes: u64,
++    total_bytes: u64,
+     entries: Vec<SlotEntry<K, V>>,
+ }
+ 
+ impl<K, V: Clone> ExternalSlotRing<K, V> {
+     pub(crate) fn with_budget(max_entries: usize, max_bytes: u64) -> Self {
+-        Self { max_entries: max_entries.max(1), max_bytes, entries: Vec::new() }
++        Self { max_entries: max_entries.max(1), max_bytes, total_bytes: 0, entries: Vec::new() }
+     }
+ 
+     #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+     pub(crate) fn clear(&mut self) {
+         self.entries.clear();
++        self.total_bytes = 0;
+     }
+ 
+     /// Drops entries whose key fails `keep_key` and that have no active lease. Returns `true` when
+@@ -273,12 +275,20 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
+     #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+     pub(crate) fn retain_live(&mut self, mut keep_key: impl FnMut(&K) -> bool) -> bool {
+         let before = self.entries.len();
+-        self.entries.retain(|e| keep_key(&e.key) || e.in_use.strong_count() > 0);
++        let total = &mut self.total_bytes;
++        self.entries.retain(|e| {
++            let keep = keep_key(&e.key) || e.in_use.strong_count() > 0;
++            if !keep {
++                *total = total.saturating_sub(e.bytes);
++            }
++            keep
++        });
+         self.entries.len() < before
+     }
+ 
++    #[inline]
+     fn total_bytes(&self) -> u64 {
+-        self.entries.iter().fold(0u64, |acc, e| acc.saturating_add(e.bytes))
++        self.total_bytes
+     }
+ 
+     /// Probes the ring for an entry whose key matches `matches_key` and whose value satisfies
+@@ -296,11 +306,19 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
+         if self.entries[idx].in_use.strong_count() > 0 {
+             return CacheLookup::InUse;
+         }
+-        let mut entry = self.entries.remove(idx);
+-        if !predicate(&entry.value) {
++        if !predicate(&self.entries[idx].value) {
++            let removed = self.entries.remove(idx);
++            self.total_bytes = self.total_bytes.saturating_sub(removed.bytes);
+             return CacheLookup::Miss;
+         }
+         let lease = Arc::new(());
++        let last = self.entries.len() - 1;
++        if idx == last {
++            let entry = &mut self.entries[idx];
++            entry.in_use = Arc::downgrade(&lease);
++            return CacheLookup::Hit { value: entry.value.clone(), lease };
++        }
++        let mut entry = self.entries.remove(idx);
+         entry.in_use = Arc::downgrade(&lease);
+         let value = entry.value.clone();
+         self.entries.push(entry);
+@@ -316,9 +334,11 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
+             || (!self.entries.is_empty() && self.total_bytes().saturating_add(bytes) > self.max_bytes)
+         {
+             let idle_idx = self.entries.iter().position(|e| e.in_use.strong_count() == 0)?;
+-            self.entries.remove(idle_idx);
++            let evicted = self.entries.remove(idle_idx);
++            self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
+         }
+         let lease = Arc::new(());
++        self.total_bytes = self.total_bytes.saturating_add(bytes);
+         self.entries.push(SlotEntry { key, bytes, value, in_use: Arc::downgrade(&lease) });
+         Some(lease)
+     }
+diff --git a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
+index 4ad970f763..17b4c03dc9 100644
+--- a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
++++ b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
+@@ -41,6 +41,8 @@ pub const DRM_FORMAT_P010: u32 = u32::from_le_bytes(*b"P010");
+ 
+ /// `DRM_FORMAT_MOD_LINEAR` (`0`): explicit linear pitch layout.
+ pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
++/// Icebreak: `DRM_FORMAT_MOD_VENDOR_NVIDIA`, the top byte of NVIDIA's modifiers.
++pub(crate) const DRM_FORMAT_MOD_VENDOR_NVIDIA: u64 = 0x03;
+ /// `DRM_FORMAT_MOD_INVALID` (`0x00ff_ffff_ffff_ffff`): implicit/invalid modifier sentinel.
+ ///
+ /// Forbidden under `VK_EXT_image_drm_format_modifier` (`VkImageDrmFormatModifierExplicitCreateInfoEXT`);
+diff --git a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
+index dce1b413be..4ea50ebd4a 100644
 --- a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
 +++ b/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
 @@ -1,8 +1,9 @@
@@ -13,7 +203,7 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
  };
  
  /// One raw DRM modifier candidate reported by Vulkan before filtering.
-@@ -174,8 +175,13 @@
+@@ -174,8 +175,13 @@ pub(crate) fn validate_buffer_planes(
              "dmabuf modifier {modifier:#x} (DRM_FORMAT_MOD_INVALID) is implicit and forbidden under VK_EXT_image_drm_format_modifier; pass an explicit modifier from import_formats()"
          )));
      }
@@ -28,22 +218,11 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
              return Err(dmabuf_err(format_args!(
                  "dmabuf plane {i} modifier {:#x} doesn't match plane 0 modifier {modifier:#x}",
                  plane.modifier
-diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
---- a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
-+++ b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
-@@ -41,6 +41,8 @@
- 
- /// `DRM_FORMAT_MOD_LINEAR` (`0`): explicit linear pitch layout.
- pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
-+/// Icebreak: `DRM_FORMAT_MOD_VENDOR_NVIDIA`, the top byte of NVIDIA's modifiers.
-+pub(crate) const DRM_FORMAT_MOD_VENDOR_NVIDIA: u64 = 0x03;
- /// `DRM_FORMAT_MOD_INVALID` (`0x00ff_ffff_ffff_ffff`): implicit/invalid modifier sentinel.
- ///
- /// Forbidden under `VK_EXT_image_drm_format_modifier` (`VkImageDrmFormatModifierExplicitCreateInfoEXT`);
-diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
+diff --git a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
+index d31495c268..77c2cb4b19 100644
 --- a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
 +++ b/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
-@@ -236,6 +236,14 @@
+@@ -236,6 +236,14 @@ fn explicit_nonlinear_and_multiplane_modifiers_validate_properly() {
      ];
      let err = validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_ABGR8888).unwrap_err();
      assert!(err.contains("doesn't match plane 0 modifier"), "unexpected error: {err}");
@@ -58,7 +237,841 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs 
  
      assert!(validate_buffer_planes(&[], [64, 64], DRM_FORMAT_ABGR8888).is_err());
      let five = vec![plane(0, 64, MOD_AMD_GFX11_TILED, 4096, Some((1, 81))); MAX_DMABUF_PLANES + 1];
-diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/crates/rune-media-surface/src/native_surface/linux/importer.rs
+diff --git a/crates/rune-media-surface/src/native_surface/fence.rs b/crates/rune-media-surface/src/native_surface/fence.rs
+index 6ddb619980..9dd8cee433 100644
+--- a/crates/rune-media-surface/src/native_surface/fence.rs
++++ b/crates/rune-media-surface/src/native_surface/fence.rs
+@@ -11,6 +11,8 @@
+ 
+ #[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
+ use std::sync::Arc;
++#[cfg(any(target_os = "linux", target_os = "android"))]
++mod fd_wait;
+ #[cfg(all(
+     not(target_arch = "wasm32"),
+     any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows", test)
+diff --git a/crates/rune-media-surface/src/native_surface/fence/fd_wait.rs b/crates/rune-media-surface/src/native_surface/fence/fd_wait.rs
+new file mode 100644
+index 0000000000..341f2bbf46
+--- /dev/null
++++ b/crates/rune-media-surface/src/native_surface/fence/fd_wait.rs
+@@ -0,0 +1,119 @@
++//! Linux/Android `eventfd` wake handle and multi-fd `poll(2)` helper for [`super::DeferredWaiter`].
++
++#![allow(unsafe_code, reason = "Linux/Android eventfd and poll(2) FFI")]
++
++use super::PollStatus;
++use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
++
++/// Non-blocking `eventfd` used to interrupt a blocked multi-fd `poll(2)` immediately when jobs
++/// are added, cancelled, retained out, cleared, retired, or stopped.
++pub(super) struct WakeFd(OwnedFd);
++
++impl WakeFd {
++    pub(super) fn new() -> Option<Self> {
++        // SAFETY: `eventfd` with valid flags returns a new owned fd on success or `-1` on error.
++        let fd = unsafe { libc::eventfd(0, libc::EFD_NONBLOCK | libc::EFD_CLOEXEC) };
++        if fd < 0 {
++            return None;
++        }
++        // SAFETY: `eventfd` succeeded and transferred unique ownership of `fd`.
++        Some(Self(unsafe { OwnedFd::from_raw_fd(fd) }))
++    }
++
++    pub(super) fn as_raw_fd(&self) -> RawFd {
++        self.0.as_raw_fd()
++    }
++
++    pub(super) fn notify(&self) {
++        let val: u64 = 1;
++        // SAFETY: `self.0` is a live owned `eventfd`; `val` is a valid 8-byte stack buffer.
++        let _ = unsafe { libc::write(self.0.as_raw_fd(), (&raw const val).cast(), size_of::<u64>()) };
++    }
++
++    pub(super) fn drain(&self) {
++        let mut buf = [0u8; 8];
++        loop {
++            // SAFETY: `self.0` is a live non-blocking `eventfd`; `buf` is a valid 8-byte buffer.
++            let rc = unsafe { libc::read(self.0.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
++            if rc <= 0 {
++                break;
++            }
++        }
++    }
++}
++
++/// Polls `wake` (if present) together with every fence fd in `fds` simultaneously.
++///
++/// Writes one `PollStatus` per fd into `out` in matching order. When `wake` becomes readable it is
++/// drained and unsignaled fences remain `PollStatus::Pending`.
++pub(super) fn poll_fds(
++    wake: Option<&WakeFd>,
++    fds: &[RawFd],
++    timeout_ms: i32,
++    out: &mut Vec<PollStatus>,
++) {
++    out.clear();
++    out.resize(fds.len(), PollStatus::Pending);
++    if fds.is_empty() {
++        return;
++    }
++    let wake_offset = usize::from(wake.is_some());
++    let mut pfds = Vec::with_capacity(wake_offset + fds.len());
++    if let Some(w) = wake {
++        pfds.push(libc::pollfd { fd: w.as_raw_fd(), events: libc::POLLIN, revents: 0 });
++    }
++    let mut has_valid = false;
++    for (idx, &fd) in fds.iter().enumerate() {
++        if fd < 0 {
++            out[idx] = PollStatus::Failed("invalid sync_file fence descriptor".into());
++            pfds.push(libc::pollfd { fd: -1, events: 0, revents: 0 });
++        } else {
++            has_valid = true;
++            pfds.push(libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
++        }
++    }
++    if !has_valid {
++        return;
++    }
++    let rc = loop {
++        // SAFETY: `pfds` holds valid `pollfd` entries referencing live fds owned by the caller
++        // or `wake` for the duration of this `poll` call.
++        let rc = unsafe { libc::poll(pfds.as_mut_ptr(), pfds.len() as libc::nfds_t, timeout_ms) };
++        if rc < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
++            continue;
++        }
++        break rc;
++    };
++    if rc < 0 {
++        let err = std::io::Error::last_os_error();
++        let msg = format!("poll sync_file fence: {err}");
++        for (idx, status) in out.iter_mut().enumerate() {
++            if fds[idx] >= 0 {
++                *status = PollStatus::Failed(msg.clone());
++            }
++        }
++        return;
++    }
++    if let Some(w) = wake
++        && pfds[0].revents != 0
++    {
++        w.drain();
++    }
++    if rc == 0 {
++        return;
++    }
++    for (idx, pfd) in pfds[wake_offset..].iter().enumerate() {
++        if fds[idx] < 0 || pfd.revents == 0 {
++            continue;
++        }
++        out[idx] = if pfd.revents & libc::POLLNVAL != 0 {
++            PollStatus::Failed("invalid sync_file fence descriptor".into())
++        } else if pfd.revents & libc::POLLERR != 0 {
++            PollStatus::Failed("producer sync_file fence signaled with error".into())
++        } else if pfd.revents & (libc::POLLIN | libc::POLLHUP) != 0 {
++            PollStatus::Ready
++        } else {
++            PollStatus::Pending
++        };
++    }
++}
+diff --git a/crates/rune-media-surface/src/native_surface/fence/waiter.rs b/crates/rune-media-surface/src/native_surface/fence/waiter.rs
+index 8fae36285b..9925c10277 100644
+--- a/crates/rune-media-surface/src/native_surface/fence/waiter.rs
++++ b/crates/rune-media-surface/src/native_surface/fence/waiter.rs
+@@ -5,6 +5,9 @@ use std::collections::VecDeque;
+ use std::sync::{Arc, Condvar, Mutex, Weak};
+ use std::thread::{JoinHandle, ThreadId};
+ 
++#[cfg(any(target_os = "linux", target_os = "android"))]
++use super::fd_wait;
++
+ /// Non-blocking or bounded-timeout outcome of probing one deferred producer fence.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub(crate) enum PollStatus {
+@@ -20,7 +23,16 @@ pub(crate) type WaitStep = Box<dyn FnMut(u32) -> PollStatus + Send>;
+ #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
+ pub(crate) enum ImportStep<T> {
+     Ready(T),
++    #[cfg_attr(any(target_os = "linux", target_os = "android"), allow(dead_code, reason = "Linux/Android defer via DeferredFd"))]
+     Deferred(WaitStep),
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    DeferredFd(std::os::fd::OwnedFd),
++}
++
++enum WaitTarget {
++    Step(WaitStep),
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    Fd(std::os::fd::OwnedFd),
+ }
+ 
+ struct WaitJob {
+@@ -28,7 +40,7 @@ struct WaitJob {
+     frame_ptr: usize,
+     frame: Weak<Frame>,
+     surface: NativeSurface,
+-    step: WaitStep,
++    target: WaitTarget,
+ }
+ 
+ struct InFlight {
+@@ -40,9 +52,9 @@ struct InFlight {
+ #[derive(Default)]
+ struct WaiterState {
+     jobs: VecDeque<WaitJob>,
+-    /// Most recent job actively being polled off-lock so duplicate `watch` calls coalesce
+-    /// without spawning duplicates and surface removal discards an in-flight wait.
+-    in_flight: Option<InFlight>,
++    /// Jobs actively being polled off-lock so duplicate `watch` calls coalesce without spawning
++    /// duplicates and surface removal discards in-flight waits.
++    in_flight: Vec<InFlight>,
+     /// When true, the worker exits cleanly once `jobs` drains instead of parking.
+     exit_when_idle: bool,
+     /// Immediate shutdown requested (or worker exiting); `run_waiter` returns promptly and only
+@@ -55,6 +67,29 @@ struct WaiterState {
+ struct WaiterShared {
+     state: Mutex<WaiterState>,
+     wake: Condvar,
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    wake_fd: Option<fd_wait::WakeFd>,
++}
++
++impl WaiterShared {
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    fn notify_fd(&self) {
++        if let Some(fd) = &self.wake_fd {
++            fd.notify();
++        }
++    }
++
++    fn notify_one(&self) {
++        self.wake.notify_one();
++        #[cfg(any(target_os = "linux", target_os = "android"))]
++        self.notify_fd();
++    }
++
++    fn notify_all(&self) {
++        self.wake.notify_all();
++        #[cfg(any(target_os = "linux", target_os = "android"))]
++        self.notify_fd();
++    }
+ }
+ 
+ /// Marks a [`DeferredWaiter`] `stopped` on every thread exit path (normal stop, idle retirement,
+@@ -64,21 +99,13 @@ struct WaiterExitGuard(Arc<WaiterShared>);
+ impl Drop for WaiterExitGuard {
+     fn drop(&mut self) {
+         let pending = {
+-            let mut st = self
+-                .0
+-                .state
+-                .lock()
+-                .unwrap_or_else(std::sync::PoisonError::into_inner);
++            let mut st = self.0.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+             st.stop_requested = true;
+-            st.in_flight = None;
++            st.in_flight.clear();
+             std::mem::take(&mut st.jobs)
+         };
+         std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || drop(pending))).ok();
+-        let mut st = self
+-            .0
+-            .state
+-            .lock()
+-            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        let mut st = self.0.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+         st.stopped = true;
+         self.0.wake.notify_all();
+     }
+@@ -105,6 +132,27 @@ impl DeferredWaiter {
+         surface: NativeSurface,
+         frame: &Arc<Frame>,
+         step: WaitStep,
++    ) {
++        self.watch_target(surface_key, surface, frame, WaitTarget::Step(step));
++    }
++
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    pub(crate) fn watch_fd(
++        &mut self,
++        surface_key: usize,
++        surface: NativeSurface,
++        frame: &Arc<Frame>,
++        fd: std::os::fd::OwnedFd,
++    ) {
++        self.watch_target(surface_key, surface, frame, WaitTarget::Fd(fd));
++    }
++
++    fn watch_target(
++        &mut self,
++        surface_key: usize,
++        surface: NativeSurface,
++        frame: &Arc<Frame>,
++        target: WaitTarget,
+     ) {
+         let frame_ptr = Arc::as_ptr(frame).addr();
+         if let Some(shared) = &self.shared {
+@@ -115,7 +163,7 @@ impl DeferredWaiter {
+                     true
+                 } else {
+                     st.exit_when_idle = false;
+-                    if st.in_flight.as_ref().is_some_and(|f| {
++                    if st.in_flight.iter().any(|f| {
+                         !f.cancelled && f.surface_key == surface_key && f.frame_ptr == frame_ptr
+                     }) || st.jobs.iter().any(|j| {
+                         j.surface_key == surface_key
+@@ -124,10 +172,10 @@ impl DeferredWaiter {
+                     }) {
+                         return;
+                     }
+-                    if let Some(f) = &mut st.in_flight
+-                        && f.surface_key == surface_key
+-                    {
+-                        f.cancelled = true;
++                    for f in &mut st.in_flight {
++                        if f.surface_key == surface_key {
++                            f.cancelled = true;
++                        }
+                     }
+                     st.jobs.retain(|j| j.surface_key != surface_key);
+                     st.jobs.push_back(WaitJob {
+@@ -135,9 +183,9 @@ impl DeferredWaiter {
+                         frame_ptr,
+                         frame: Arc::downgrade(frame),
+                         surface,
+-                        step,
++                        target,
+                     });
+-                    shared.wake.notify_one();
++                    shared.notify_one();
+                     return;
+                 }
+             };
+@@ -152,14 +200,16 @@ impl DeferredWaiter {
+                     frame_ptr,
+                     frame: Arc::downgrade(frame),
+                     surface,
+-                    step,
++                    target,
+                 }]),
+-                in_flight: None,
++                in_flight: Vec::new(),
+                 exit_when_idle: false,
+                 stop_requested: false,
+                 stopped: false,
+             }),
+             wake: Condvar::new(),
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            wake_fd: fd_wait::WakeFd::new(),
+         });
+         let worker_shared = shared.clone();
+         match std::thread::Builder::new()
+@@ -172,8 +222,6 @@ impl DeferredWaiter {
+                 self.thread = Some(handle);
+             }
+             Err(_) => {
+-                // If the OS cannot spawn a thread, immediately wake the surface so the caller
+-                // can retry on the next turn without leaking the job.
+                 let dropped = {
+                     let mut st =
+                         shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+@@ -192,26 +240,21 @@ impl DeferredWaiter {
+         let Some(shared) = &self.shared else {
+             return;
+         };
++        let mut notify = false;
+         let removed = {
+             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+-            if let Some(f) = &mut st.in_flight
+-                && f.surface_key == surface_key
+-            {
+-                f.cancelled = true;
+-            }
+-            let mut out = Vec::new();
+-            let mut i = 0;
+-            while i < st.jobs.len() {
+-                if st.jobs[i].surface_key == surface_key {
+-                    if let Some(job) = st.jobs.remove(i) {
+-                        out.push(job);
+-                    }
+-                } else {
+-                    i += 1;
++            for f in &mut st.in_flight {
++                if f.surface_key == surface_key && !f.cancelled {
++                    f.cancelled = true;
++                    notify = true;
+                 }
+             }
+-            out
++            drain_matching(&mut st.jobs, |j| j.surface_key == surface_key)
+         };
++        if notify {
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            shared.notify_fd();
++        }
+         drop(removed);
+     }
+ 
+@@ -219,25 +262,21 @@ impl DeferredWaiter {
+         let Some(shared) = &self.shared else {
+             return;
+         };
++        let mut notify = false;
+         let removed = {
+             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+-            if let Some(f) = &mut st.in_flight
+-                && !f.cancelled
+-                && !keep(f.surface_key)
+-            {
+-                f.cancelled = true;
+-            }
+-            let mut out = Vec::new();
+-            let mut i = 0;
+-            while i < st.jobs.len() {
+-                if keep(st.jobs[i].surface_key) {
+-                    i += 1;
+-                } else if let Some(job) = st.jobs.remove(i) {
+-                    out.push(job);
++            for f in &mut st.in_flight {
++                if !f.cancelled && !keep(f.surface_key) {
++                    f.cancelled = true;
++                    notify = true;
+                 }
+             }
+-            out
++            drain_matching(&mut st.jobs, |j| !keep(j.surface_key))
+         };
++        if notify {
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            shared.notify_fd();
++        }
+         drop(removed);
+     }
+ 
+@@ -245,13 +284,21 @@ impl DeferredWaiter {
+         let Some(shared) = &self.shared else {
+             return;
+         };
++        let mut notify = false;
+         let removed = {
+             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+-            if let Some(f) = &mut st.in_flight {
+-                f.cancelled = true;
++            for f in &mut st.in_flight {
++                if !f.cancelled {
++                    f.cancelled = true;
++                    notify = true;
++                }
+             }
+             std::mem::take(&mut st.jobs)
+         };
++        if notify {
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            shared.notify_fd();
++        }
+         drop(removed);
+     }
+ 
+@@ -267,7 +314,7 @@ impl DeferredWaiter {
+             .lock()
+             .unwrap_or_else(std::sync::PoisonError::into_inner);
+         st.stopped
+-            || (st.in_flight.is_none() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0))
++            || (st.in_flight.is_empty() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0))
+     }
+ 
+     /// Stops and joins the waiter immediately if idle or already stopped (returning `true`), or
+@@ -278,23 +325,27 @@ impl DeferredWaiter {
+         let Some(shared) = &self.shared else {
+             return true;
+         };
+-        let stop_now = {
++        let (stop_now, notify) = {
+             let mut st = shared
+                 .state
+                 .lock()
+                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+             if st.stopped {
+-                true
++                (true, false)
+             } else if st.stop_requested {
+-                false
+-            } else if st.in_flight.is_none() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0)
++                (false, false)
++            } else if st.in_flight.is_empty() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0)
+             {
+-                true
++                (true, false)
+             } else {
+                 st.exit_when_idle = true;
+-                false
++                (false, true)
+             }
+         };
++        if notify {
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            shared.notify_fd();
++        }
+         if stop_now {
+             self.stop();
+             true
+@@ -311,13 +362,13 @@ impl DeferredWaiter {
+                 let mut st =
+                     shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                 st.stop_requested = true;
+-                if let Some(f) = &mut st.in_flight {
++                for f in &mut st.in_flight {
+                     f.cancelled = true;
+                 }
+                 std::mem::take(&mut st.jobs)
+             };
+             drop(removed);
+-            shared.wake.notify_all();
++            shared.notify_all();
+         }
+         let current = std::thread::current().id();
+         let worker_tid = self.worker_tid.take();
+@@ -364,26 +415,78 @@ impl Drop for DeferredWaiter {
+     }
+ }
+ 
++fn drain_matching(jobs: &mut VecDeque<WaitJob>, mut remove: impl FnMut(&WaitJob) -> bool) -> Vec<WaitJob> {
++    let mut out = Vec::new();
++    let mut i = 0;
++    while i < jobs.len() {
++        if remove(&jobs[i]) {
++            if let Some(job) = jobs.remove(i) {
++                out.push(job);
++            }
++        } else {
++            i += 1;
++        }
++    }
++    out
++}
++
++enum Popped {
++    Step(WaitJob, u32),
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    Fds(Vec<WaitJob>),
++}
++
++fn deliver_status(job: &WaitJob, status: PollStatus) {
++    match status {
++        PollStatus::Pending => {}
++        PollStatus::Ready => {
++            if let Some(frame) = job.frame.upgrade() {
++                job.surface.note_fence_ready(&frame);
++            }
++        }
++        PollStatus::Failed(msg) => {
++            if let Some(frame) = job.frame.upgrade() {
++                job.surface.note_fence_error(&frame, msg);
++            }
++        }
++    }
++}
++
+ fn run_waiter(shared: Arc<WaiterShared>) {
+     let _exit = WaiterExitGuard(shared.clone());
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    let (mut fds, mut statuses) = (Vec::new(), Vec::new());
+     loop {
+-        let (mut job, slice_ms) = {
++        let popped = {
+             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+-            st.in_flight = None;
++            st.in_flight.clear();
+             loop {
+                 st.jobs.retain(|j| j.frame.strong_count() > 0);
+                 if st.stop_requested {
+                     return;
+                 }
++                #[cfg(any(target_os = "linux", target_os = "android"))]
++                if !st.jobs.is_empty() && st.jobs.iter().all(|j| matches!(j.target, WaitTarget::Fd(_))) {
++                    let mut batch = Vec::with_capacity(st.jobs.len());
++                    while let Some(job) = st.jobs.pop_front() {
++                        st.in_flight.push(InFlight {
++                            surface_key: job.surface_key,
++                            frame_ptr: job.frame_ptr,
++                            cancelled: false,
++                        });
++                        batch.push(job);
++                    }
++                    break Popped::Fds(batch);
++                }
+                 let count = st.jobs.len();
+                 if let Some(job) = st.jobs.pop_front() {
+-                    st.in_flight = Some(InFlight {
++                    st.in_flight.push(InFlight {
+                         surface_key: job.surface_key,
+                         frame_ptr: job.frame_ptr,
+                         cancelled: false,
+                     });
+                     let slice_ms = if count == 1 { 8 } else { 2 };
+-                    break (job, slice_ms);
++                    break Popped::Step(job, slice_ms);
+                 }
+                 if st.exit_when_idle {
+                     st.stop_requested = true;
+@@ -393,43 +496,69 @@ fn run_waiter(shared: Arc<WaiterShared>) {
+             }
+         };
+ 
+-        if job.frame.strong_count() == 0 {
+-            continue;
+-        }
+-        let status = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+-            (job.step)(slice_ms)
+-        }))
+-        .unwrap_or_else(|_| PollStatus::Failed("producer fence wait panicked".into()));
+-
+-        let cancelled = {
+-            let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+-            let in_flight_cancelled = st.in_flight.take().is_none_or(|f| f.cancelled);
+-            let cancelled = st.stop_requested || in_flight_cancelled;
+-            if !cancelled
+-                && matches!(status, PollStatus::Pending)
+-                && job.frame.strong_count() > 0
+-            {
+-                let superseded = st.jobs.iter().any(|j| j.surface_key == job.surface_key);
+-                if !superseded {
+-                    st.jobs.push_back(job);
++        match popped {
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            Popped::Fds(mut batch) => {
++                use std::os::fd::AsRawFd;
++                fds.clear();
++                fds.extend(batch.iter().filter_map(|j| match &j.target {
++                    WaitTarget::Fd(fd) => Some(fd.as_raw_fd()),
++                    WaitTarget::Step(_) => None,
++                }));
++                let timeout_ms = if shared.wake_fd.is_some() { 1000 } else { 50 };
++                fd_wait::poll_fds(shared.wake_fd.as_ref(), &fds, timeout_ms, &mut statuses);
++                let mut notify = Vec::new();
++                {
++                    let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++                    let in_flight = std::mem::take(&mut st.in_flight);
++                    for ((job, inflight), status) in batch.drain(..).zip(in_flight).zip(statuses.drain(..)) {
++                        if st.stop_requested || inflight.cancelled || job.frame.strong_count() == 0 {
++                            continue;
++                        }
++                        if matches!(status, PollStatus::Pending) {
++                            if !st.jobs.iter().any(|j| j.surface_key == job.surface_key) {
++                                st.jobs.push_back(job);
++                            }
++                        } else {
++                            notify.push((job, status));
++                        }
++                    }
++                }
++                for (job, status) in notify {
++                    deliver_status(&job, status);
++                }
++            }
++            Popped::Step(mut job, slice_ms) => {
++                if job.frame.strong_count() == 0 {
+                     continue;
+                 }
+-            }
+-            cancelled
+-        };
+-        if cancelled {
+-            continue;
+-        }
+-        match status {
+-            PollStatus::Pending => {}
+-            PollStatus::Ready => {
+-                if let Some(frame) = job.frame.upgrade() {
+-                    job.surface.note_fence_ready(&frame);
+-                }
+-            }
+-            PollStatus::Failed(msg) => {
+-                if let Some(frame) = job.frame.upgrade() {
+-                    job.surface.note_fence_error(&frame, msg);
++                let status = match &mut job.target {
++                    WaitTarget::Step(step) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                        step(slice_ms)
++                    }))
++                    .unwrap_or_else(|_| PollStatus::Failed("producer fence wait panicked".into())),
++                    #[cfg(any(target_os = "linux", target_os = "android"))]
++                    WaitTarget::Fd(fd) => {
++                        use std::os::fd::AsRawFd;
++                        super::poll_sync_fd(fd.as_raw_fd(), i32::try_from(slice_ms).unwrap_or(i32::MAX))
++                    }
++                };
++                let cancelled = {
++                    let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++                    let in_flight_cancelled = st.in_flight.pop().is_none_or(|f| f.cancelled);
++                    let cancelled = st.stop_requested || in_flight_cancelled;
++                    if !cancelled
++                        && matches!(status, PollStatus::Pending)
++                        && job.frame.strong_count() > 0
++                        && !st.jobs.iter().any(|j| j.surface_key == job.surface_key)
++                    {
++                        st.jobs.push_back(job);
++                        continue;
++                    }
++                    cancelled
++                };
++                if !cancelled {
++                    deliver_status(&job, status);
+                 }
+             }
+         }
+diff --git a/crates/rune-media-surface/src/native_surface/linux.rs b/crates/rune-media-surface/src/native_surface/linux.rs
+index bc7e006a0c..f32de77016 100644
+--- a/crates/rune-media-surface/src/native_surface/linux.rs
++++ b/crates/rune-media-surface/src/native_surface/linux.rs
+@@ -16,6 +16,11 @@
+ //!   bracketed by `FOREIGN`/`EXTERNAL` <-> graphics-queue acquire and release barriers.
+ //! - **Copy fallback:** biplanar YCbCr (`NV12`, `P010`), `ARGB2101010`/`XRGB2101010` (10-bit R<->B
+ //!   swizzle), and `TRANSFER_SRC`-only modifiers copy into a 3-slot pooled texture.
++//! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` or `P010` with an NVIDIA block-linear
++//!   modifier is imported as two direct-sampled images, luma and chroma (`R8` and `RG8`, or `R16`
++//!   and `RG16`), each from its plane's file, offset, pitch and modifier (`planes.rs`): NVIDIA
++//!   reads the chroma of a one-image import wrong, and tiles a short picture's chroma in shorter
++//!   blocks than its luma.
+ //!
+ //! When [`on_read`](Dmabuf::on_read) runs depends on the chosen import path:
+ //! - **Direct-sampled frames** stay retained so Rune can redraw the latest frame without copying
+@@ -39,6 +44,7 @@
+ 
+ mod acquire;
+ mod importer;
++mod planes;
+ mod post;
+ mod vulkan;
+ 
+@@ -91,7 +97,8 @@ impl DmabufBuffer {
+     }
+ 
+     /// A `1..=4` plane `size` (`[width, height]`) buffer of DRM format `fourcc`. All planes must
+-    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]); the plane count is
++    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`
++    /// and `P010`, whose planes may each have their own; the plane count is
+     /// verified against the device's `drmFormatModifierPlaneCount` at import time.
+     #[allow(unsafe_code)]
+     pub fn from_planes(planes: Vec<DmabufPlane>, size: [u32; 2], fourcc: u32) -> Result<Self, String> {
+@@ -174,8 +181,8 @@ type CopyEntry = (rune_gpu::Device, [rune_gpu::Texture; 2], Option<Arc<()>>);
+ struct DirectSampleState {
+     device: rune_gpu::Device,
+     textures: [rune_gpu::Texture; 2],
+-    raw_image: rune_gpu::vk::Image,
+-    aspects: BarrierAspects,
++    // Icebreak: one image per texture, the same one twice unless the buffer is imported per plane.
++    images: [(rune_gpu::vk::Image, BarrierAspects); 2],
+     external_queue_family: ExternalQueueFamily,
+     queue_family_index: u32,
+     lease: Option<Arc<()>>,
+@@ -502,7 +509,9 @@ pub(crate) fn prepare_direct_submit<'a>(
+     queue: &rune_gpu::Queue,
+     dmabufs: impl IntoIterator<Item = &'a Dmabuf>,
+ ) -> (Option<DirectBarriers>, Option<acquire::WaitSemGuard>) {
+-    let mut raw_images: Vec<(rune_gpu::vk::Image, BarrierAspects)> = Vec::new();
++    let mut inline_unique = [(rune_gpu::vk::Image::null(), BarrierAspects::Color); 8];
++    let mut inline_len = 0usize;
++    let mut overflow_unique: Vec<(rune_gpu::vk::Image, BarrierAspects)> = Vec::new();
+     let mut wait_sems: Vec<rune_gpu::vk::Semaphore> = Vec::new();
+     let mut barrier_params: Option<(ExternalQueueFamily, u32)> = None;
+ 
+@@ -516,7 +525,22 @@ pub(crate) fn prepare_direct_submit<'a>(
+         }
+         ds.sampled = true;
+         barrier_params.get_or_insert((ds.external_queue_family, ds.queue_family_index));
+-        raw_images.push((ds.raw_image, ds.aspects));
++        for entry in ds.images {
++            if !overflow_unique.is_empty() {
++                if !overflow_unique.contains(&entry) {
++                    overflow_unique.push(entry);
++                }
++            } else if !inline_unique[..inline_len].contains(&entry) {
++                if inline_len < inline_unique.len() {
++                    inline_unique[inline_len] = entry;
++                    inline_len += 1;
++                } else {
++                    overflow_unique.reserve(inline_len + 2);
++                    overflow_unique.extend_from_slice(&inline_unique);
++                    overflow_unique.push(entry);
++                }
++            }
++        }
+         if let Some(sem) = ds.wait_sem.take() {
+             wait_sems.push(sem);
+         }
+@@ -524,15 +548,18 @@ pub(crate) fn prepare_direct_submit<'a>(
+     let Some((external, qfi)) = barrier_params else {
+         return (None, None);
+     };
+-    let mut unique_images = Vec::with_capacity(raw_images.len());
+-    dmabuf_barrier::dedup_handles_into(&raw_images, &mut unique_images);
++    let unique_images: &[(rune_gpu::vk::Image, BarrierAspects)] = if !overflow_unique.is_empty() {
++        &overflow_unique
++    } else {
++        &inline_unique[..inline_len]
++    };
+     let acquire = vulkan::encode_barrier_cb(
+         device,
+         TransferPhase::Acquire,
+         ReadTarget::DirectSample,
+         external,
+         qfi,
+-        &unique_images,
++        unique_images,
+     );
+     let release = vulkan::encode_barrier_cb(
+         device,
+@@ -540,7 +567,7 @@ pub(crate) fn prepare_direct_submit<'a>(
+         ReadTarget::DirectSample,
+         external,
+         qfi,
+-        &unique_images,
++        unique_images,
+     );
+     acquire::stage_wait_semaphores(queue, &wait_sems);
+     let sem_guard =
+@@ -557,15 +584,7 @@ pub(crate) fn submit_with_barriers(
+ ) -> rune_gpu::SubmissionIndex {
+     match barriers {
+         Some(DirectBarriers { acquire, release }) => {
+-            let mut cbs = Vec::with_capacity(3);
+-            if let Some(acq) = acquire {
+-                cbs.push(acq);
+-            }
+-            cbs.push(encoder.finish());
+-            if let Some(rel) = release {
+-                cbs.push(rel);
+-            }
+-            queue.submit(cbs)
++            queue.submit([acquire, Some(encoder.finish()), release].into_iter().flatten())
+         }
+         None => queue.submit([encoder.finish()]),
+     }
+@@ -618,8 +637,7 @@ mod tests {
+         *crate::native_surface::lock::lock(&frame.state.direct) = Some(DirectSampleState {
+             device: device.clone(),
+             textures: [texture.clone(), texture.clone()],
+-            raw_image: rune_gpu::vk::Image::null(),
+-            aspects: BarrierAspects::Color,
++            images: [(rune_gpu::vk::Image::null(), BarrierAspects::Color); 2],
+             external_queue_family: ExternalQueueFamily::Foreign,
+             queue_family_index: 0,
+             lease,
+diff --git a/crates/rune-media-surface/src/native_surface/linux/acquire.rs b/crates/rune-media-surface/src/native_surface/linux/acquire.rs
+index aec52b8800..f074cbe85b 100644
+--- a/crates/rune-media-surface/src/native_surface/linux/acquire.rs
++++ b/crates/rune-media-surface/src/native_surface/linux/acquire.rs
+@@ -7,7 +7,7 @@ use std::os::fd::OwnedFd;
+ use std::time::Duration;
+ 
+ pub(crate) use vk_sync_fd::WaitSemGuard;
+-pub(super) use vk_sync_fd::{destroy_semaphores, make_wait_step, stage_wait_semaphores};
++pub(super) use vk_sync_fd::{destroy_semaphores, stage_wait_semaphores};
+ 
+ /// Imports a dup'd `sync_file` fd into a temporary binary `VkSemaphore`.
+ pub(super) fn import_sync_file_semaphore(
+diff --git a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/crates/rune-media-surface/src/native_surface/linux/importer.rs
+index 791b6e899a..b348d62c4d 100644
 --- a/crates/rune-media-surface/src/native_surface/linux/importer.rs
 +++ b/crates/rune-media-surface/src/native_surface/linux/importer.rs
 @@ -2,6 +2,7 @@
@@ -69,7 +1082,7 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/cra
  use super::post::PostProcess;
  use super::vulkan::{self, DeviceModifiers};
  use super::{DirectSampleState, Dmabuf, DmabufBuffer, DmabufState};
-@@ -30,9 +31,8 @@
+@@ -30,9 +31,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(10);
  
  #[derive(Clone)]
  struct DirectOpened {
@@ -81,24 +1094,31 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/cra
  }
  
  struct CopySlot {
-@@ -62,6 +62,8 @@
+@@ -68,8 +68,11 @@ pub(crate) struct Importer {
      external_queue_family: ExternalQueueFamily,
      has_external_semaphore_fd: bool,
      modifiers: DeviceModifiers,
 +    // Icebreak: NVIDIA's NV12 and P010, imported one plane per image.
 +    planes: PlaneModifiers,
      direct_opened: DmabufSlotRing<DmabufBuffer, DirectOpened>,
-     opened: VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
+-    opened: VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
++    opened: VecDeque<(Weak<DmabufBuffer>, u64, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
++    opened_bytes: u64,
      copies: Vec<CopyPool>,
-@@ -106,6 +108,7 @@
+     last_copy_surface: Option<usize>,
+     post: PostProcess,
+@@ -113,8 +116,10 @@ impl Importer {
              external_queue_family,
              has_external_semaphore_fd,
              modifiers,
 +            planes: PlaneModifiers::query(device),
              direct_opened: DmabufSlotRing::new(OPENED, OPENED_BYTES),
              opened: VecDeque::new(),
++            opened_bytes: 0,
              copies: Vec::new(),
-@@ -231,14 +234,19 @@
+             last_copy_surface: None,
+             post: PostProcess::default(),
+@@ -243,14 +248,19 @@ impl Importer {
              );
          }
          let spec = frame.buffer.spec;
@@ -126,97 +1146,140 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/cra
  
          let mut wait_sem = None;
          if let Some(acq) = &frame.acquire {
-@@ -260,14 +268,38 @@
+@@ -263,7 +273,7 @@ impl Importer {
+             ) {
+                 fence::WaitStrategy::ReadyNow => {}
+                 fence::WaitStrategy::DeferOffThread => {
+-                    return Ok(fence::ImportStep::Deferred(acquire::make_wait_step(acq.dup_fd()?)));
++                    return Ok(fence::ImportStep::DeferredFd(acq.dup_fd()?));
+                 }
+                 fence::WaitStrategy::GpuWait => {
+                     wait_sem =
+@@ -272,50 +282,8 @@ impl Importer {
              }
          }
  
 -        match plan.mode {
 -            ImportMode::DirectSample { .. } => {
 -                let aspects = dmabuf_format::barrier_aspects(spec, plan.binding);
-+        match plan {
-+            Some(plan @ ImportPlan { mode: ImportMode::Copy, .. }) => {
-+                let (textures, lease) = match self.encode_copy(surface, &frame.buffer, plan) {
-+                    Ok(ok) => ok,
-+                    Err(e) => {
-+                        if let Some(sem) = wait_sem {
-+                            acquire::destroy_semaphores(&self.device, vec![sem]);
-+                        }
-+                        return Err(e);
-+                    }
-+                };
-+                if let Some(sem) = wait_sem {
-+                    self.pending_wait_sems.push(sem);
-+                }
-+                let reusable = lease.is_some();
-+                self.pending_batch.push(PendingCopy {
-+                    surface,
-+                    state: frame.state.clone(),
-+                    textures: textures.clone(),
-+                    lease,
-+                });
-+                if !batch {
-+                    self.flush_batch(queue);
-+                }
-+                Ok(fence::ImportStep::Ready((textures, reusable)))
-+            }
-+            plan => {
-                 let (entry, lease) = match self.direct_opened.lookup(&frame.buffer) {
-                     CacheLookup::Hit { value, lease } => (value, Some(lease)),
-                     lookup @ (CacheLookup::Miss | CacheLookup::InUse) => {
-                         let imported =
+-                let (entry, lease) = match self.direct_opened.lookup(&frame.buffer) {
+-                    CacheLookup::Hit { value, lease } => (value, Some(lease)),
+-                    lookup @ (CacheLookup::Miss | CacheLookup::InUse) => {
+-                        let imported =
 -                            match self.import_direct_texture(&frame.buffer, plan, aspects) {
-+                            match self.import_direct(&frame.buffer, plan) {
-                                 Ok(ok) => ok,
-                                 Err(e) => {
-                                     if let Some(sem) = wait_sem {
-@@ -289,12 +321,11 @@
-                     }
-                 };
-                 let reusable = lease.is_some();
--                let textures = [entry.texture.clone(), entry.texture];
-+                let textures = entry.textures;
-                 *crate::native_surface::lock::lock(&frame.state.direct) = Some(DirectSampleState {
-                     device: self.device.clone(),
-                     textures: textures.clone(),
--                    raw_image: entry.raw_image,
--                    aspects: entry.aspects,
-+                    images: entry.images,
-                     external_queue_family: self.external_queue_family,
-                     queue_family_index: self.queue_family_index,
-                     lease,
-@@ -303,31 +334,6 @@
-                 });
-                 Ok(fence::ImportStep::Ready((textures, reusable)))
-             }
--            ImportMode::Copy => {
--                let (textures, lease) = match self.encode_copy(surface, &frame.buffer, plan) {
--                    Ok(ok) => ok,
--                    Err(e) => {
--                        if let Some(sem) = wait_sem {
--                            acquire::destroy_semaphores(&self.device, vec![sem]);
--                        }
--                        return Err(e);
+-                                Ok(ok) => ok,
+-                                Err(e) => {
+-                                    if let Some(sem) = wait_sem {
+-                                        acquire::destroy_semaphores(&self.device, vec![sem]);
+-                                    }
+-                                    return Err(e);
+-                                }
+-                            };
+-                        let lease = if matches!(lookup, CacheLookup::InUse) {
+-                            None
+-                        } else {
+-                            self.direct_opened.insert(
+-                                &frame.buffer,
+-                                frame.buffer.bytes(),
+-                                imported.clone(),
+-                            )
+-                        };
+-                        (imported, lease)
 -                    }
 -                };
--                if let Some(sem) = wait_sem {
--                    self.pending_wait_sems.push(sem);
--                }
 -                let reusable = lease.is_some();
--                self.pending_batch.push(PendingCopy {
--                    surface,
--                    state: frame.state.clone(),
+-                let textures = [entry.texture.clone(), entry.texture];
+-                *crate::native_surface::lock::lock(&frame.state.direct) = Some(DirectSampleState {
+-                    device: self.device.clone(),
 -                    textures: textures.clone(),
+-                    raw_image: entry.raw_image,
+-                    aspects: entry.aspects,
+-                    external_queue_family: self.external_queue_family,
+-                    queue_family_index: self.queue_family_index,
 -                    lease,
+-                    wait_sem,
+-                    sampled: false,
 -                });
--                if !batch {
--                    self.flush_batch(queue);
--                }
 -                Ok(fence::ImportStep::Ready((textures, reusable)))
 -            }
+-            ImportMode::Copy => {
++        match plan {
++            Some(plan @ ImportPlan { mode: ImportMode::Copy, .. }) => {
+                 let (textures, lease) = match self.encode_copy(surface, &frame.buffer, plan) {
+                     Ok(ok) => ok,
+                     Err(e) => {
+@@ -341,6 +309,46 @@ impl Importer {
+                 }
+                 Ok(fence::ImportStep::Ready((textures, reusable)))
+             }
++            plan => {
++                let (entry, lease) = match self.direct_opened.lookup(&frame.buffer) {
++                    CacheLookup::Hit { value, lease } => (value, Some(lease)),
++                    lookup @ (CacheLookup::Miss | CacheLookup::InUse) => {
++                        let imported =
++                            match self.import_direct(&frame.buffer, plan) {
++                                Ok(ok) => ok,
++                                Err(e) => {
++                                    if let Some(sem) = wait_sem {
++                                        acquire::destroy_semaphores(&self.device, vec![sem]);
++                                    }
++                                    return Err(e);
++                                }
++                            };
++                        let lease = if matches!(lookup, CacheLookup::InUse) {
++                            None
++                        } else {
++                            self.direct_opened.insert(
++                                &frame.buffer,
++                                frame.buffer.bytes(),
++                                imported.clone(),
++                            )
++                        };
++                        (imported, lease)
++                    }
++                };
++                let reusable = lease.is_some();
++                let textures = entry.textures;
++                *crate::native_surface::lock::lock(&frame.state.direct) = Some(DirectSampleState {
++                    device: self.device.clone(),
++                    textures: textures.clone(),
++                    images: entry.images,
++                    external_queue_family: self.external_queue_family,
++                    queue_family_index: self.queue_family_index,
++                    lease,
++                    wait_sem,
++                    sampled: false,
++                });
++                Ok(fence::ImportStep::Ready((textures, reusable)))
++            }
          }
      }
  
-@@ -471,13 +477,18 @@
+@@ -353,10 +361,22 @@ impl Importer {
+         }
+     }
+ 
++    fn purge_dead_opened(&mut self) {
++        let opened_bytes = &mut self.opened_bytes;
++        self.opened.retain(|(live, bytes, _, _, _)| {
++            if live.strong_count() > 0 {
++                true
++            } else {
++                *opened_bytes = opened_bytes.saturating_sub(*bytes);
++                false
++            }
++        });
++    }
++
+     pub(crate) fn forget_gone(&mut self, mut is_live_dmabuf: impl FnMut(usize) -> bool) -> bool {
+         let purged_direct = self.direct_opened.purge_dead();
+         let before = self.opened.len() + self.copies.len();
+-        self.opened.retain(|(live, _, _, _)| live.strong_count() > 0);
++        self.purge_dead_opened();
+         self.copies.retain(|p| is_live_dmabuf(p.surface));
+         purged_direct || self.opened.len() + self.copies.len() < before
+     }
+@@ -548,13 +568,18 @@ impl Importer {
          Ok((targets, lease))
      }
  
@@ -238,7 +1301,7 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/cra
          let [width, height] = buffer.size;
          let desc = pipeline::descriptor(width, height, buffer.spec.hal_format);
          let (texture, raw_image) = vulkan::import_vk_image(
-@@ -487,7 +498,7 @@
+@@ -564,7 +589,7 @@ impl Importer {
              &desc,
              rune_gpu::vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
          )?;
@@ -247,8 +1310,59 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/cra
      }
  
      #[allow(unsafe_code)]
-diff -ruN a/crates/rune-media-surface/src/native_surface/linux/planes.rs b/crates/rune-media-surface/src/native_surface/linux/planes.rs
---- a/crates/rune-media-surface/src/native_surface/linux/planes.rs
+@@ -573,11 +598,20 @@ impl Importer {
+         buffer: &Arc<DmabufBuffer>,
+         plan: ImportPlan,
+     ) -> Result<(rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects), String> {
+-        self.opened.retain(|(live, _, _, _)| live.strong_count() > 0);
+-        if let Some((_, texture, raw_image, aspects)) =
+-            self.opened.iter().find(|(live, _, _, _)| std::ptr::eq(live.as_ptr(), Arc::as_ptr(buffer)))
++        self.purge_dead_opened();
++        if let Some(pos) = self
++            .opened
++            .iter()
++            .position(|(live, _, _, _, _)| std::ptr::eq(live.as_ptr(), Arc::as_ptr(buffer)))
+         {
+-            return Ok((texture.clone(), *raw_image, *aspects));
++            if pos + 1 < self.opened.len() {
++                if let Some(entry) = self.opened.remove(pos) {
++                    self.opened.push_back(entry);
++                }
++            }
++            if let Some((_, _, texture, raw_image, aspects)) = self.opened.back() {
++                return Ok((texture.clone(), *raw_image, *aspects));
++            }
+         }
+         let spec = buffer.spec;
+         let aspects = dmabuf_format::barrier_aspects(spec, plan.binding);
+@@ -591,15 +625,16 @@ impl Importer {
+             &desc,
+             rune_gpu::vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+         )?;
+-        self.opened.push_back((Arc::downgrade(buffer), texture.clone(), raw_image, aspects));
+-        let bytes =
+-            |opened: &VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>| {
+-                opened.iter().filter_map(|(b, _, _, _)| b.upgrade()).map(|b| b.bytes()).sum::<u64>()
+-            };
++        let entry_bytes = buffer.bytes();
++        self.opened
++            .push_back((Arc::downgrade(buffer), entry_bytes, texture.clone(), raw_image, aspects));
++        self.opened_bytes = self.opened_bytes.saturating_add(entry_bytes);
+         while self.opened.len() > OPENED
+-            || (self.opened.len() > 1 && bytes(&self.opened) > OPENED_BYTES)
++            || (self.opened.len() > 1 && self.opened_bytes > OPENED_BYTES)
+         {
+-            self.opened.pop_front();
++            if let Some((_, evicted_bytes, _, _, _)) = self.opened.pop_front() {
++                self.opened_bytes = self.opened_bytes.saturating_sub(evicted_bytes);
++            }
+         }
+         Ok((texture, raw_image, aspects))
+     }
+diff --git a/crates/rune-media-surface/src/native_surface/linux/planes.rs b/crates/rune-media-surface/src/native_surface/linux/planes.rs
+new file mode 100644
+index 0000000000..d3f722242b
+--- /dev/null
 +++ b/crates/rune-media-surface/src/native_surface/linux/planes.rs
 @@ -0,0 +1,240 @@
 +//! Icebreak: `NV12` and `P010` in NVIDIA's block-linear layout, imported one plane per image.
@@ -491,10 +1605,63 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/planes.rs b/crate
 +    };
 +    Ok((texture, image))
 +}
-diff -ruN a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs b/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
+diff --git a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs b/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
+index 24d02f796b..758814c4b4 100644
 --- a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
 +++ b/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
-@@ -228,7 +228,7 @@
+@@ -48,16 +48,6 @@ pub(super) fn encode_barrier_cb(
+         return None;
+     }
+     let spec = BarrierSpec::plan_for(phase, target, external, queue_family_index);
+-    let mut entries = Vec::with_capacity(images.len());
+-    for &(image, aspects) in images {
+-        match aspects {
+-            BarrierAspects::Color => entries.push((image, vk::ImageAspectFlags::COLOR)),
+-            BarrierAspects::Biplanar => {
+-                entries.push((image, vk::ImageAspectFlags::PLANE_0));
+-                entries.push((image, vk::ImageAspectFlags::PLANE_1));
+-            }
+-        }
+-    }
+     let label = match (phase, target) {
+         (TransferPhase::Acquire, ReadTarget::TransferSrc) => "dmabuf copy acquire barrier",
+         (TransferPhase::Release, ReadTarget::TransferSrc) => "dmabuf copy release barrier",
+@@ -68,6 +58,34 @@ pub(super) fn encode_barrier_cb(
+             "dmabuf sample release barrier"
+         }
+     };
++    if images.len() <= 4 {
++        let mut inline = [(vk::Image::null(), vk::ImageAspectFlags::empty()); 8];
++        let mut count = 0usize;
++        for &(image, aspects) in images {
++            match aspects {
++                BarrierAspects::Color => {
++                    inline[count] = (image, vk::ImageAspectFlags::COLOR);
++                    count += 1;
++                }
++                BarrierAspects::Biplanar => {
++                    inline[count] = (image, vk::ImageAspectFlags::PLANE_0);
++                    inline[count + 1] = (image, vk::ImageAspectFlags::PLANE_1);
++                    count += 2;
++                }
++            }
++        }
++        return vk_sync_fd::encode_barrier_cb(device, label, spec, &inline[..count]);
++    }
++    let mut entries = Vec::with_capacity(images.len());
++    for &(image, aspects) in images {
++        match aspects {
++            BarrierAspects::Color => entries.push((image, vk::ImageAspectFlags::COLOR)),
++            BarrierAspects::Biplanar => {
++                entries.push((image, vk::ImageAspectFlags::PLANE_0));
++                entries.push((image, vk::ImageAspectFlags::PLANE_1));
++            }
++        }
++    }
+     vk_sync_fd::encode_barrier_cb(device, label, spec, &entries)
+ }
+ 
+@@ -228,7 +246,7 @@ fn query_format_modifiers(
  }
  
  #[allow(unsafe_code)]
@@ -503,7 +1670,79 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs b/crate
      instance: &vk::Instance,
      physical: vk::PhysicalDevice,
      format: vk::Format,
-@@ -592,7 +592,7 @@
+@@ -347,24 +365,24 @@ pub(super) fn import_vk_image(
+     };
+     // Per Vulkan spec `VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-size-02267`, `size`,
+     // `array_pitch`, and `depth_pitch` must be 0 for single-layer 2D images.
+-    let layouts: Vec<vk::SubresourceLayout> = buffer
+-        .planes
+-        .iter()
+-        .map(|p| vk::SubresourceLayout {
++    let plane_count = buffer.planes.len().min(MAX_DMABUF_PLANES);
++    let mut layouts = [vk::SubresourceLayout::default(); MAX_DMABUF_PLANES];
++    for (dst, p) in layouts[..plane_count].iter_mut().zip(buffer.planes.iter()) {
++        *dst = vk::SubresourceLayout {
+             offset: u64::from(p.offset),
+             row_pitch: u64::from(p.stride),
+             size: 0,
+             array_pitch: 0,
+             depth_pitch: 0,
+-        })
+-        .collect();
++        };
++    }
+     let mut ext_info = vk::ExternalMemoryImageCreateInfo {
+         handle_types: vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT,
+         ..Default::default()
+     };
+     let mut drm_info = vk::ImageDrmFormatModifierExplicitCreateInfoEXT {
+         drm_format_modifier: buffer.modifier,
+-        drm_format_modifier_plane_count: layouts.len() as u32,
++        drm_format_modifier_plane_count: plane_count as u32,
+         p_plane_layouts: layouts.as_ptr(),
+         ..Default::default()
+     };
+@@ -572,24 +590,23 @@ fn bind_disjoint_allocations(
+         vk::BindImagePlaneMemoryInfo { plane_aspect: MEMORY_PLANE_ASPECTS[2], ..Default::default() },
+         vk::BindImagePlaneMemoryInfo { plane_aspect: MEMORY_PLANE_ASPECTS[3], ..Default::default() },
+     ];
+-    let bind_infos: Vec<vk::BindImageMemoryInfo> = memories
+-        .iter()
+-        .zip(plane_infos.iter_mut())
+-        .map(|(&memory, plane_info)| {
+-            let mut info = vk::BindImageMemoryInfo {
+-                image,
+-                memory,
+-                memory_offset: 0,
+-                ..Default::default()
+-            };
+-            // SAFETY: `plane_infos` stays pinned on the stack across `bind_image_memory2`.
+-            unsafe { vk::push_next(&mut info, plane_info) };
+-            info
+-        })
+-        .collect();
++    let mut bind_infos: [vk::BindImageMemoryInfo; MAX_DMABUF_PLANES] =
++        std::array::from_fn(|_| vk::BindImageMemoryInfo::default());
++    let plane_count = memories.len().min(MAX_DMABUF_PLANES);
++    for i in 0..plane_count {
++        let mut info = vk::BindImageMemoryInfo {
++            image,
++            memory: memories[i],
++            memory_offset: 0,
++            ..Default::default()
++        };
++        // SAFETY: `plane_infos` stays pinned on the stack across `bind_image_memory2`.
++        unsafe { vk::push_next(&mut info, &mut plane_infos[i]) };
++        bind_infos[i] = info;
++    }
+     // SAFETY: binds all `drmFormatModifierPlaneCount` memory planes of `image` once;
+     // `plane_infos` stays pinned on the stack across `bind_image_memory2`.
+-    if let Err(e) = unsafe { raw_device.bind_image_memory2(&bind_infos) } {
++    if let Err(e) = unsafe { raw_device.bind_image_memory2(&bind_infos[..plane_count]) } {
+         cleanup(&memories);
+         return Err(format!("bind disjoint dmabuf memory: {e}"));
+     }
+@@ -619,7 +636,7 @@ fn bind_disjoint_allocations(
  }
  
  #[allow(unsafe_code, clippy::too_many_arguments)]
@@ -512,122 +1751,228 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs b/crate
      instance: &vk::Instance,
      physical: vk::PhysicalDevice,
      raw_device: &vk::Device,
-diff -ruN a/crates/rune-media-surface/src/native_surface/linux.rs b/crates/rune-media-surface/src/native_surface/linux.rs
---- a/crates/rune-media-surface/src/native_surface/linux.rs
-+++ b/crates/rune-media-surface/src/native_surface/linux.rs
-@@ -16,6 +16,11 @@
- //!   bracketed by `FOREIGN`/`EXTERNAL` <-> graphics-queue acquire and release barriers.
- //! - **Copy fallback:** biplanar YCbCr (`NV12`, `P010`), `ARGB2101010`/`XRGB2101010` (10-bit R<->B
- //!   swizzle), and `TRANSFER_SRC`-only modifiers copy into a 3-slot pooled texture.
-+//! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` or `P010` with an NVIDIA block-linear
-+//!   modifier is imported as two direct-sampled images, luma and chroma (`R8` and `RG8`, or `R16`
-+//!   and `RG16`), each from its plane's file, offset, pitch and modifier (`planes.rs`): NVIDIA
-+//!   reads the chroma of a one-image import wrong, and tiles a short picture's chroma in shorter
-+//!   blocks than its luma.
- //!
- //! Once Rune's GPU has finished reading the frame (and, for direct-sampled frames, once the frame
- //! is no longer retained by the surface), [`on_read`](Dmabuf::on_read) runs with `Ok`, and the
-@@ -25,6 +30,7 @@
- 
- mod acquire;
- mod importer;
-+mod planes;
- mod post;
- mod vulkan;
- 
-@@ -77,7 +83,8 @@
+diff --git a/crates/rune-media-surface/src/native_surface/pipeline/importer.rs b/crates/rune-media-surface/src/native_surface/pipeline/importer.rs
+index c046bdfc5b..e5ba2e6819 100644
+--- a/crates/rune-media-surface/src/native_surface/pipeline/importer.rs
++++ b/crates/rune-media-surface/src/native_surface/pipeline/importer.rs
+@@ -317,6 +317,11 @@ impl SurfaceImporter {
+                     Ok(None)
+                 }
+             }
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            Ok(ImportResult::DeferredFd(fd)) => {
++                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
++                self.reuse_deferred(key, current_gen, mirrored)
++            }
+             #[cfg(any(all(target_arch = "wasm32", target_os = "unknown", feature = "web-video"), test))]
+             Ok(ImportResult::KeepPrevious(e)) => {
+                 surface.set_error(Some(e.clone()));
+@@ -411,6 +416,11 @@ impl SurfaceImporter {
+                 surface.set_error(Some(e));
+                 Ok(self.cache.get(&key).map(|e| e.imported.clone()))
+             }
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            Ok(ImportResult::DeferredFd(fd)) => {
++                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
++                Ok(self.cache.get(&key).map(|e| e.imported.clone()))
++            }
+             Err(e) => {
+                 #[cfg(all(not(target_arch = "wasm32"), any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows", test)))]
+                 self.deferred.cancel(key);
+@@ -705,4 +715,16 @@ impl SurfaceImporter {
+             None,
+         )
      }
- 
-     /// A `1..=4` plane `size` (`[width, height]`) buffer of DRM format `fourcc`. All planes must
--    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]); the plane count is
-+    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`
-+    /// and `P010`, whose planes may each have their own; the plane count is
-     /// verified against the device's `drmFormatModifierPlaneCount` at import time.
-     #[allow(unsafe_code)]
-     pub fn from_planes(planes: Vec<DmabufPlane>, size: [u32; 2], fourcc: u32) -> Result<Self, String> {
-@@ -160,8 +167,8 @@
- struct DirectSampleState {
-     device: rune_gpu::Device,
-     textures: [rune_gpu::Texture; 2],
--    raw_image: rune_gpu::vk::Image,
--    aspects: BarrierAspects,
-+    // Icebreak: one image per texture, the same one twice unless the buffer is imported per plane.
-+    images: [(rune_gpu::vk::Image, BarrierAspects); 2],
-     external_queue_family: ExternalQueueFamily,
-     queue_family_index: u32,
-     lease: Option<Arc<()>>,
-@@ -458,7 +465,7 @@
-         }
-         ds.sampled = true;
-         barrier_params.get_or_insert((ds.external_queue_family, ds.queue_family_index));
--        raw_images.push((ds.raw_image, ds.aspects));
-+        raw_images.extend(ds.images);
-         if let Some(sem) = ds.wait_sem.take() {
-             wait_sems.push(sem);
-         }
-diff -ruN a/crates/rune-media-surface/src/native_surface/android.rs b/crates/rune-media-surface/src/native_surface/android.rs
---- a/crates/rune-media-surface/src/native_surface/android.rs
-+++ b/crates/rune-media-surface/src/native_surface/android.rs
-@@ -109,6 +109,8 @@
-     pub(super) explicit_color: Option<ColorInfo>,
-     pub(super) explicit_full_range: Option<bool>,
-     hdr_peak_nits: Option<f32>,
-+    /// Icebreak: the part of the buffer that is the picture.
-+    crop: Option<crate::frame::CropRect>,
- }
- 
- impl std::fmt::Debug for HardwareBuffer {
-@@ -177,6 +179,7 @@
-             explicit_color: None,
-             explicit_full_range: None,
-             hdr_peak_nits: None,
-+            crop: None,
-         })
-     }
- 
-@@ -220,6 +223,14 @@
-         self
-     }
- 
-+    /// Icebreak: the part of the buffer to show, its left, top, width and
-+    /// height, as a decoder's image says:
-+    /// its buffers may be larger than its video.
-+    pub fn with_crop(mut self, [x, y, width, height]: [u32; 4]) -> Self {
-+        self.crop = Some(crate::frame::CropRect::new(x, y, width, height));
-+        self
-+    }
 +
-     /// Runs `f` once when Rune is done reading this `AHardwareBuffer` (and after Rune has called
-     /// `AHardwareBuffer_release`) — including on drop, push validation error, import error,
-     /// `NativeSurface::clear`, or superseding push before draw.
-@@ -287,10 +298,11 @@
-     ) -> Result<(), String> {
-         validate_orient(orient)?;
-         let (size, format, color) = (frame.size(), frame.format(), frame.color());
-+        let crop = frame.crop;
-         gpu_frame::validate_gpu_size(size)?;
-         let hdr_peak_nits =
-             gpu_frame::resolve_hdr_peak_nits(color.transfer, frame.hdr_peak_nits(), || None);
--        self.replace(Frame::from_source(
-+        let mut pushed = Frame::from_source(
-             frame_id,
-             Source::HardwareBuffer(frame),
-             size,
-@@ -299,7 +311,16 @@
-             hdr_peak_nits,
-             orient,
-             crate::frame::FrameStorageKind::Gpu,
--        ));
-+        );
-+        // Icebreak: as the producer cropped it.
-+        if let Some(crop) = crop {
-+            pushed.meta.display = pushed
-+                .meta
-+                .display
-+                .with_crop(crop)
-+                .map_err(|error| error.to_string())?;
++    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
++    fn reuse_deferred(&mut self, key: usize, current_gen: u64, mirrored: bool) -> Result<Option<ImportedSurface>, String> {
++        let Some(entry) = self.cache.get_mut(&key) else {
++            return Ok(None);
++        };
++        entry.direct = true;
++        entry.last_direct_gen = current_gen;
++        let (imported, revision) = (entry.imported.clone(), entry.revision);
++        self.record_pending(&imported);
++        Ok(Some(ImportedSurface { imported, mirrored, revision }))
++    }
+ }
+diff --git a/crates/rune-media-surface/src/native_surface/pipeline/importer/frame.rs b/crates/rune-media-surface/src/native_surface/pipeline/importer/frame.rs
+index f319210310..5048ea16fc 100644
+--- a/crates/rune-media-surface/src/native_surface/pipeline/importer/frame.rs
++++ b/crates/rune-media-surface/src/native_surface/pipeline/importer/frame.rs
+@@ -202,6 +202,15 @@ impl SurfaceImporter {
+                     .get(&key)
+                     .map(|e| (e.imported.clone(), e.revision, retired)))
+             }
++            // Icebreak: see `fence::fd_wait`.
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            Ok(ImportResult::DeferredFd(fd)) => {
++                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
++                Ok(self
++                    .cache
++                    .get(&key)
++                    .map(|e| (e.imported.clone(), e.revision, retired)))
++            }
+             Err(e) => {
+                 #[cfg(all(
+                     not(target_arch = "wasm32"),
+@@ -383,6 +392,24 @@ impl SurfaceImporter {
+                 surface.set_error(Some(e.clone()));
+                 Err(e)
+             }
++            #[cfg(any(target_os = "linux", target_os = "android"))]
++            Ok(ImportResult::DeferredFd(fd)) => {
++                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
++                if let Some(entry) = self.cache.get_mut(&key) {
++                    entry.direct = true;
++                    entry.last_direct_gen = current_gen;
++                    let (imported, prev_rev) = (entry.imported.clone(), entry.revision);
++                    byte_rings.mark_exported(key, &imported.textures[0]);
++                    self.record_pending(&imported);
++                    Ok(Some(ImportedSurface {
++                        imported,
++                        mirrored,
++                        revision: prev_rev,
++                    }))
++                } else {
++                    Ok(None)
++                }
++            }
+             Err(e) => {
+                 #[cfg(all(
+                     not(target_arch = "wasm32"),
+@@ -458,6 +485,7 @@ impl SurfaceImporter {
+                         (textures, reusable, None)
+                     }
+                     fence::ImportStep::Deferred(step) => return Ok(ImportResult::Deferred(step)),
++                    fence::ImportStep::DeferredFd(fd) => return Ok(ImportResult::DeferredFd(fd)),
+                 }
+             }
+             #[cfg(target_os = "android")]
+@@ -469,6 +497,7 @@ impl SurfaceImporter {
+                         (textures, reusable, lease)
+                     }
+                     fence::ImportStep::Deferred(step) => return Ok(ImportResult::Deferred(step)),
++                    fence::ImportStep::DeferredFd(fd) => return Ok(ImportResult::DeferredFd(fd)),
+                 }
+             }
+             _ if frame.size.iter().any(|v| *v > max_dim) => {
+@@ -770,4 +799,6 @@ pub(super) enum ImportResult {
+         test
+     ))]
+     KeepPrevious(String),
++    #[cfg(any(target_os = "linux", target_os = "android"))]
++    DeferredFd(std::os::fd::OwnedFd),
+ }
+diff --git a/crates/rune-media-surface/src/native_surface/vk_sync_fd.rs b/crates/rune-media-surface/src/native_surface/vk_sync_fd.rs
+index b43d473adf..e97f7e91af 100644
+--- a/crates/rune-media-surface/src/native_surface/vk_sync_fd.rs
++++ b/crates/rune-media-surface/src/native_surface/vk_sync_fd.rs
+@@ -4,7 +4,6 @@
+ #![allow(unsafe_code)]
+ 
+ use crate::native_surface::dmabuf_barrier::{AccessMask, BarrierSpec, ImageLayout, PipelineStage};
+-use crate::native_surface::fence::{WaitStep, poll_sync_fd};
+ use rune_gpu::vk;
+ use std::os::fd::{AsRawFd, OwnedFd};
+ 
+@@ -46,13 +45,16 @@ pub(crate) fn encode_barrier_into(
+     if images.is_empty() {
+         return;
+     }
+-    let barriers: Vec<vk::ImageMemoryBarrier> = images
+-        .iter()
+-        .map(|&(image, aspect_mask)| vk::ImageMemoryBarrier {
+-            src_access_mask: vk_access(spec.src_access),
+-            dst_access_mask: vk_access(spec.dst_access),
+-            old_layout: vk_layout(spec.old_layout),
+-            new_layout: vk_layout(spec.new_layout),
++    let src_access_mask = vk_access(spec.src_access);
++    let dst_access_mask = vk_access(spec.dst_access);
++    let old_layout = vk_layout(spec.old_layout);
++    let new_layout = vk_layout(spec.new_layout);
++    let make_barrier = |&(image, aspect_mask): &(vk::Image, vk::ImageAspectFlags)| {
++        vk::ImageMemoryBarrier {
++            src_access_mask,
++            dst_access_mask,
++            old_layout,
++            new_layout,
+             src_queue_family_index: spec.src_queue_family,
+             dst_queue_family_index: spec.dst_queue_family,
+             image,
+@@ -64,26 +66,49 @@ pub(crate) fn encode_barrier_into(
+                 layer_count: 1,
+             },
+             ..Default::default()
+-        })
+-        .collect();
 +        }
-+        self.replace(pushed);
-         Ok(())
++    };
+     let mem_barrier = spec.memory_barrier.map(|m| vk::MemoryBarrier {
+         src_access_mask: vk_access(m.src_access),
+         dst_access_mask: vk_access(m.dst_access),
+         ..Default::default()
+     });
+     let mem_barriers: &[vk::MemoryBarrier] = mem_barrier.as_slice();
+-    // SAFETY: `cmd` is recording on `raw`, and every entry in `barriers` is a live single-mip,
+-    // single-layer 2D `VkImage` on `raw` with a valid aspect mask.
+-    unsafe {
+-        raw.cmd_pipeline_barrier(
+-            cmd,
+-            vk_stage(spec.src_stage),
+-            vk_stage(spec.dst_stage),
+-            vk::DependencyFlags::empty(),
+-            mem_barriers,
+-            &[],
+-            &barriers,
+-        );
++    let src_stage = vk_stage(spec.src_stage);
++    let dst_stage = vk_stage(spec.dst_stage);
++    if images.len() <= 8 {
++        let mut inline = [vk::ImageMemoryBarrier::default(); 8];
++        for (dst, entry) in inline.iter_mut().zip(images.iter()) {
++            *dst = make_barrier(entry);
++        }
++        // SAFETY: `cmd` is recording on `raw`, and every entry in `inline[..images.len()]` is a
++        // live single-mip, single-layer 2D `VkImage` on `raw` with a valid aspect mask.
++        unsafe {
++            raw.cmd_pipeline_barrier(
++                cmd,
++                src_stage,
++                dst_stage,
++                vk::DependencyFlags::empty(),
++                mem_barriers,
++                &[],
++                &inline[..images.len()],
++            );
++        }
++    } else {
++        let barriers: Vec<vk::ImageMemoryBarrier> = images.iter().map(make_barrier).collect();
++        // SAFETY: `cmd` is recording on `raw`, and every entry in `barriers` is a live single-mip,
++        // single-layer 2D `VkImage` on `raw` with a valid aspect mask.
++        unsafe {
++            raw.cmd_pipeline_barrier(
++                cmd,
++                src_stage,
++                dst_stage,
++                vk::DependencyFlags::empty(),
++                mem_barriers,
++                &[],
++                &barriers,
++            );
++        }
      }
  }
+ 
+@@ -195,11 +220,3 @@ pub(crate) fn destroy_semaphores(device: &rune_gpu::Device, semaphores: Vec<vk::
+         }
+     }
+ }
+-
+-/// Builds an off-UI-thread `poll(2)` waiting step over a dup'd `sync_file` descriptor.
+-pub(crate) fn make_wait_step(fd: OwnedFd) -> WaitStep {
+-    Box::new(move |timeout_ms| {
+-        let clamped = i32::try_from(timeout_ms).unwrap_or(i32::MAX);
+-        poll_sync_fd(fd.as_raw_fd(), clamped)
+-    })
+-}

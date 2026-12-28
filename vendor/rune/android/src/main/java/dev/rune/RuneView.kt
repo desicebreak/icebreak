@@ -27,6 +27,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
@@ -90,6 +91,8 @@ open class RuneView @JvmOverloads constructor(
     private var detached = false
     private var parkedHostToken: Long = retainedHostToken
     private var frameScheduled = false
+    private var vsyncCallback: Any? = null
+    private var postedVsyncCallback = false
     private var surfaceTranslucent = false
     private var excludeFromCapture = false
     private var excludeFromCaptureRequested = false
@@ -97,6 +100,7 @@ open class RuneView @JvmOverloads constructor(
     private var surfaceSecure = false
     private var surfaceAttached = false
     private var firstFramePresented = false
+    private var lastRenderError: String? = null
     private var backGestureInterceptEnabled = false
     private var currentColorScheme: Int = COLOR_SCHEME_SYSTEM
     private var colorSchemeApplied = false
@@ -112,8 +116,11 @@ open class RuneView @JvmOverloads constructor(
     private var autofillVirtualId: Int = 0
     private var nextAutofillVirtualId: Int = 1
     private val autofillFieldBounds = Rect()
-    private val autofillManager: AutofillManager? =
+    private val autofillManager: Any? = if (Build.VERSION.SDK_INT >= 26) {
         context.getSystemService(AutofillManager::class.java)
+    } else {
+        null
+    }
     private val wakeRunnable = Runnable { if (!detached) nativeWake() }
     private val timerWakeRunnable = Runnable { if (!detached) nativeWake() }
     private val showSoftInputRunnable = Runnable {
@@ -125,8 +132,8 @@ open class RuneView @JvmOverloads constructor(
             }
             imm.restartInput(this)
             imm.showSoftInput(this, 0)
-            if (autofillVirtualId != 0 && imeAutofillHint != null && !imeAutofillOff) {
-                autofillManager?.notifyViewEntered(
+            if (Build.VERSION.SDK_INT >= 26 && autofillVirtualId != 0 && imeAutofillHint != null && !imeAutofillOff) {
+                (autofillManager as? AutofillManager)?.notifyViewEntered(
                     this,
                     autofillVirtualId,
                     resolveAutofillScreenBounds(),
@@ -135,24 +142,27 @@ open class RuneView @JvmOverloads constructor(
         }
     }
     private var a11yWakeRunnable: Runnable? = null
-    private val clipboard: RuneClipboard
-    private val credentials: RuneCredentials
-    private val appWidget: RuneAppWidget
-    private val spellChecker: RuneSpellChecker
-    private val selectionOverlay: RuneSelectionOverlay
+    private val clipboardBridge: RuneClipboard by lazy { RuneClipboard.getOrCreate(context) }
+    private val credentialsBridge: RuneCredentials by lazy { RuneCredentials.getOrCreate(context) }
+    private val appWidgetBridge: RuneAppWidget by lazy { RuneAppWidget.getOrCreate(context) }
+    private var spellChecker: RuneSpellChecker? = null
+    private var pendingSpellLocale: String = ""
+    private var selectionOverlay: RuneSelectionOverlay? = null
     private val accessibilityManager: AccessibilityManager? =
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     @Volatile
     private var destroyed = false
     private var componentCallbacks: ComponentCallbacks2? = null
     private var clockReceiver: BroadcastReceiver? = null
-    private var crossWindowBlurListener: Consumer<Boolean>? = null
+    private var crossWindowBlurListener: Any? = null
     private var accessibilitySettingsObserver: ContentObserver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastNetwork: Network? = null
     private var lastNetworkStatusKey: Int = -1
     private var lastNetworkPathKey: String? = null
     private var contrastChangeListener: Any? = null
+    private var touchExplorationStateChangeListener:
+        AccessibilityManager.TouchExplorationStateChangeListener? = null
     private val activeImeAnimations: MutableSet<Any> =
         Collections.newSetFromMap(IdentityHashMap())
     private var imeAnimationPrepared = false
@@ -239,6 +249,42 @@ open class RuneView @JvmOverloads constructor(
      * or [deliverDocumentPickError].
      */
     var onDocumentPick: ((requestId: Long, intent: Intent) -> Unit)? = null
+
+    /**
+     * Optional launcher for the Android system photo picker (`Tx::pick_photos`).
+     *
+     * [RuneActivity] wires this automatically. An embedding host with its own [Activity] sets
+     * this callback and forwards the outcome back via [onPhotoPickActivityResult],
+     * [deliverPhotoPickResult], [deliverPhotoPickCancelled], or [deliverPhotoPickError].
+     * When unset, [startPhotoPick] falls back to [onDocumentPick] with `ACTION_OPEN_DOCUMENT`.
+     */
+    var onPhotoPick: ((requestId: Long, filter: Int, selectionLimit: Int) -> Unit)? = null
+
+    /**
+     * Optional observer notified on the UI thread when a photo pick request reaches terminal
+     * delivery. [RuneActivity] uses this to clear `pendingPhotoPickRequestId` once delivery
+     * finishes.
+     */
+    var onPhotoPickFinished: ((requestId: Long) -> Unit)? = null
+
+    /**
+     * Optional launcher for the Android system share chooser (`Tx::share`).
+     *
+     * [RuneActivity] wires this automatically. An embedding host with its own [Activity] sets
+     * this callback, starts `intent` for a result, and forwards completion via
+     * [onShareActivityResult] (or [deliverShareChosen], [deliverShareDismissed],
+     * [deliverShareFailed]). When unset, [startShare] launches a 2-arg chooser directly and
+     * reports dismissal (`Ok(None)`).
+     */
+    var onShare: ((requestId: Long, intent: Intent) -> Unit)? = null
+
+    /**
+     * Optional observer notified on the UI thread when a share request reaches terminal delivery
+     * (chosen target, settled dismissal, failure, or busy). [RuneActivity] uses this to retain
+     * `pendingShareRequestId` across configuration changes during the 120 ms settle window and
+     * clear it only once delivery finishes.
+     */
+    var onShareFinished: ((requestId: Long) -> Unit)? = null
 
     /**
      * Optional launcher for OS user-presence / biometric verification (`Tx::request_user_presence`).
@@ -335,34 +381,61 @@ open class RuneView @JvmOverloads constructor(
             }
         }
 
+    /** Last terminal render error reported for this [RuneView], or `null` when none is active. */
+    val renderError: String?
+        get() = lastRenderError
+
+    /**
+     * Internal fallback render-error hook reserved for [RuneActivity] when [onRenderError] is unset.
+     */
+    internal var onRenderErrorInternal: ((String) -> Unit)? = null
+        set(value) {
+            field = value
+            val err = lastRenderError
+            if (value != null && err != null && onRenderError == null && !detached) {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    value.invoke(err)
+                } else {
+                    mainHandler.post {
+                        if (!detached && lastRenderError == err && onRenderError == null && field === value) {
+                            value.invoke(err)
+                        }
+                    }
+                }
+            }
+        }
+
+    /** Internal hook invoked on the UI thread when [RuneActivity]'s default error view should hide. */
+    internal var onRenderErrorClearedInternal: (() -> Unit)? = null
+
+    /**
+     * Optional observer invoked on the UI thread when Rune hits a terminal render error (for
+     * example, when Vulkan rejects pipeline creation and CPU fallback is unavailable or also
+     * fails). Assigning a non-null observer after [renderError] is set invokes it on the UI thread
+     * and dismisses any default [RuneActivity] fallback error view.
+     */
+    var onRenderError: ((String) -> Unit)? = null
+        set(value) {
+            field = value
+            val err = lastRenderError
+            if (value != null && err != null && !detached) {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    onRenderErrorClearedInternal?.invoke()
+                    value.invoke(err)
+                } else {
+                    mainHandler.post {
+                        if (!detached && lastRenderError == err && field === value) {
+                            onRenderErrorClearedInternal?.invoke()
+                            value.invoke(err)
+                        }
+                    }
+                }
+            }
+        }
+
     init {
         System.loadLibrary(libName)
         RuneMediaPlayer.init(context)
-        clipboard = RuneClipboard.getOrCreate(context)
-        credentials = RuneCredentials.getOrCreate(context)
-        appWidget = RuneAppWidget.getOrCreate(context)
-        spellChecker = RuneSpellChecker(
-            context = context,
-            onResult = { requestId, offsetsUtf16, lengthsUtf16, suggestionCounts, flatSuggestions ->
-                if (!detached) {
-                    nativeSpellCheckResult(
-                        requestId,
-                        offsetsUtf16,
-                        lengthsUtf16,
-                        suggestionCounts,
-                        flatSuggestions,
-                    )
-                }
-            },
-        )
-        selectionOverlay = RuneSelectionOverlay(
-            hostView = this,
-            onHandleGrab = { kind, xPx, yPx -> if (!detached) nativeSelectionHandleGrab(kind, xPx, yPx) },
-            onHandleMove = { xPx, yPx -> if (!detached) nativeSelectionHandleMove(xPx, yPx) },
-            onHandleRelease = { if (!detached) nativeSelectionHandleRelease() },
-            onCaretTap = { if (!detached) nativeSelectionCaretTap() },
-            onToolbarAction = { action -> if (!detached) nativeSelectionToolbarAction(action) },
-        )
         holder.addCallback(this)
         isFocusable = true
         isFocusableInTouchMode = true
@@ -375,7 +448,9 @@ open class RuneView @JvmOverloads constructor(
         syncHourCycle()
         val initialLocales = localeTags()
         val pendingSavedState = takeStagedSavedState()
-        spellChecker.updateLocale(initialLocales)
+        val launchRecreated = takeStagedNotificationLaunch()
+        hostActivity()?.let { nativeNotifyAttachActivity(it, launchRecreated) }
+        pendingSpellLocale = initialLocales
         if (retainedHostToken != 0L && nativeReattach(retainedHostToken)) {
             cancelParkedHostWatchdog(retainedHostToken)
             nativeSetLocales(initialLocales)
@@ -435,8 +510,8 @@ open class RuneView @JvmOverloads constructor(
         unregisterAccessibilityObservers()
         unregisterCrossWindowBlurListener()
         exitAutofillSession()
-        selectionOverlay.dismissAll()
-        spellChecker.releaseSession()
+        selectionOverlay?.dismissAll()
+        spellChecker?.releaseSession()
         super.onDetachedFromWindow()
     }
 
@@ -690,7 +765,9 @@ open class RuneView @JvmOverloads constructor(
         val prev = autofillVirtualId
         if (prev != 0) {
             autofillVirtualId = 0
-            autofillManager?.notifyViewExited(this, prev)
+            if (Build.VERSION.SDK_INT >= 26) {
+                (autofillManager as? AutofillManager)?.notifyViewExited(this, prev)
+            }
         }
     }
 
@@ -702,6 +779,7 @@ open class RuneView @JvmOverloads constructor(
         autofillHint: String?,
         autofillOff: Boolean,
     ) {
+        if (Build.VERSION.SDK_INT < 26) return
         if (!enabled || autofillOff || autofillHint == null) {
             exitAutofillSession()
             if (enabled && autofillOff) {
@@ -724,7 +802,7 @@ open class RuneView @JvmOverloads constructor(
             autofillVirtualId = id
         }
         if (windowToken != null) {
-            autofillManager?.notifyViewEntered(this, autofillVirtualId, resolveAutofillScreenBounds())
+            (autofillManager as? AutofillManager)?.notifyViewEntered(this, autofillVirtualId, resolveAutofillScreenBounds())
         }
     }
 
@@ -1019,7 +1097,8 @@ open class RuneView @JvmOverloads constructor(
     private fun syncLocales(config: Configuration = resources.configuration) {
         if (!detached) {
             val tags = localeTags(config)
-            spellChecker.updateLocale(tags)
+            pendingSpellLocale = tags
+            spellChecker?.updateLocale(tags)
             nativeSetLocales(tags)
         }
     }
@@ -1087,8 +1166,10 @@ open class RuneView @JvmOverloads constructor(
         crossWindowBlurListener = null
         if (Build.VERSION.SDK_INT < 31) return
         val wm = context.getSystemService(WindowManager::class.java) ?: return
+        @Suppress("UNCHECKED_CAST")
+        val consumer = listener as? Consumer<Boolean> ?: return
         try {
-            wm.removeCrossWindowBlurEnabledListener(listener)
+            wm.removeCrossWindowBlurEnabledListener(consumer)
         } catch (_: Throwable) {
             // Ignore teardown races.
         }
@@ -1139,12 +1220,24 @@ open class RuneView @JvmOverloads constructor(
         }
     }
 
-    private fun syncSystemAccessibility(uiContrastOverride: Float? = null) {
-        if (detached) return
+    private fun readTouchExplorationEnabled(): Boolean {
+        return try {
+            accessibilityManager?.isTouchExplorationEnabled == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun syncSystemAccessibility(
+        uiContrastOverride: Float? = null,
+        touchExplorationOverride: Boolean? = null,
+    ) {
+        if (detached || destroyed) return
         val animatorScale = readAnimatorDurationScale()
         val animatorsEnabled = readAnimatorsEnabled()
         val highTextContrast = readHighTextContrastEnabled()
         val uiContrast = uiContrastOverride ?: readUiModeContrast()
+        val touchExploration = touchExplorationOverride ?: readTouchExplorationEnabled()
         nativeSystemAccessibility(
             animatorScale != null,
             animatorScale ?: 1.0f,
@@ -1153,6 +1246,7 @@ open class RuneView @JvmOverloads constructor(
             highTextContrast,
             uiContrast != null,
             uiContrast ?: 0.0f,
+            touchExploration,
         )
     }
 
@@ -1222,7 +1316,7 @@ open class RuneView @JvmOverloads constructor(
         linkPropertiesOverride: LinkProperties? = null,
         isLost: Boolean = false,
     ) {
-        if (detached || destroyed) return
+        if (detached || destroyed || Build.VERSION.SDK_INT < 23) return
         try {
             val currentNetwork = cm.activeNetwork
             // Drop queued callbacks from superseded networks so stale capabilities/LinkProperties
@@ -1338,6 +1432,28 @@ open class RuneView @JvmOverloads constructor(
                 }
             }
         }
+        if (touchExplorationStateChangeListener == null) {
+            val am = accessibilityManager
+            if (am != null) {
+                val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        syncSystemAccessibility(touchExplorationOverride = enabled)
+                    } else {
+                        mainHandler.post {
+                            if (!detached && !destroyed) {
+                                syncSystemAccessibility()
+                            }
+                        }
+                    }
+                }
+                try {
+                    am.addTouchExplorationStateChangeListener(listener)
+                    touchExplorationStateChangeListener = listener
+                } catch (_: Throwable) {
+                    // Ignore AccessibilityManager environments that refuse listeners.
+                }
+            }
+        }
     }
 
     private fun unregisterAccessibilityObservers() {
@@ -1362,6 +1478,15 @@ open class RuneView @JvmOverloads constructor(
                         // Ignore teardown races.
                     }
                 }
+            }
+        }
+        val touchExplorationListener = touchExplorationStateChangeListener
+        touchExplorationStateChangeListener = null
+        if (touchExplorationListener != null) {
+            try {
+                accessibilityManager?.removeTouchExplorationStateChangeListener(touchExplorationListener)
+            } catch (_: Throwable) {
+                // Ignore teardown races.
             }
         }
     }
@@ -1645,6 +1770,13 @@ open class RuneView @JvmOverloads constructor(
         } else {
             event.getTouchMinor(pointerIndex)
         }
+        val timeNs = if (Build.VERSION.SDK_INT >= 34) {
+            Api34MotionEvent.eventTimeNanos(event, historyIndex)
+        } else if (timeMs in 1L..(Long.MAX_VALUE / 1_000_000L)) {
+            timeMs * 1_000_000L
+        } else {
+            -1L
+        }
         nativeTouch(
             action,
             flags,
@@ -1659,6 +1791,7 @@ open class RuneView @JvmOverloads constructor(
             major,
             minor,
             timeMs,
+            timeNs,
         )
     }
 
@@ -1836,6 +1969,7 @@ open class RuneView @JvmOverloads constructor(
         val d = activeDisplay() ?: return 0f
         val fallback = d.refreshRate
         var best = if (fallback.isFinite() && fallback > 0f) fallback else 0f
+        if (Build.VERSION.SDK_INT < 23) return best
         try {
             val current = d.mode
             val w = current.physicalWidth
@@ -1898,6 +2032,10 @@ open class RuneView @JvmOverloads constructor(
         voteHighRefreshRate(holder.surface)
         val attached = nativeSurfaceCreated(holder.surface, widthPx, heightPx, density(), isDarkMode())
         surfaceAttached = attached
+        if (attached && lastRenderError != null) {
+            lastRenderError = null
+            onRenderErrorClearedInternal?.invoke()
+        }
         return attached
     }
 
@@ -1932,7 +2070,7 @@ open class RuneView @JvmOverloads constructor(
         surfaceAttached = false
         mousePrimaryPressed = false
         votedRefreshHz = 0f
-        selectionOverlay.dismissAll()
+        selectionOverlay?.dismissAll()
         cancelFrame()
         if (!detached) {
             nativeSurfaceDestroyed()
@@ -1940,30 +2078,78 @@ open class RuneView @JvmOverloads constructor(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
+        postedVsyncCallback = false
+        handleChoreographerFrame(frameTimeNanos, 0L)
+    }
+
+    private fun handleChoreographerFrame(frameTimeNanos: Long, expectedPresentNanos: Long) {
         frameScheduled = false
         if (detached) return
-        val lagNanos = if (frameTimeNanos > 0L) System.nanoTime() - frameTimeNanos else 0L
-        nativeFrame(lagNanos)
+        nativeFrame(frameTimeNanos, expectedPresentNanos)
+    }
+
+    private fun postChoreographerFrame() {
+        val choreographer = Choreographer.getInstance()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val posted = try {
+                val callback = vsyncCallback ?: Api33Choreographer.create { frameTimeNanos, expectedPresentNanos ->
+                    postedVsyncCallback = false
+                    handleChoreographerFrame(frameTimeNanos, expectedPresentNanos)
+                }.also { vsyncCallback = it }
+                postedVsyncCallback = true
+                Api33Choreographer.post(choreographer, callback)
+                true
+            } catch (_: Throwable) {
+                postedVsyncCallback = false
+                false
+            }
+            if (posted) return
+        }
+        postedVsyncCallback = false
+        choreographer.postFrameCallback(this)
+    }
+
+    private fun removeChoreographerFrame() {
+        val choreographer = Choreographer.getInstance()
+        if (postedVsyncCallback) {
+            postedVsyncCallback = false
+            val callback = vsyncCallback
+            if (callback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    Api33Choreographer.remove(choreographer, callback)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        choreographer.removeFrameCallback(this)
     }
 
     /** Called by Rust (UI thread) when a redraw is needed on the next vsync. */
     fun scheduleFrame() {
-        if (detached) return
-        if (!frameScheduled) {
-            frameScheduled = true
-            Choreographer.getInstance().postFrameCallback(this)
-        }
+        if (detached || frameScheduled) return
+        mainHandler.removeCallbacks(timerWakeRunnable)
+        frameScheduled = true
+        postChoreographerFrame()
     }
 
-    /** Called by Rust (UI thread) on pause, surface loss, or destroy. */
+    /**
+     * Called by Rust (UI thread) on pause, surface loss, or destroy to stop Choreographer vsync
+     * delivery. Leaves `wakeRunnable` and `timerWakeRunnable` intact so cross-thread wakes and
+     * background `AppSpec::poll` timers survive `onPause` / `surfaceDestroyed` while the process
+     * stays alive (for example under a foreground service); teardown removes all callbacks in
+     * [teardownViewCallbacks], and idle/resume paths disarm timers via [cancelWakeTimer].
+     */
     fun cancelFrame() {
         if (frameScheduled) {
             frameScheduled = false
-            Choreographer.getInstance().removeFrameCallback(this)
+            removeChoreographerFrame()
         }
-        mainHandler.removeCallbacks(wakeRunnable)
-        mainHandler.removeCallbacks(timerWakeRunnable)
         cancelA11yWake()
+    }
+
+    /** Called by Rust (UI thread) to cancel any pending delayed runtime wake timer. */
+    fun cancelWakeTimer() {
+        mainHandler.removeCallbacks(timerWakeRunnable)
     }
 
     /** Called by Rust (UI thread) when a runtime timer needs a wake after [delayMs] ms. */
@@ -2031,14 +2217,51 @@ open class RuneView @JvmOverloads constructor(
         performHapticFeedback(feedbackConstant)
     }
 
+    private fun getOrCreateSpellChecker(): RuneSpellChecker {
+        spellChecker?.let { return it }
+        val created = RuneSpellChecker(
+            context = context,
+            onResult = { requestId, offsetsUtf16, lengthsUtf16, suggestionCounts, flatSuggestions ->
+                if (!detached) {
+                    nativeSpellCheckResult(
+                        requestId,
+                        offsetsUtf16,
+                        lengthsUtf16,
+                        suggestionCounts,
+                        flatSuggestions,
+                    )
+                }
+            },
+        )
+        if (pendingSpellLocale.isNotEmpty()) {
+            created.updateLocale(pendingSpellLocale)
+        }
+        spellChecker = created
+        return created
+    }
+
+    private fun getOrCreateSelectionOverlay(): RuneSelectionOverlay {
+        selectionOverlay?.let { return it }
+        val created = RuneSelectionOverlay(
+            hostView = this,
+            onHandleGrab = { kind, xPx, yPx -> if (!detached) nativeSelectionHandleGrab(kind, xPx, yPx) },
+            onHandleMove = { xPx, yPx -> if (!detached) nativeSelectionHandleMove(xPx, yPx) },
+            onHandleRelease = { if (!detached) nativeSelectionHandleRelease() },
+            onCaretTap = { if (!detached) nativeSelectionCaretTap() },
+            onToolbarAction = { action -> if (!detached) nativeSelectionToolbarAction(action) },
+        )
+        selectionOverlay = created
+        return created
+    }
+
     /** Called by Rust during [nativeInit] to bind the process-wide clipboard wrapper. */
-    fun getClipboard(): RuneClipboard = clipboard
+    fun getClipboard(): RuneClipboard = clipboardBridge
 
     /** Called by Rust during [nativeInit] to bind the process-wide Keystore credential store. */
-    fun getCredentials(): RuneCredentials = credentials
+    fun getCredentials(): RuneCredentials = credentialsBridge
 
     /** Called by Rust during [nativeInit] to bind the process-wide AppWidget refresh bridge. */
-    fun getAppWidget(): RuneAppWidget = appWidget
+    fun getAppWidget(): RuneAppWidget = appWidgetBridge
 
     /**
      * Called by Rust (`rune-spell` Android backend) to dispatch an asynchronous
@@ -2047,7 +2270,7 @@ open class RuneView @JvmOverloads constructor(
      */
     fun requestSpellCheck(requestId: Long, text: String, maxSuggestions: Int): Boolean {
         if (detached) return false
-        return spellChecker.check(requestId, text, maxSuggestions)
+        return getOrCreateSpellChecker().check(requestId, text, maxSuggestions)
     }
 
     /**
@@ -2131,12 +2354,19 @@ open class RuneView @JvmOverloads constructor(
     }
 
     /**
-     * Called by Rust (via JNI) to open an `http:`, `https:`, or `mailto:` link using
+     * Called by Rust (via JNI) to open an `http:`, `https:`, `mailto:`, `tel:`, or `sms:` link
+     * using `Intent.ACTION_DIAL` (`tel:`), `Intent.ACTION_SENDTO` (`sms:`), or
      * `Intent.ACTION_VIEW`. Returns `null` on success, or an error string when no app handles
      * the link or the launch fails.
      */
     fun openUrl(url: String): String? {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val uri = Uri.parse(url)
+        val action = when (uri.scheme?.lowercase(java.util.Locale.ROOT)) {
+            "tel" -> Intent.ACTION_DIAL
+            "sms" -> Intent.ACTION_SENDTO
+            else -> Intent.ACTION_VIEW
+        }
+        val intent = Intent(action, uri)
         val target = findActivity(context)
         if (target == null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -2218,6 +2448,69 @@ open class RuneView @JvmOverloads constructor(
             sizes[i] = meta.size
         }
         return nativeReceiveShare(text, subject, html, mime, uriStrings, names, mimes, sizes)
+    }
+
+    /**
+     * Extracts a Rune notification tap payload from [intent] (from `Activity.onCreate` when
+     * `savedInstanceState == null`, or `Activity.onNewIntent`), strips the consumed notification
+     * extras so the same intent is not replayed, and forwards it to `rune-notify` (or buffers it
+     * until `rune-notify` installs its handler).
+     *
+     * Returns `false` when [intent] is null, this view is detached or destroyed, [intent] was
+     * replayed from Android Recents ([Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY]), or [intent]
+     * carries neither `dev.rune.notify.NOTIFICATION_PAYLOAD` nor
+     * `dev.rune.notify.NOTIFICATION_ID`.
+     */
+    fun handleNotificationIntent(intent: Intent?): Boolean {
+        if (detached || destroyed || intent == null) return false
+        val flags = intent.flags
+        if ((flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
+        val payload = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_PAYLOAD)
+        val fallbackId = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_ID)
+        if (payload == null && fallbackId == null) return false
+        val action = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_ACTION)
+        val nonce = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_NONCE)
+        removeNotificationExtras(intent)
+        return nativeNotifyTap(payload, fallbackId, action, nonce, flags)
+    }
+
+    /**
+     * Forwards `Activity.onRequestPermissionsResult` for `POST_NOTIFICATIONS`
+     * ([REQUEST_CODE_POST_NOTIFICATIONS]) to `rune-notify`. Unrelated request codes are ignored
+     * and return `false`.
+     */
+    fun handleRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ): Boolean {
+        if (requestCode != REQUEST_CODE_POST_NOTIFICATIONS) return false
+        return nativeNotifyPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    /**
+     * Clears [activity] as the active notification host when it matches the currently attached
+     * [Activity] (leaving a newer replacement [Activity] untouched after configuration changes).
+     */
+    fun detachNotificationActivity(activity: Activity) {
+        nativeNotifyDetachActivity(activity)
+    }
+
+    private fun readNotificationStringExtra(intent: Intent, key: String): String? = try {
+        intent.getStringExtra(key)
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun removeNotificationExtras(intent: Intent) {
+        try {
+            intent.removeExtra(EXTRA_NOTIFICATION_PAYLOAD)
+            intent.removeExtra(EXTRA_NOTIFICATION_ID)
+            intent.removeExtra(EXTRA_NOTIFICATION_ACTION)
+            intent.removeExtra(EXTRA_NOTIFICATION_NONCE)
+        } catch (_: Throwable) {
+            // Ignore malformed or unparcelable third-party extras bundles.
+        }
     }
 
     private fun extractSharedText(intent: Intent, action: String): String? {
@@ -2415,14 +2708,23 @@ open class RuneView @JvmOverloads constructor(
     }
 
     /**
-     * Opens a SAF `content://` URI with [mode] (`"r"` or `"wt"`) and returns a detached POSIX
-     * file descriptor owned by the caller. Called by Rust from worker threads via JNI.
+     * Opens a SAF `content://` URI with [mode] (`"r"` or `"wt"`) and returns a live
+     * [ParcelFileDescriptor] owned by the caller.
+     *
+     * Keeping the [ParcelFileDescriptor] open until after the caller closes its file stream and
+     * then calling [ParcelFileDescriptor.close] preserves Android's provider close-notification
+     * channel (so MediaStore rescans written files after the last byte and cloud providers commit
+     * completed uploads), unlike [ParcelFileDescriptor.detachFd] which signals detachment
+     * immediately. Called by Rust from worker threads via JNI.
      */
-    fun openDocumentFd(uriString: String, mode: String): Int {
+    fun openDocument(uriString: String, mode: String): ParcelFileDescriptor {
         val uri = Uri.parse(uriString)
-        val pfd = context.applicationContext.contentResolver.openFileDescriptor(uri, mode)
+        val scheme = uri.scheme
+        if (scheme == null || !scheme.equals("content", ignoreCase = true) || uri.authority.isNullOrEmpty()) {
+            throw SecurityException("only content:// URIs are supported")
+        }
+        return context.applicationContext.contentResolver.openFileDescriptor(uri, mode)
             ?: throw IOException("ContentResolver returned null descriptor for $uriString")
-        return pfd.detachFd()
     }
 
     /** Forwards a raw [Activity.onActivityResult] from a document picker back to Rust. */
@@ -2454,8 +2756,16 @@ open class RuneView @JvmOverloads constructor(
             return
         }
         val uriStrings = Array(uris.size) { i -> uris[i].toString() }
-        val names = Array(uris.size) { i -> queryDisplayName(uris[i]) }
-        nativeFilePickResult(requestId, uriStrings, names)
+        val names = Array(uris.size) { "" }
+        val mimes = Array(uris.size) { "" }
+        val sizes = LongArray(uris.size) { -1L }
+        for (i in uris.indices) {
+            val meta = querySharedDocumentMeta(uris[i])
+            names[i] = meta.name
+            mimes[i] = meta.mime
+            sizes[i] = meta.size
+        }
+        nativeFilePickResult(requestId, uriStrings, names, mimes, sizes)
     }
 
     /** Delivers a user cancellation for [requestId] back to Rust. */
@@ -2466,6 +2776,141 @@ open class RuneView @JvmOverloads constructor(
     /** Delivers a launcher or picker error for [requestId] back to Rust. */
     fun deliverDocumentPickError(requestId: Long, message: String) {
         nativeFilePickError(requestId, message)
+    }
+
+    /** Called by Rust (UI thread) when the app invokes `Tx::pick_photos`. */
+    fun startPhotoPick(requestId: Long, filter: Int, selectionLimit: Int) {
+        val photoLauncher = onPhotoPick
+        if (photoLauncher != null) {
+            RunePhotoPicker.start(this, requestId, filter, selectionLimit, photoLauncher)
+            return
+        }
+        val docLauncher = onDocumentPick
+        if (docLauncher != null) {
+            val fallbackIntent = RunePhotoPicker.buildIntent(
+                RunePhotoPicker.planFallbackSpec(filter, selectionLimit),
+            )
+            try {
+                docLauncher(requestId, fallbackIntent)
+            } catch (t: Throwable) {
+                nativeFilePickError(requestId, t.message ?: t.javaClass.simpleName)
+            }
+            return
+        }
+        nativeFilePickError(requestId, "no Android photo picker launcher is registered on RuneView")
+    }
+
+    /** Forwards a raw [Activity.onActivityResult] from a photo picker back to Rust. */
+    fun onPhotoPickActivityResult(requestId: Long, resultCode: Int, data: Intent?): Boolean {
+        return RunePhotoPicker.onActivityResult(requestId, resultCode, data)
+    }
+
+    /**
+     * Rebinds a surviving photo pick session to this recreated view after a configuration change.
+     * Returns `true` if a session existed for [requestId] (flushing any buffered outcome).
+     */
+    fun rebindPendingPhotoPick(requestId: Long): Boolean {
+        return RunePhotoPicker.rebind(requestId, this)
+    }
+
+    /** Delivers one or more picked photo [Uri]s back to Rust. */
+    fun deliverPhotoPickResult(requestId: Long, uris: List<Uri>) {
+        val raw = ArrayList<String>(uris.size)
+        for (uri in uris) {
+            raw.add(uri.toString())
+        }
+        RunePhotoPicker.complete(this, requestId, PhotoPickOutcome.Picked(raw))
+    }
+
+    /** Delivers a user cancellation for photo pick [requestId] back to Rust. */
+    fun deliverPhotoPickCancelled(requestId: Long) {
+        RunePhotoPicker.complete(this, requestId, PhotoPickOutcome.Cancelled)
+    }
+
+    /** Delivers a launcher or picker error for photo pick [requestId] back to Rust. */
+    fun deliverPhotoPickError(requestId: Long, message: String) {
+        RunePhotoPicker.complete(this, requestId, PhotoPickOutcome.Error(message))
+    }
+
+    internal fun dispatchPhotoPickResult(requestId: Long, outcome: PhotoPickOutcome) {
+        if (detached) return
+        onPhotoPickFinished?.invoke(requestId)
+        when (outcome) {
+            is PhotoPickOutcome.Picked -> {
+                val parsed = ArrayList<Uri>(outcome.uris.size)
+                for (uriStr in outcome.uris) {
+                    parsed.add(Uri.parse(uriStr))
+                }
+                deliverDocumentPick(requestId, parsed)
+            }
+            is PhotoPickOutcome.Cancelled -> nativeFilePickCancelled(requestId)
+            is PhotoPickOutcome.Error -> nativeFilePickError(requestId, outcome.message)
+        }
+    }
+
+    /** Called by Rust (UI thread) when the app invokes `Tx::share`. */
+    fun startShare(
+        requestId: Long,
+        title: String?,
+        text: String?,
+        filePaths: Array<String>,
+        fileNames: Array<String>,
+        fileMimes: Array<String>,
+    ) {
+        RuneShare.start(
+            view = this,
+            context = context,
+            requestId = requestId,
+            title = title,
+            text = text,
+            filePaths = filePaths,
+            fileNames = fileNames,
+            fileMimes = fileMimes,
+            launcher = onShare,
+            hostActivity = findActivity(context),
+        )
+    }
+
+    /**
+     * Notifies a pending share session that [Activity.onActivityResult] returned for [requestId].
+     * Returns `true` if [requestId] matched an active session (still settling or just finished).
+     */
+    fun onShareActivityResult(requestId: Long): Boolean {
+        return RuneShare.onActivityResult(requestId)
+    }
+
+    /**
+     * Rebinds a surviving share session to this recreated view after a configuration change.
+     * Returns `true` if a session existed for [requestId] (flushing any buffered outcome).
+     */
+    fun rebindPendingShare(requestId: Long): Boolean {
+        return RuneShare.rebind(requestId, this)
+    }
+
+    /** Delivers a chosen share target component string for [requestId] back to Rust. */
+    fun deliverShareChosen(requestId: Long, component: String) {
+        RuneShare.complete(this, requestId, RuneShare.STATUS_CHOSEN, component)
+    }
+
+    /** Delivers share-sheet dismissal (`Ok(None)`) for [requestId] back to Rust. */
+    fun deliverShareDismissed(requestId: Long) {
+        RuneShare.complete(this, requestId, RuneShare.STATUS_DISMISSED, null)
+    }
+
+    /** Delivers a share failure for [requestId] back to Rust. */
+    fun deliverShareFailed(requestId: Long, message: String) {
+        RuneShare.complete(this, requestId, RuneShare.STATUS_FAILED, message)
+    }
+
+    /** Delivers `ShareError::Busy` for [requestId] when another share sheet is already open. */
+    fun deliverShareBusy(requestId: Long) {
+        RuneShare.complete(this, requestId, RuneShare.STATUS_BUSY, null)
+    }
+
+    internal fun dispatchShareResult(requestId: Long, status: Int, value: String?) {
+        if (detached) return
+        onShareFinished?.invoke(requestId)
+        nativeShareResult(requestId, status, value)
     }
 
     /** Called by Rust (UI thread) when the app invokes `Tx::request_user_presence`. */
@@ -2530,40 +2975,13 @@ open class RuneView @JvmOverloads constructor(
         nativeUserPresenceResult(requestId, USER_PRESENCE_FAILED, message)
     }
 
-    private fun queryDisplayName(uri: Uri): String {
-        try {
-            context.applicationContext.contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0 && cursor.moveToFirst()) {
-                    val name = cursor.getString(idx)
-                    if (!name.isNullOrEmpty()) {
-                        return name
-                    }
-                }
-            }
-        } catch (_: Throwable) {
-            // Fall back to URI segment when a provider refuses metadata queries.
-        }
-        return uri.lastPathSegment
-            ?.substringAfterLast('/')
-            ?.substringAfterLast(':')
-            ?.ifEmpty { null }
-            ?: "document"
-    }
-
     fun onStart() {
         if (!detached) nativeStart()
     }
 
     fun onResume() {
         if (detached) return
-        spellChecker.onResume()
+        spellChecker?.onResume()
         voteHighRefreshRate(holder.surface)
         registerAccessibilityObservers()
         registerTimeFormatReceiver()
@@ -2582,7 +3000,7 @@ open class RuneView @JvmOverloads constructor(
     fun onPause() {
         mousePrimaryPressed = false
         clearRefreshRateVote(holder.surface)
-        selectionOverlay.dismissAll()
+        selectionOverlay?.dismissAll()
         cancelFrame()
         if (!detached) nativePause()
     }
@@ -2646,7 +3064,8 @@ open class RuneView @JvmOverloads constructor(
     fun onLocalesChanged(languageTags: String) {
         if (!detached) {
             val merged = mergeLocaleTags(applicationLocaleTags(context), languageTags)
-            spellChecker.updateLocale(merged)
+            pendingSpellLocale = merged
+            spellChecker?.updateLocale(merged)
             nativeSetLocales(merged)
             syncHourCycle()
         }
@@ -2717,12 +3136,40 @@ open class RuneView @JvmOverloads constructor(
         }
         if (detached || firstFramePresented) return
         firstFramePresented = true
+        if (lastRenderError != null) {
+            lastRenderError = null
+            onRenderErrorClearedInternal?.invoke()
+        }
         val internalCb = onFirstFrameInternal
         onFirstFrameInternal = null
         val userCb = onFirstFrame
         onFirstFrame = null
         internalCb?.invoke()
         userCb?.invoke()
+    }
+
+    /**
+     * Called by Rust (UI thread) when rendering fails terminally on the current surface and cannot
+     * recover or fall back to CPU rendering.
+     */
+    fun onRenderErrorReported(message: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { onRenderErrorReported(message) }
+            return
+        }
+        if (detached || lastRenderError == message) return
+        lastRenderError = message
+        // Dismiss any opt-in splash overlay so it cannot obscure the error diagnostic.
+        val splashCb = onFirstFrameInternal
+        onFirstFrameInternal = null
+        splashCb?.invoke()
+        val userCb = onRenderError
+        if (userCb != null) {
+            onRenderErrorClearedInternal?.invoke()
+            userCb.invoke(message)
+        } else {
+            onRenderErrorInternal?.invoke(message)
+        }
     }
 
     /** Returns true if Rune consumed Back (routed via back gesture / Escape); false lets the Activity go back. */
@@ -2806,7 +3253,10 @@ open class RuneView @JvmOverloads constructor(
         learnSpellingLabel: String?,
         rectLeft: Float, rectTop: Float, rectRight: Float, rectBottom: Float,
     ) {
-        selectionOverlay.update(
+        val hasAny = hasStart || hasEnd || hasCaret || hasMagnifier ||
+            toolbarActions != 0 || spellSuggestions.isNotEmpty() || learnSpellingLabel != null
+        val overlay = if (hasAny) getOrCreateSelectionOverlay() else selectionOverlay ?: return
+        overlay.update(
             hasStart, startX, startTop, startBottom,
             hasEnd, endX, endTop, endBottom,
             hasCaret, caretX, caretTop, caretBottom,
@@ -2829,8 +3279,15 @@ open class RuneView @JvmOverloads constructor(
         imeAcceptsContent = false
         autofillFieldBounds.setEmpty()
         onDocumentPick = null
+        onPhotoPick = null
+        onPhotoPickFinished = null
+        onShare = null
+        onShareFinished = null
         onUserPresence = null
         onBackGestureInterceptChanged = null
+        onRenderError = null
+        onRenderErrorInternal = null
+        onRenderErrorClearedInternal = null
         backGestureInterceptEnabled = false
         currentColorScheme = COLOR_SCHEME_SYSTEM
         colorSchemeApplied = false
@@ -2846,8 +3303,8 @@ open class RuneView @JvmOverloads constructor(
         unregisterAccessibilityObservers()
         unregisterCrossWindowBlurListener()
         exitAutofillSession()
-        selectionOverlay.dismissAll()
-        spellChecker.close()
+        selectionOverlay?.dismissAll()
+        spellChecker?.close()
         clearRefreshRateVote(holder.surface)
         votedRefreshHz = 0f
         cancelFrame()
@@ -2868,6 +3325,9 @@ open class RuneView @JvmOverloads constructor(
      */
     fun detachForConfigChange(): Long {
         if (detached) return 0L
+        RunePhotoPicker.detachForView(this)
+        RuneShare.detachForView(this)
+        hostActivity()?.let { nativeNotifyDetachActivity(it) }
         teardownViewCallbacks()
         val token = nativeDetachForConfigChange()
         parkedHostToken = token
@@ -2907,7 +3367,10 @@ open class RuneView @JvmOverloads constructor(
 
     fun onDestroy() {
         destroyed = true
+        hostActivity()?.let { nativeNotifyDetachActivity(it) }
         if (detached) return
+        RunePhotoPicker.cancelForView(this)
+        RuneShare.cancelForView(this)
         teardownViewCallbacks()
         val token = parkedHostToken
         parkedHostToken = 0L
@@ -2925,7 +3388,7 @@ open class RuneView @JvmOverloads constructor(
     ): Boolean
     private external fun nativeSurfaceChanged(width: Int, height: Int, density: Float)
     private external fun nativeSurfaceDestroyed()
-    private external fun nativeFrame(lagNanos: Long)
+    private external fun nativeFrame(frameTimeNanos: Long, expectedPresentNanos: Long)
     private external fun nativeInsets(
         top: Int,
         right: Int,
@@ -2957,6 +3420,7 @@ open class RuneView @JvmOverloads constructor(
         highTextContrast: Boolean,
         hasUiContrast: Boolean,
         uiContrast: Float,
+        touchExplorationEnabled: Boolean,
     )
     private external fun nativeTextScale(fontScale: Float)
     private external fun nativeSetLocales(languageTags: String)
@@ -2984,6 +3448,7 @@ open class RuneView @JvmOverloads constructor(
         touchMajorPx: Float,
         touchMinorPx: Float,
         timeMs: Long,
+        timeNs: Long,
     )
     private external fun nativeScroll(
         xPx: Float,
@@ -3014,9 +3479,12 @@ open class RuneView @JvmOverloads constructor(
         requestId: Long,
         uris: Array<String>,
         names: Array<String>,
+        mimes: Array<String>,
+        sizes: LongArray,
     )
     private external fun nativeFilePickCancelled(requestId: Long)
     private external fun nativeFilePickError(requestId: Long, message: String)
+    private external fun nativeShareResult(requestId: Long, status: Int, value: String?)
     private external fun nativeUserPresenceResult(requestId: Long, status: Int, message: String?)
     private external fun nativeOpenUrl(url: String): Boolean
     private external fun nativeReceiveShare(
@@ -3028,6 +3496,20 @@ open class RuneView @JvmOverloads constructor(
         fileNames: Array<String>,
         fileMimes: Array<String>,
         fileSizes: LongArray,
+    ): Boolean
+    private external fun nativeNotifyAttachActivity(activity: Activity, launchRecreated: Boolean)
+    private external fun nativeNotifyDetachActivity(activity: Activity)
+    private external fun nativeNotifyPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ): Boolean
+    private external fun nativeNotifyTap(
+        payload: String?,
+        fallbackId: String?,
+        action: String?,
+        nonce: String?,
+        flags: Int,
     ): Boolean
     private external fun nativeSaveState(): ByteArray?
     private external fun nativeRestoreState(bytes: ByteArray?)
@@ -3100,6 +3582,33 @@ open class RuneView @JvmOverloads constructor(
         suggestionCounts: IntArray,
         flatSuggestions: Array<String>,
     )
+
+    /** Isolated API 33+ helper so ART on API 26–32 never verifies `Choreographer.VsyncCallback`. */
+    private object Api33Choreographer {
+        fun create(onVsync: (Long, Long) -> Unit): Any = Choreographer.VsyncCallback { data ->
+            onVsync(
+                data.frameTimeNanos,
+                data.preferredFrameTimeline.expectedPresentationTimeNanos,
+            )
+        }
+
+        fun post(choreographer: Choreographer, callback: Any) {
+            choreographer.postVsyncCallback(callback as Choreographer.VsyncCallback)
+        }
+
+        fun remove(choreographer: Choreographer, callback: Any) {
+            choreographer.removeVsyncCallback(callback as Choreographer.VsyncCallback)
+        }
+    }
+
+    /** Isolated API 34+ helper so ART on API 26–33 never verifies `MotionEvent.getEventTimeNanos`. */
+    private object Api34MotionEvent {
+        fun eventTimeNanos(event: MotionEvent, historyIndex: Int): Long = if (historyIndex >= 0) {
+            event.getHistoricalEventTimeNanos(historyIndex)
+        } else {
+            event.eventTimeNanos
+        }
+    }
 
     /** Isolated API 30+ helper so ART on API 26–29 never verifies `WindowInsetsController`. */
     private object Api30SystemBars {
@@ -3188,6 +3697,32 @@ open class RuneView @JvmOverloads constructor(
             return bytes
         }
 
+        /** `Activity.requestPermissions` code matching `rune-notify`'s `REQUEST_CODE_POST_NOTIFICATIONS`. */
+        const val REQUEST_CODE_POST_NOTIFICATIONS: Int = 0x5257
+        private const val EXTRA_NOTIFICATION_ID: String = "dev.rune.notify.NOTIFICATION_ID"
+        private const val EXTRA_NOTIFICATION_PAYLOAD: String = "dev.rune.notify.NOTIFICATION_PAYLOAD"
+        private const val EXTRA_NOTIFICATION_ACTION: String = "dev.rune.notify.NOTIFICATION_ACTION"
+        private const val EXTRA_NOTIFICATION_NONCE: String = "dev.rune.notify.NOTIFICATION_NONCE"
+
+        @Volatile
+        private var stagedNotificationLaunchRecreated: Boolean = false
+
+        /**
+         * Records whether the upcoming [RuneView] construction belongs to an [Activity] recreated
+         * from a non-null `savedInstanceState` so `rune-notify` does not replay a stale launch tap
+         * intent during `nativeInit`.
+         */
+        @JvmStatic
+        fun stageNotificationLaunch(recreated: Boolean) {
+            stagedNotificationLaunchRecreated = recreated
+        }
+
+        private fun takeStagedNotificationLaunch(): Boolean {
+            val recreated = stagedNotificationLaunchRecreated
+            stagedNotificationLaunchRecreated = false
+            return recreated
+        }
+
         private const val CLOCK_CHANGE_TIME_ZONE = 0
         private const val CLOCK_CHANGE_SYSTEM_CLOCK = 1
         private const val CLOCK_CHANGE_SIGNIFICANT_TIME = 2
@@ -3212,6 +3747,8 @@ open class RuneView @JvmOverloads constructor(
                 if (parkedWatchdogToken == token) {
                     parkedWatchdogToken = 0L
                     parkedWatchdogRunnable = null
+                    RunePhotoPicker.cancelAllDetached()
+                    RuneShare.cancelAllDetached()
                     nativeDestroyParked(token)
                 }
             }
@@ -3233,6 +3770,8 @@ open class RuneView @JvmOverloads constructor(
         fun destroyParkedHost(token: Long) {
             if (token == 0L) return
             cancelParkedHostWatchdog(token)
+            RunePhotoPicker.cancelAllDetached()
+            RuneShare.cancelAllDetached()
             nativeDestroyParked(token)
         }
 
@@ -3262,7 +3801,13 @@ open class RuneView @JvmOverloads constructor(
         }
 
         internal fun resolveLocaleTags(context: Context, config: Configuration): String {
-            return mergeLocaleTags(applicationLocaleTags(context), config.locales.toLanguageTags())
+            val systemTags = if (Build.VERSION.SDK_INT >= 24) {
+                config.locales.toLanguageTags()
+            } else {
+                @Suppress("DEPRECATION")
+                config.locale?.toLanguageTag() ?: ""
+            }
+            return mergeLocaleTags(applicationLocaleTags(context), systemTags)
         }
 
         @JvmStatic
