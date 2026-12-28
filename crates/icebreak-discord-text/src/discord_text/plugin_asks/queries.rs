@@ -302,9 +302,9 @@ pub(super) fn server_details(
                 name: emoji.name.clone(),
                 animated: emoji.animated,
                 url: format!(
-                    "https://cdn.discordapp.com/emojis/{}.{}",
+                    "https://cdn.discordapp.com/emojis/{}.webp{}",
                     emoji.id,
-                    if emoji.animated { "gif" } else { "png" }
+                    if emoji.animated { "?animated=true" } else { "" }
                 ),
                 available: emoji.available,
             })

@@ -1,5 +1,6 @@
 // The CDN: external pictures, sounds, stickers and emoji.
 import { bouncing } from "../base/images.ts";
+import { EMOJI_PARTY } from "../base/config.ts";
 import { notFound } from "../base/http.ts";
 import { cdnDelay } from "../chat/history_inputs.ts";
 import { expressions } from "../guild/expressions.ts";
@@ -35,6 +36,16 @@ export async function cdnRoutes(req: Request, path: string, origin: string, url:
     const size = Math.min(Number(url.searchParams.get("size")) || 128, 512);
     const uploaded = expressions.pictures.get(emoji[2]!);
     if (uploaded) return new Response(uploaded.data, { headers: { "content-type": uploaded.type } });
+    // An emoji uploaded as an animated WebP has no other format, and moves
+    // only when asked to.
+    if (emoji[2] === EMOJI_PARTY) {
+      if (emoji[3] !== "webp") return new Response("", { status: 415 });
+      if (url.searchParams.get("animated") === "true") {
+        return new Response(Bun.file(new URL("../../fixtures/gifs/wave.webp", import.meta.url)), {
+          headers: { "content-type": "image/webp" },
+        });
+      }
+    }
     if (emoji[3] === "gif") {
       return new Response(bouncing(size, 10, [124, 196, 255]), { headers: { "content-type": "image/gif" } });
     }

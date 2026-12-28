@@ -606,7 +606,9 @@ unreachable, a newly opened channel waits for a connection before loading histor
   picker, which lists them by server after the frequently used ones, the open
   server's first. In a message each is a box set in the line at its mark, which
   keeps the picture's room, so the text wraps round it; until the picture
-  loads, its `:name:` shows. Selecting and copying pass the picture by. A message's Unicode emoji are text, drawn in
+  loads, its `:name:` shows. It is asked for as WebP, with `animated=true` for
+  one that moves: Discord has every emoji so, and one uploaded as WebP or AVIF
+  as nothing else. Selecting and copying pass the picture by. A message's Unicode emoji are text, drawn in
   the Twemoji font. A
   `:name:` of a Unicode emoji typed out and sent without taking its completion
   goes out as the emoji, `:wave::skin-tone-2:` too ([emoji

@@ -219,7 +219,7 @@ fn animated_custom_emoji_reactions_keep_animated_url_without_appearing_in_text()
     assert_eq!(emojis.len(), 1);
     assert!(emojis[0].animated);
     assert!(
-        emojis[0].picture.contains("/emojis/7.gif"),
+        emojis[0].picture.contains("/emojis/7.webp"),
         "{}",
         emojis[0].picture
     );
@@ -240,7 +240,7 @@ fn animated_custom_emoji_reactions_keep_animated_url_without_appearing_in_text()
     assert_eq!(live_emojis.len(), 1);
     assert!(live_emojis[0].animated);
     assert!(
-        live_emojis[0].picture.contains("/emojis/9.gif"),
+        live_emojis[0].picture.contains("/emojis/9.webp"),
         "{}",
         live_emojis[0].picture
     );

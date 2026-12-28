@@ -41,13 +41,13 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
     assert!(prefetched(app.apply(snapshot(&[]))).is_empty());
     let first = prefetched(app.apply(snapshot(&["5"])));
     assert_eq!(first.len(), 1);
-    assert!(first[0].contains("/emojis/5.png"));
+    assert!(first[0].contains("/emojis/5.webp"));
     assert!(prefetched(app.dispatch(Action::CacheEmojiPictures)).is_empty());
     assert!(prefetched(app.apply(snapshot(&["5"]))).is_empty());
     // A later snapshot adds an emoji; only that picture is queued.
     let added = prefetched(app.apply(snapshot(&["5", "6"])));
     assert_eq!(added.len(), 1);
-    assert!(added[0].contains("/emojis/6.png"));
+    assert!(added[0].contains("/emojis/6.webp"));
     assert!(prefetched(app.dispatch(Action::CacheEmojiPictures)).is_empty());
     // None counts as asked for until it comes, so that a tile showing one
     // before then asks for it at once; and then it stays, whatever closes.

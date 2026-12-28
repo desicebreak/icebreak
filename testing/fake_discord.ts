@@ -232,7 +232,7 @@
 // the others there; GET /_control/custom-call-sounds lists those she asked
 // for.
 // The server has two custom emoji, :talk: and the animated :party:, served
-// from /emojis/, and three stickers from /stickers/: Wave, the GIF Bounce and
+// from /emojis/ (:party: as WebP alone, as one uploaded so is), and three stickers from /stickers/: Wave, the GIF Bounce and
 // Lottie. GET /sticker-packs lists Discord's default packs, whose stickers
 // come from /stickers/ too, so the sticker picker has both. `--nitro` gives
 // Alice Nitro,

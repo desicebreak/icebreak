@@ -99,10 +99,11 @@ pub fn lottie_sticker(url: &str) -> bool {
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-/// A custom emoji's picture, at `size` pixels at most.
+/// A custom emoji's picture, at `size` pixels at most: as WebP, the one format
+/// Discord has every emoji in. One uploaded as WebP or AVIF has no other.
 pub fn custom_emoji(id: &str, animated: bool, size: u32) -> String {
-    let format = if animated { "gif" } else { "png" };
-    format!("{}/emojis/{id}.{format}?size={size}", cdn())
+    let moves = if animated { "&animated=true" } else { "" };
+    format!("{}/emojis/{id}.webp?size={size}{moves}", cdn())
 }
 
 /// The tag a server offers its members, from its `profile`, which a user
