@@ -104,3 +104,28 @@ fn the_composer_says_when_a_discord_message_uses_an_extra() {
     settle(&mut runtime);
     assert!(runtime.find("composer/extras-hint").is_none());
 }
+
+#[test]
+fn only_a_link_that_may_mislead_asks_before_the_browser_opens() {
+    let mut runtime = super::preview();
+    let w = &mut runtime.state;
+    for (id, address) in [
+        ("https://github.com/a/b", "https://github.com/a/b"),
+        (
+            "icebreak:leave/https://github.com/a",
+            "https://github.com/a",
+        ),
+    ] {
+        icebreak_rune_kit::markdown::follow(w, id);
+        assert!(w.leaving.is_none(), "{id}");
+        assert_eq!(w.client.take_open_urls(), [address]);
+    }
+    for id in [
+        "icebreak:leave-as/paypal.com/https://evil.example/",
+        "https://p\u{430}ypal.com/",
+    ] {
+        icebreak_rune_kit::markdown::follow(w, id);
+        assert_eq!(w.leaving.take().as_deref(), Some(id));
+        assert!(w.client.take_open_urls().is_empty());
+    }
+}

@@ -74,7 +74,8 @@ view code, and an area reaches another through it):
   (a choice of a few as one card), `services.rs` (the icons of linked
   services), `markdown.rs`, `rich_text.rs`, `message_table.rs`,
   `code/` (code blocks: highlighting, labels, Mermaid and math), `link_tip.rs`,
-  `uploads.rs`, `qr.rs`, `profile_kit.rs`, `profile_look.rs`, `rail.rs`,
+  `places.rs` (the rows Forward To and Share to list), `uploads.rs`, `qr.rs`,
+  `profile_kit.rs`, `profile_look.rs`, `rail.rs`,
   `sidebar_rows.rs`, `mobile/` (the phone's bar and pages);
 - the shared screens: `times.rs`, `poll.rs`, `info_cards.rs`, `device_menu.rs`,
   `leave_ask.rs`, `sheet.rs`, `threads.rs`, `chrome/` (the modal card, the

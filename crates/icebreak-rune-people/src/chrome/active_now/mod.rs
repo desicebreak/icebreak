@@ -24,6 +24,12 @@ const WINDOW: f32 = 1200.0;
 const SHARE: f32 = 0.3;
 const MIN_WIDTH: f32 = 360.0;
 const MAX_WIDTH: f32 = 420.0;
+/// A window too narrow for the column but taller than wide, a monitor on its
+/// side, has the cards over the list: from this width, in at most this much
+/// of its height, side by side from this width each.
+const ABOVE_FROM: f32 = 900.0;
+const ABOVE_SHARE: f32 = 0.36;
+const ABOVE_CARD: f32 = 300.0;
 /// A card's names and titles, and the line under its names.
 const NAME: rune::TextStyle = rune::TextStyle::new(14.0, 600.0);
 const DOING: rune::TextStyle = rune::TextStyle::new(13.0, 500.0);
@@ -37,11 +43,11 @@ pub(crate) fn width(window_width: f32) -> f32 {
 }
 
 /// `main`, the friends list, with Active Now beside it when the window is
-/// wide enough.
+/// wide enough, or over it when the window is tall.
 pub fn beside(w: &Window, main: El, window_width: f32) -> El {
     let width = width(window_width);
     if width == 0.0 {
-        return main;
+        return above(w, main, window_width);
     }
     row()
         .key("friends/with-active")
@@ -55,6 +61,57 @@ pub fn beside(w: &Window, main: El, window_width: f32) -> El {
         .child(column(w, width - 1.0))
 }
 
+/// The cards over `main` in a tall window; nothing while no one is at
+/// anything, as the list is what the page is for.
+fn above(w: &Window, main: El, window_width: f32) -> El {
+    let layout = w.mobile.layout();
+    if w.compact() || window_width < ABOVE_FROM || layout.height <= layout.width {
+        return main;
+    }
+    let cards = cards(w.client.state());
+    if cards.is_empty() {
+        return main;
+    }
+    let now = clock::now_ms() / 1000;
+    let drawn = cards.iter().enumerate();
+    let drawn = drawn.map(|(index, card)| active_card(w, index, card, now));
+    let across = ((window_width - 376.0 - 40.0) / ABOVE_CARD) as usize;
+    let strip = col()
+        .key("active-now")
+        .w_full()
+        .pl(24.0)
+        .pr(16.0)
+        .pt(16.0)
+        .gap(12.0)
+        .child(title(w))
+        .child(
+            col()
+                .key("active-now/cards")
+                .w_full()
+                .max_h(layout.height * ABOVE_SHARE)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(crate::spread::deal(drawn.collect(), across.max(1))),
+        );
+    col()
+        .key("friends/with-active")
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(0.0)
+        .w_full()
+        .child(strip)
+        .child(main)
+}
+
+fn title(w: &Window) -> El {
+    row().w_full().h(22.0).items_center().child(
+        text(tr("Active Now"))
+            .font(rune::TextStyle::new(18., 700.))
+            .color(w.look.text),
+    )
+}
+
 fn column(w: &Window, width: f32) -> El {
     let look = &w.look;
     let cards = cards(w.client.state());
@@ -66,13 +123,7 @@ fn column(w: &Window, width: f32) -> El {
         .fill(look.chat)
         .padding(16.0)
         .gap(12.0)
-        .child(
-            row().w_full().h(22.0).items_center().child(
-                text(tr("Active Now"))
-                    .font(rune::TextStyle::new(18., 700.))
-                    .color(look.text),
-            ),
-        );
+        .child(title(w));
     if cards.is_empty() && w.client.state().discord_opening() {
         return page;
     }
@@ -190,33 +241,23 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
     for (at, entry) in card.rows.iter().enumerate() {
         body = body.child(active_row(w, (index, at), &card.face.id, entry, now));
     }
-    if !w.client.state().preview {
-        let urls = w.missing(
-            [
-                card.face.avatar.as_deref(),
-                decoration,
-                card.icon.as_deref(),
-            ]
-            .into_iter()
-            .flatten()
-            .chain(card.rows.iter().flat_map(|entry| {
-                entry
-                    .icon
-                    .as_deref()
-                    .into_iter()
-                    .chain(entry.faces.iter().filter_map(|face| face.avatar.as_deref()))
-            })),
-        );
-        if !urls.is_empty() {
-            body = body.on_visible(move |w: &mut Window, visible: bool, _: &mut rune::Tx| {
-                if visible {
-                    let missing = w.missing(urls.iter().map(String::as_str));
-                    w.load(missing);
-                }
-            });
-        }
-    }
-    body
+    w.loading(
+        body,
+        [
+            card.face.avatar.as_deref(),
+            decoration,
+            card.icon.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .chain(card.rows.iter().flat_map(|entry| {
+            entry
+                .icon
+                .as_deref()
+                .into_iter()
+                .chain(entry.faces.iter().filter_map(|face| face.avatar.as_deref()))
+        })),
+    )
 }
 
 /// A row of a card: a voice channel's opens the channel, any other the menu

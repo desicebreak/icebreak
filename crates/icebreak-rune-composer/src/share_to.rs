@@ -3,9 +3,8 @@
 //! the text and files in its composer, for the person to send. Before
 //! sign-in a line over the sign-in screen says it waits.
 
-use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::widgets::{Kind, button, line};
-use icebreak_rune_kit::{icons, incoming::Waiting, look::type_, window::Window};
+use icebreak_rune_kit::{icons, incoming::Waiting, look::type_, places, window::Window};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
@@ -53,10 +52,10 @@ pub fn over_sign_in(w: &Window, screen: El) -> El {
 pub fn view(w: &Window, waiting: &Waiting) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let places = state.share_places(&w.incoming.search.text, waiting.file_count > 0);
+    let rooms = state.share_places(&w.incoming.search.text, waiting.file_count > 0);
 
     let mut list = col().key("share/places").w_full().gap(4.0);
-    if places.is_empty() {
+    if rooms.is_empty() {
         list = list.child(
             text(tr("No conversations match."))
                 .font(type_::ROW)
@@ -64,8 +63,14 @@ pub fn view(w: &Window, waiting: &Waiting) -> El {
                 .padding(8.0),
         );
     }
-    for room in places {
-        list = list.child(place(w, room));
+    for room in rooms {
+        let id = room.id.clone();
+        list = list.child(
+            places::place(w, room)
+                .key(format!("share/place/{}", room.id))
+                .hover(look.hover)
+                .on_press(move |w: &mut Window| w.share_into(id.clone())),
+        );
     }
 
     let mut modal = col()
@@ -166,49 +171,4 @@ fn summary(waiting: &Waiting) -> Option<String> {
             (!first.is_empty()).then(|| first.chars().take(200).collect())
         }
     }
-}
-
-fn place(w: &Window, room: &ChatRoom) -> El {
-    let look = &w.look;
-    let id = room.id.clone();
-    let prefix = if room.direct { "@" } else { "#" };
-    let detail = w
-        .client
-        .state()
-        .servers
-        .iter()
-        .find(|server| !room.direct && server.channels.contains(&room.id))
-        .map_or_else(
-            || {
-                if room.direct {
-                    tr("Direct message")
-                } else {
-                    tr("Channel")
-                }
-            },
-            |server| server.name.as_str(),
-        );
-    row()
-        .key(format!("share/place/{}", room.id))
-        .role("button")
-        .label(&room.name)
-        .focusable(true)
-        .w_full()
-        .min_h(w.tap(36.0))
-        .px(10.0)
-        .gap(8.0)
-        .items_center()
-        .radius(6.0)
-        .fill(look.raised)
-        .hover(look.hover)
-        .on_press(move |w: &mut Window| w.share_into(id.clone()))
-        .child(text(prefix).font(type_::NAME).color(look.muted))
-        .child(
-            text(&room.name)
-                .font(type_::ROW)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(text(detail).font(type_::SMALL).color(look.muted).truncate())
 }

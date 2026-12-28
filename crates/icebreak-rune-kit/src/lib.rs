@@ -17,6 +17,7 @@ pub mod code;
 pub mod control_file;
 pub mod custom_sounds;
 pub mod device_menu;
+pub mod emoji_card;
 pub mod emoji_fonts;
 /// Discord's lists, ids and links, as `icebreak-discord-text` has them, for the
 /// window crates that show Discord's own.
@@ -47,6 +48,7 @@ pub mod outgoing;
 pub mod permissions;
 pub mod pictures;
 pub mod placement;
+pub mod places;
 #[cfg(feature = "plugins")]
 pub mod plugin_files;
 pub mod poll;

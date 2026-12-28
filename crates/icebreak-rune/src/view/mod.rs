@@ -179,8 +179,6 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
     let area_overlays = crate::area::overlays(w);
-    // A phone's panels take the page, so a link's question stands over all.
-    let leaving = w.leaving.as_deref().filter(|_| w.compact());
     // The workspace is always one layer down, also with nothing over it: an
     // element is known by its place in the tree, so wrapping the workspace
     // only then would forget where its lists were scrolled.
@@ -274,8 +272,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     if let Some(problem) = problems::dialog(w) {
         root = root.child(problem);
     }
-    if let Some(link) = leaving {
-        root = root.child(icebreak_rune_kit::link_tip::leaving_dialog(w, link));
+    // A link can be followed from any dialog, so its question stands over all.
+    if let Some(link) = w.leaving.as_deref() {
+        root = root.child(icebreak_rune_kit::link_tip::leaving(w, link));
     }
     w.plugin_overlays(root)
 }

@@ -26,6 +26,7 @@ mod ctrl_chords;
 mod desktop;
 mod desktop_parity;
 mod dm_list;
+mod emoji_cards;
 mod friends_page;
 mod interactions;
 mod keeps_place;
@@ -470,6 +471,9 @@ fn masked_links_show_the_real_destination_and_cancel_preserves_the_draft() {
         icebreak_text::links::masked(id) == Some("https://example.org/docs")
     }));
     assert!(runtime.find("leaving/warning/0").is_some());
+    // A dialog over the window: the composer keeps its place behind it.
+    assert!(runtime.find("leaving-over/backdrop").is_some());
+    assert!(runtime.find("composer").is_some());
     press(&mut runtime, "leaving/cancel");
     assert_eq!(runtime.state.composer.text, "draft");
     assert!(runtime.state.leaving.is_none());
@@ -497,14 +501,14 @@ fn blocked_messages_require_an_explicit_reveal() {
 }
 
 #[test]
-fn an_embed_renders_its_fields_and_asks_before_leaving() {
+fn an_embed_renders_its_fields_and_its_title_marks_another_site() {
     use icebreak_model::chat::{Embed, EmbedField};
     let mut runtime = preview();
     let message =
         Arc::make_mut(&mut Arc::make_mut(&mut runtime.state.client.app.state.messages)[0]);
     let key = format!("embed/{}/0/title", message.item);
     message.embeds.push(Embed {
-        title: "Status".into(),
+        title: "example.net".into(),
         url: "https://example.org/status".into(),
         description: "## Current status\nEverything is **fine**.".into(),
         fields: vec![EmbedField {
@@ -525,7 +529,7 @@ fn an_embed_renders_its_fields_and_asks_before_leaving() {
     press(&mut runtime, &key);
     assert_eq!(
         runtime.state.leaving.as_deref(),
-        Some("https://example.org/status")
+        Some("icebreak:leave-as/example.net/https://example.org/status")
     );
 }
 

@@ -96,7 +96,10 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
     if !view.large {
         details = details.child(enlarge_button(w));
     }
-    if let Some(card) = voice_card(w, &profile.id, true) {
+    // The full profile's Activity tab has the call and what they're doing.
+    if !view.large
+        && let Some(card) = voice_card(w, &profile.id, true)
+    {
         details = details.child(card);
     }
     if view.loading && !view.kept {
@@ -192,7 +195,9 @@ fn section(look: &Look, title: &str) -> El {
 
 fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> El {
     let look = &w.look;
-    if let Some(card) = first_activity_card(w, profile) {
+    if !view.large
+        && let Some(card) = first_activity_card(w, profile)
+    {
         details = details.child(card);
     }
     if !profile.bio.is_empty() {
@@ -264,7 +269,7 @@ pub(super) fn connections(w: &Window, profile: &Profile) -> Option<El> {
                 .label(&conn.name)
                 .focusable(true)
                 .hover(look.hover)
-                .on_press(move |w: &mut Window| w.leaving = Some(url.clone()));
+                .on_press(move |w: &mut Window| icebreak_rune_kit::link_tip::open(w, &url));
         }
         list = list.child(item);
     }
@@ -360,32 +365,39 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
                 .color(look.muted),
         )
         .child(
-            text_input(&w.profile_note, type_::SMALL)
-                .key("profile/note")
-                .label(tr("Note"))
-                .placeholder(tr("Note"), look.faint)
+            row()
                 .w_full()
-                .padding(8.0)
-                .fill(look.field)
-                .radius(6.0)
-                .color(look.text)
-                .on_edit(|w: &mut Window| &mut w.profile_note)
-                .on_submit(|w: &mut Window, _| w.save_profile_note()),
+                .gap(8.0)
+                .items_center()
+                .child(
+                    text_input(&w.profile_note, type_::SMALL)
+                        .key("profile/note")
+                        .label(tr("Note"))
+                        .placeholder(tr("Note"), look.faint)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .padding(8.0)
+                        .fill(look.field)
+                        .radius(6.0)
+                        .color(look.text)
+                        .on_edit(|w: &mut Window| &mut w.profile_note)
+                        .on_submit(|w: &mut Window, _| w.save_profile_note()),
+                )
+                .child(small_button(
+                    look,
+                    "profile/note-save",
+                    tr("Save"),
+                    Kind::Plain,
+                    move |w| {
+                        let note = w.profile_note.text.clone();
+                        w.profile_note_saved.clone_from(&note);
+                        w.dispatch(Action::Settings(SettingsAction::SaveNote {
+                            user: id.clone(),
+                            note,
+                        }));
+                    },
+                )),
         )
-        .child(small_button(
-            look,
-            "profile/note-save",
-            tr("Save"),
-            Kind::Plain,
-            move |w| {
-                let note = w.profile_note.text.clone();
-                w.profile_note_saved.clone_from(&note);
-                w.dispatch(Action::Settings(SettingsAction::SaveNote {
-                    user: id.clone(),
-                    note,
-                }));
-            },
-        ))
 }
 
 pub trait WindowProfile {

@@ -252,6 +252,31 @@ fn forward_modal_filters_selects_and_closes_on_escape() {
         vec![first]
     );
 
+    // A place found and chosen ends the search, in the box as in the list.
+    runtime.state.forward_search = rune::TextEdit::new("e");
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    let forwarding = |runtime: &rune::Runtime<Window>| {
+        let state = runtime.state.client.state();
+        state.forwarding.clone().expect("still open")
+    };
+    assert_eq!(forwarding(&runtime).query, "e");
+    let state = runtime.state.client.state();
+    let mut found = state
+        .forward_places()
+        .into_iter()
+        .map(|room| room.id.clone());
+    let chosen = forwarding(&runtime).chosen;
+    let next = found.find(|id| !chosen.contains(id));
+    press(
+        &mut runtime,
+        &format!("forward/place/{}", next.expect("another place")),
+    );
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(forwarding(&runtime).query, "");
+    assert_eq!(runtime.state.forward_search.text, "");
+
     escape(&mut runtime);
     assert!(runtime.state.client.state().forwarding.is_none());
     assert!(runtime.find("forward").is_none());

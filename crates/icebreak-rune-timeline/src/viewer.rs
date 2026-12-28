@@ -154,7 +154,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
             tool("viewer/open-link", &icons::LINK, tr("Open Link")).on_press(
                 move |w: &mut Window| {
                     w.dispatch(Action::CloseImage);
-                    w.leaving = Some(link.clone());
+                    icebreak_rune_kit::link_tip::open(w, &link);
                 },
             ),
         );

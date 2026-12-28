@@ -268,3 +268,31 @@ fn the_friends_page_makes_way_for_the_inbox() {
         assert!(end <= width - 360., "under the inbox at {width}: {end}");
     }
 }
+
+#[test]
+fn a_tall_window_has_active_now_over_the_friends() {
+    let (mut rt, _) = in_voice();
+    rt.state.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    rt.state
+        .dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+            DmScreen::Friends,
+        )));
+    rt.invalidate();
+    rt.set_viewport((1080., 1920.), 1.);
+    super::settled(&mut rt, "friends/search-box");
+    let elements = rt.elements();
+    let rect = |key: &str| {
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("{key}")).rect
+    };
+    let (active, search) = (rect("active-now"), rect("friends/search-box"));
+    assert!(active[1] + active[3] <= search[1], "{active:?} {search:?}");
+    assert!(active[3] < 1920. * 0.45, "leaves the list its room");
+    assert_eq!(rect("active-now/cards")[0], search[0]);
+
+    rt.set_viewport((1080., 900.), 1.);
+    super::settled(&mut rt, "friends/search-box");
+    assert!(rt.find("active-now").is_none(), "no height to spare");
+}

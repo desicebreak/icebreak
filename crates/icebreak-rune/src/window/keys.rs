@@ -160,8 +160,8 @@ impl WindowKeys for Window {
         if self.plugin_escape() || self.escape_video_fullscreen() {
             return true;
         }
-        // A phone's link question is over everything, so it goes first.
-        if self.compact() && self.leaving.take().is_some() {
+        // A link's question is over everything, so it goes first.
+        if self.leaving.take().is_some() {
             return true;
         }
         // What went wrong is over every dialog and page.
@@ -216,9 +216,6 @@ impl WindowKeys for Window {
         }
         if self.composer_tools.tools_open {
             self.composer_tools.tools_open = false;
-            return true;
-        }
-        if self.leaving.take().is_some() {
             return true;
         }
         if self.menu.take().is_some() || self.member_menu.take().is_some() {

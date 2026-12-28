@@ -2,6 +2,12 @@
 
 use crate::ui::menu;
 
+/// An emoji's or a sticker's card that's open, and where it was pressed.
+pub struct EmojiCard {
+    pub subject: crate::emoji_card::Subject,
+    pub at: (f32, f32),
+}
+
 /// What this area keeps between frames.
 #[derive(Default)]
 pub struct Ui {
@@ -17,6 +23,7 @@ pub struct Ui {
     pub role_at: Option<(f32, f32)>,
     /// A mutual server's card: its id and where it opens.
     pub server_card: Option<(String, (f32, f32))>,
+    pub emoji_card: Option<EmojiCard>,
     /// Start call's saved Don't ask again was told to the core.
     pub told_skip: bool,
 }

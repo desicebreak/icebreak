@@ -266,3 +266,14 @@ fn the_picker_has_discords_categories_and_searches_every_name() {
             .all(|group| Arc::ptr_eq(&group.entries, &group.matching("")))
     );
 }
+
+#[test]
+fn emoji_in_a_text_are_found_whole() {
+    let all = |text: &str| -> Vec<String> {
+        let found = found(text).into_iter();
+        found.map(|at| text[at].to_owned()).collect()
+    };
+    assert_eq!(all("hi 😭😭 there 👍🏽!"), ["😭", "😭", "👍🏽"]);
+    assert_eq!(all("🇩🇰👨‍👩‍👧❤️"), ["🇩🇰", "👨‍👩‍👧", "❤️"]);
+    assert_eq!(all("© 2026, æøå, 日本 → 1"), Vec::<String>::new());
+}

@@ -207,7 +207,8 @@ slash command, where one may write, is written in the composer
   time where the picture is under 330 px wide.
 - Stickers show at 160 px, playing if they move (Lottie ones as the core
   renders them).
-- Custom emoji are pictures in the text's line, larger when the message is
+- Custom emoji are pictures in the text's line, with no gap of their own
+  between two written side by side, larger when the message is
   only emoji; a copy gives back their `:name:`. An animated one plays
   while pictures play: in a message's text or reply
   quote in the timeline or the thread beside it, which hands it to the piece as a
@@ -288,8 +289,12 @@ slash command, where one may write, is written in the composer
   the left, the most first, and the people with the one chosen, a page at
   a time as the list nears its end; one's own reaction, or as a moderator
   anyone's, comes off from its row.
-  Forward opens Discord's dialog (`forward.rs`): up to five conversations
-  the core finds, an optional message, the slowmode warning, Send.
+  Forward opens Discord's dialog (`forward.rs`): the conversations the core
+  finds, each a row with the person's or server's picture, its name, where
+  it is and a box to tick (`icebreak-rune-kit`'s `places.rs`, which Share to
+  draws its rows with too), up to five of them; under them the message
+  quoted, the slowmode warning, and an optional message with Send beside it.
+  The X, Escape and a press outside close it.
   Delete Message opens a centered confirmation with the author's avatar,
   name and message text. Long previews scroll above the action buttons.
   Escape and Cancel dismiss it. Shift-clicking Delete Message skips the
@@ -330,8 +335,11 @@ slash command, where one may write, is written in the composer
   `readme.md` are Serbian and Moldovan, so they do warn), and a link whose
   text is its address make no warning. A masked link's id carries
   the domain its text shows (`icebreak:leave-as/DOMAIN/ADDRESS`, `LEAVE_AS`
-  in `links.rs`) so the question can say so. Every web link asks first,
-  with no trusted domains: Go back, or Visit site.
+  in `links.rs`) so the question can say so. A click opens the
+  browser at once (`link_tip::open`); only a link with one of the two warnings
+  asks first, in a dialog over the window: Go back, or Visit site. A bot's
+  link button has the same tooltip, and warns when its label names another
+  site.
   The text, and its embeds', is read once per message by the core's
   [Discord Markdown parser](../../crates/icebreak-text/src/discord_markdown/mod.rs)
   (Matrix's by `matrix_markdown.rs`, as the open room's network says by its
@@ -349,8 +357,9 @@ the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a
 message's text is a link too, and a click on it, or on a message's
-sticker, opens its card 4 px under it, or above it without room (worked
-out by the core's `application::emoji_card`): the emoji or sticker at 48 px,
+sticker, opens its card under the pointer, or above it without room
+(`crates/icebreak-rune-kit/src/emoji_card.rs`; what it says is worked out by
+the core's `emoji_card`): the emoji or sticker at 48 px,
 its name (Discord's [name](../discord/messages.md#emoji-names) for a Unicode
 one) and what it is, and for one of a server's this account can reach
 the server it's from, whose card asks Discord how many are online there

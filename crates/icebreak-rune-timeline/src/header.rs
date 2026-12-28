@@ -216,7 +216,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         .items_center()
         .min_w(0.0)
         .child(if room.direct {
-            let face = icebreak_rune_nav::channels::direct::face_at(w, room, 24.0, look.chat);
+            let face = icebreak_rune_kit::places::face_at(w, room, 24.0, look.chat);
             with_presence(face, look, 24.0, room.presence, look.chat)
         } else {
             icons::draw(glyph, 24.0, look.muted)

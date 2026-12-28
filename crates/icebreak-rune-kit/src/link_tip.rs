@@ -119,44 +119,69 @@ pub fn element_tip(id: &str) -> String {
     tip(id).unwrap_or_else(|| id.to_owned())
 }
 
-/// The question before leaving Icebreak for a web address: where it goes,
-/// in the host's own form, with a warning that stands out when its text
-/// showed another site or its host mixes alphabets.
+/// Opens the web address `id` leads to in the browser. Only a link that may
+/// mislead, by a warning of [`report`]'s, asks first ([`leaving`]).
+pub fn open(w: &mut Window, id: &str) {
+    match report(id) {
+        Some(report) if report.warnings.is_empty() => visit(w, id),
+        Some(_) => w.leaving = Some(id.to_owned()),
+        None => tracing::warn!("a link leads to no web address Icebreak opens"),
+    }
+}
+
+fn visit(w: &mut Window, id: &str) {
+    let address = links::masked(id).or_else(|| links::openable(id).then_some(id));
+    if let Some(address) = address {
+        w.client.queue_open_url(address.to_owned());
+    }
+}
+
+/// The question before leaving Icebreak for a web address, a dialog over
+/// whatever shows: where it goes, in the host's own form, with a warning
+/// that stands out when its text showed another site or its host mixes
+/// alphabets.
 pub fn leaving(w: &Window, id: &str) -> El {
-    use crate::widgets::{Kind, button};
+    use crate::{
+        chrome::modal,
+        widgets::{Kind, button},
+    };
     let look = &w.look;
     let address = links::masked(id).unwrap_or(id);
     let report = report(id);
-    let compact = w.compact();
-    let mut card = col()
-        .key("leaving")
-        .w_full()
-        .gap(6.0)
-        .padding(12.0)
-        .fill(look.raised);
-    if compact {
-        card = card.w(w.card_width(440.0)).radius(12.0);
-    }
-    let mut parts = vec![
-        text(tr("Leaving Icebreak"))
-            .font(type_::TITLE)
-            .color(look.text),
-        text(tr("This link goes to"))
-            .font(type_::SMALL)
-            .color(look.secondary),
-        text(
-            report
-                .as_ref()
-                .map_or_else(|| links::host(address).to_owned(), |r| r.host.clone()),
-        )
-        .key("leaving/host")
-        .font(type_::NAME)
-        .color(look.text)
-        .wrap()
-        .selectable(true),
+    let host = report
+        .as_ref()
+        .map_or_else(|| links::host(address).to_owned(), |r| r.host.clone());
+    let shown = text(address.to_owned())
+        .font(type_::SMALL)
+        .color(look.secondary)
+        .selectable(true);
+    // With no pointer to hover, a phone shows all of the address.
+    let shown = if w.compact() {
+        shown.w_full().wrap().wrap_anywhere()
+    } else {
+        shown.truncate().help(address)
+    };
+    let mut body = vec![
+        col()
+            .w_full()
+            .gap(4.0)
+            .child(
+                text(tr("This link goes to"))
+                    .font(type_::SMALL)
+                    .color(look.secondary),
+            )
+            .child(
+                text(host)
+                    .key("leaving/host")
+                    .font(type_::NAME)
+                    .color(look.text)
+                    .wrap()
+                    .selectable(true),
+            )
+            .child(shown),
     ];
     for (index, warning) in report.iter().flat_map(|r| &r.warnings).enumerate() {
-        parts.push(
+        body.push(
             row()
                 .key(format!("leaving/warning/{index}"))
                 .w_full()
@@ -176,48 +201,30 @@ pub fn leaving(w: &Window, id: &str) -> El {
                 ),
         );
     }
-    let shown = text(address.to_owned())
-        .font(type_::SMALL)
-        .color(look.secondary)
-        .selectable(true);
-    // With no pointer to hover, a phone shows all of the address.
-    parts.push(if compact {
-        shown.w_full().wrap().wrap_anywhere()
-    } else {
-        shown.truncate().help(address)
-    });
-    w.scrolling(card, "leaving", parts).child(
-        rune::row()
-            .gap(8.0)
-            .child(button(
-                look,
-                "leaving/cancel",
-                tr("Go back"),
-                Kind::Plain,
-                Some(|w| w.leaving = None),
-            ))
-            .child(button(
-                look,
-                "leaving/open",
-                tr("Visit site"),
-                Kind::Primary,
-                Some(|w| {
-                    let id = w.leaving.take();
-                    let address = id.as_deref().and_then(|id| {
-                        links::masked(id).or_else(|| links::openable(id).then_some(id))
-                    });
-                    if let Some(address) = address {
-                        w.client.queue_open_url(address.to_owned());
-                    }
-                }),
-            )),
-    )
-}
-
-/// The question as a phone asks it: a dialog over whatever shows.
-pub fn leaving_dialog(w: &Window, id: &str) -> El {
-    let card = w.clear(leaving(w, id));
-    crate::chrome::modal::backdrop("leaving-over", card, |w| w.leaving = None)
+    let buttons = vec![
+        w.tapped(button(
+            look,
+            "leaving/cancel",
+            tr("Go back"),
+            Kind::Plain,
+            Some(|w| w.leaving = None),
+        )),
+        w.tapped(button(
+            look,
+            "leaving/open",
+            tr("Visit site"),
+            Kind::Primary,
+            Some(|w| {
+                if let Some(id) = w.leaving.take() {
+                    visit(w, &id);
+                }
+            }),
+        )),
+    ];
+    let card = modal::panel(w, "leaving", tr("Leaving Icebreak"), body, buttons);
+    // Keeps the keys too, so Enter doesn't send what the composer behind holds.
+    modal::backdrop("leaving-over", w.clear(card), |w| w.leaving = None)
+        .modal(false, |w: &mut Window| w.leaving = None)
 }
 
 #[cfg(test)]

@@ -82,8 +82,8 @@ offline a ring, and mobile-only a phone.
   Activity's settings; someone else's with their Rich Presence buttons
   after Watch, small plain actions whose click sends
   `Action::OpenActivityButton`: the core answers with
-  `Effect::AskToOpen`, the "Leaving Icebreak" question a masked link
-  asks), the mutual line
+  `Effect::AskToOpen`, the "Leaving Icebreak" question, always asked
+  here as nothing shows the address before the click), the mutual line
   (which opens the full profile on its tab; in the docked card with no
   mutual friend it leads with the first three mutual servers' icons, 16 px
   and overlapping, then the servers' count), the bio cut to three lines
@@ -92,16 +92,20 @@ offline a ring, and mobile-only a phone.
   floating card only, drawn by the full profile's `connections`), and a box
   that messages them. Right-click an avatar on a profile card or click it
   in the full profile to open it in the image viewer. The full
-  profile takes the window but 48 px around it, up to 1200 by 860 px, and
+  profile is as tall as what it shows, up to the window but 48 px around it
+  and to 1080 by 860 px, and
   has the card down its left, with the status in a bubble and the buttons on
   one line under the name (Message, or Add Friend to a stranger, over the
   room left by square ones for the friendship, Block and More, which opens
   the person's menu; a friend request has a line of its own), Member Since, Friends Since, the roles, connections
   and the note (saved on Enter, and as the profile closes, grows or goes
   to another person; Escape puts back what was kept), and its tabs on the
-  right: Board, Activity (the voice card of the call they're in first, then recent activity), Wishlist, Mutual
+  right: Board, Activity (the voice card of the call they're in first, what
+  they're doing, then recent activity and the first mutual servers and
+  friends; the card on the left leaves the first two to it), Wishlist, Mutual
   Friends (with a search over more than eight) and
-  Mutual Servers (a server clicked shows its card over the profile:
+  Mutual Servers, each in as many columns as fit, up to three, the Board and
+  Activity up to two (a server clicked shows its card over the profile:
   its banner and icon, name, members and
   channels, their nickname there, and Go to server; clicking its icon
   opens it in the image viewer), the tab settled as

@@ -175,6 +175,9 @@ impl Window {
         if self.applied.still != Some(hold) {
             self.applied.still = Some(hold);
             tx.set_animated_images_paused(hold);
+            if !hold {
+                crate::pictures::wake(tx);
+            }
         }
     }
 

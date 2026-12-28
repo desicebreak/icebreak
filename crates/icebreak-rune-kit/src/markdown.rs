@@ -238,6 +238,8 @@ pub fn found(w: &Window, key: String, markup: Markup, message: &ChatMessage) -> 
 pub fn follow(w: &mut Window, id: &str) {
     if spoiler::target(id).is_some() {
         w.revealed.insert(id.to_owned());
+    } else if let Some(emoji) = icebreak_app_state::emoji_card::target(id) {
+        crate::emoji_card::open(w, crate::emoji_card::Subject::Emoji(emoji));
     } else if let Some(target) = mention::target(id) {
         match target {
             mention::Target::Channel(room)
@@ -255,7 +257,6 @@ pub fn follow(w: &mut Window, id: &str) {
     } else if let Some(action) = crate::links::link_action(w.client.state(), id) {
         w.dispatch(action);
     } else if links::masked(id).is_some() || links::openable(id) {
-        // Kept as the link says it, so the question can warn about its text.
-        w.leaving = Some(id.to_owned());
+        crate::link_tip::open(w, id);
     }
 }

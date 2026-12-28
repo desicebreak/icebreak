@@ -31,6 +31,8 @@ fn attachment(name: &str) -> Attachment {
 
 /// A viewer open on a 2000 × 1000 picture, with a second to step to.
 fn opened() -> (Runtime<Window>, String) {
+    // Each test may run in its own process. Install before Pixels::new.
+    icebreak_rune_kit::pictures::install();
     let mut runtime = preview();
     let item = {
         let state = &mut runtime.state.client.app.state;
@@ -184,8 +186,6 @@ fn stepping_to_another_picture_fits_it() {
 
 #[test]
 fn the_picture_shows_at_its_size_shrunk_into_the_room() {
-    // Each test may run in its own process. Install before Pixels::new.
-    icebreak_rune_kit::pictures::install();
     let (runtime, _) = opened();
     let elements = runtime.elements();
     let of = |key: &str| {

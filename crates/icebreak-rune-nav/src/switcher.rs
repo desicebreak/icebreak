@@ -284,7 +284,7 @@ fn face(w: &Window, face: &Face<'_>) -> El {
     let look = &w.look;
     let inner = match face {
         Face::Icon(icon) => icons::draw(icon, 20.0, look.muted),
-        Face::Direct(room) => crate::channels::direct::face_at(w, room, 24.0, look.sidebar),
+        Face::Direct(room) => icebreak_rune_kit::places::face_at(w, room, 24.0, look.sidebar),
         Face::Server(server) => server_icon(w, server.icon.as_deref(), &server.name, 24.0),
     };
     row().size(24.0, 24.0).center().child(inner)

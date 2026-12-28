@@ -134,9 +134,7 @@ pub(super) fn tabs(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
             if words.is_empty() || !items.is_empty() {
                 page = page.child(soon());
             }
-            for cards in wishlist_cards(w, items) {
-                page = page.child(cards);
-            }
+            page = page.child(wishlist_cards(w, items));
         }
     }
     col().w_full().gap(12.0).child(heads).child(page)

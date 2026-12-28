@@ -147,10 +147,10 @@ fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
 }
 
 #[test]
-fn the_full_profile_takes_the_room_there_is_with_its_buttons_on_one_line() {
+fn the_full_profile_is_as_tall_as_it_needs_with_its_buttons_on_one_line() {
     let mut runtime = preview();
-    for (width, height, wide, high) in [
-        (1920.0, 1080.0, 1200.0, 860.0),
+    for (width, height, wide, most) in [
+        (1920.0, 1080.0, 1080.0, 860.0),
         (1000.0, 700.0, 904.0, 604.0),
     ] {
         runtime.set_viewport((width, height), 1.0);
@@ -159,11 +159,20 @@ fn the_full_profile_takes_the_room_there_is_with_its_buttons_on_one_line() {
         show(&mut runtime, person(), true);
         super::at_rest(&mut runtime);
         let [_, _, w, h] = rect(&runtime, "profile-full");
-        assert_eq!((w, h), (wide, high), "at {width}x{height}");
+        assert_eq!(w, wide, "at {width}x{height}");
+        assert!((440.0..most).contains(&h), "{h} at {width}x{height}");
         let line = rect(&runtime, "profile/message")[1];
         for key in ["profile/unfriend", "profile/block", "profile/more"] {
             assert_eq!(rect(&runtime, key)[1], line, "{key}");
         }
+        let mut wordy = person();
+        wordy.bio = "A line of it.\n".repeat(80);
+        show(&mut runtime, wordy, true);
+        super::at_rest(&mut runtime);
+        let [_, y, _, h] = rect(&runtime, "profile-full");
+        assert_eq!(h, most, "at {width}x{height}");
+        let [_, top, _, tall] = rect(&runtime, "profile-full/card");
+        assert!(top + tall <= y + h, "the card scrolls inside it");
     }
 }
 

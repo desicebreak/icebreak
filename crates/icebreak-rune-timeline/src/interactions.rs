@@ -3,7 +3,7 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage};
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, link_tip};
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
 
@@ -291,9 +291,12 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
     if !btn.disabled {
         let store = store_link(w, item, btn);
         if let Some(url) = btn.url.clone().or(store) {
-            el_btn = el_btn.hover(look.hover).on_press(move |w: &mut Window| {
-                w.leaving = Some(url.clone());
-            });
+            // By its label, which may name another site.
+            let url = link_tip::titled(&btn.label, &url);
+            el_btn = el_btn
+                .hover(look.hover)
+                .help(link_tip::element_tip(&url))
+                .on_press(move |w: &mut Window| link_tip::open(w, &url));
         } else if let Some(cid) = &btn.custom_id {
             let item = item.to_owned();
             let cid = cid.clone();

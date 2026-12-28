@@ -5,32 +5,40 @@
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileTab, ProfileView};
-use icebreak_model::chat::{Presence, Profile, Wishlist};
+use icebreak_app_state::{Action, ProfileTab, ProfileView};
+use icebreak_model::chat::Wishlist;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::{
     profile,
+    profile_shared::{friends_page, servers_page, shared_glance},
     profile_tabs::{activity_cards, board_cards, note, recent, wishlist_cards},
-};
-use icebreak_rune_kit::{
-    form,
-    profile_kit::{self, modal_within},
-    profile_look,
-    profile_look::{Tab, friend_found, mutuals_known, tab_label, tabs, wishlist_note},
-    widgets::{Kind, avatar, line, server_icon, small_button},
+    spread::deal,
 };
 use icebreak_rune_kit::{
     icons,
     look::{Look, type_},
     window::Window,
 };
+use icebreak_rune_kit::{
+    profile_kit::{self, modal_within},
+    profile_look,
+    profile_look::{Tab, mutuals_known, tab_label, tabs, wishlist_note},
+    widgets::{Kind, line, small_button},
+};
 
 /// The full profile's size with room to spare, and the window left around it
 /// without.
-const MOST: (f32, f32) = (1200.0, 860.0);
+const MOST: (f32, f32) = (1080.0, 860.0);
 const AROUND: f32 = 48.0;
+/// The least it is tall, however little it has to say, its padding, and the
+/// tabs over a page.
+const LEAST: f32 = 440.0;
+const PADDING: f32 = 16.0;
+const HEADS: f32 = 45.0;
+/// The least an activity's or a board's card is wide beside another.
+const CARD: f32 = 300.0;
 
 /// How large the full profile is in the window, and its card in it.
 fn size(w: &Window) -> (f32, f32, f32) {
@@ -39,6 +47,18 @@ fn size(w: &Window) -> (f32, f32, f32) {
     let width = (layout.width - 2.0 * AROUND).min(MOST.0).max(0.0);
     let height = (layout.height - bar - 2.0 * AROUND).min(MOST.1).max(0.0);
     (width, height, (width * 0.3).clamp(280.0, 340.0))
+}
+
+/// How many columns, each `least` points wide or more, a tab's page has room
+/// for: a wide window fills its width rather than list down one side of it.
+pub(super) fn columns(w: &Window, least: f32, most: usize) -> usize {
+    let room = if w.compact() {
+        w.mobile.layout().width - 24.0
+    } else {
+        let (width, _, card) = size(w);
+        width - card - 2.0 * 16.0 - 24.0 - 14.0
+    };
+    (((room + 8.0) / (least + 8.0)) as usize).clamp(1, most)
 }
 
 fn shown(w: &Window, view: &ProfileView) -> Tab {
@@ -87,7 +107,7 @@ pub fn sync(w: &mut Window) -> bool {
     true
 }
 
-fn close(w: &mut Window) {
+pub(super) fn close(w: &mut Window) {
     w.save_profile_note();
     w.profile_confirm = None;
     w.dispatch(Action::CloseProfile);
@@ -197,7 +217,6 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     let side = col()
         .key("profile-full/card")
         .w(card)
-        .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
         .radius(12.0)
@@ -205,8 +224,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         .child(
             col()
                 .w_full()
-                .grow(1.0)
-                .min_h(0.0)
+                .max_h(height - 2.0 * PADDING)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
@@ -216,6 +234,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         .w_full()
         .grow(1.0)
         .min_w(0.0)
+        .min_h(LEAST.min(height) - 2.0 * PADDING)
         .gap(12.0)
         .child(
             row()
@@ -238,8 +257,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
             col()
                 .key("profile-full/page")
                 .w_full()
-                .grow(1.0)
-                .min_h(0.0)
+                .max_h(height - 2.0 * PADDING - HEADS)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
@@ -251,8 +269,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         (width, height),
         row()
             .w_full()
-            .h(height)
-            .padding(16.0)
+            .padding(PADDING)
             .gap(24.0)
             .radius(16.0)
             .fill(look.chat)
@@ -356,121 +373,6 @@ fn empty_tab(w: &Window, view: &ProfileView, tab: Tab) -> El {
     row().w_full().center().child(words)
 }
 
-/// A mutual friend's or server's row; a press goes there.
-fn list_row(
-    look: &Look,
-    key: String,
-    face: El,
-    name: &str,
-    detail: Option<&str>,
-    press: impl Fn(&mut Window) + 'static,
-) -> El {
-    let mut words = col().grow(1.0).min_w(0.0).child(
-        text(name.to_owned())
-            .font(type_::ROW)
-            .color(look.text)
-            .truncate(),
-    );
-    if let Some(detail) = detail {
-        words = words.child(
-            text(detail.to_owned())
-                .font(type_::SMALL)
-                .color(look.muted)
-                .truncate(),
-        );
-    }
-    row()
-        .key(key)
-        .role("button")
-        .label(name)
-        .focusable(true)
-        .w_full()
-        .px(8.0)
-        .py(6.0)
-        .gap(12.0)
-        .items_center()
-        .radius(8.0)
-        .hover(look.hover)
-        .on_press(move |w: &mut Window| press(w))
-        .child(face)
-        .child(words)
-}
-
-fn friends_page(w: &Window, profile: &Profile) -> El {
-    let look = &w.look;
-    let state = w.client.state();
-    let full = &w.areas.profile.full;
-    let search = full.search.text.trim().to_lowercase();
-    let mut list = col().w_full().gap(2.0);
-    if profile.friends.len() > 8 {
-        list = list.child(form::field(
-            look,
-            &full.search,
-            "profile-full/search",
-            tr("Search mutual friends"),
-            tr("Search mutual friends"),
-            |w| &mut w.areas.profile.full.search,
-        ));
-    }
-    for friend in &profile.friends {
-        if !friend_found(&search, &friend.name) {
-            continue;
-        }
-        let presence = state
-            .discord()
-            .friends
-            .iter()
-            .find(|known| known.id == friend.id)
-            .and_then(|known| known.presence)
-            .filter(|presence| *presence != Presence::Offline);
-        let id = friend.id.clone();
-        list = list.child(list_row(
-            look,
-            format!("profile-full/friend/{}", friend.id),
-            avatar(
-                w,
-                friend.avatar.as_deref(),
-                &friend.name,
-                32.0,
-                presence,
-                look.chat,
-            ),
-            &friend.name,
-            None,
-            move |w| {
-                w.dispatch(Action::ShowFriendProfile {
-                    user: id.clone(),
-                    large: true,
-                });
-            },
-        ));
-    }
-    list
-}
-
-fn servers_page(w: &Window, profile: &Profile) -> El {
-    let look = &w.look;
-    let mut list = col().w_full().gap(2.0);
-    for server in &profile.servers {
-        let id = server.id.clone();
-        let face = server_icon(w, server.icon.as_deref(), &server.name, 32.0);
-        list = list.child(list_row(
-            look,
-            format!("profile-full/server/{}", server.id),
-            face,
-            &server.name,
-            server.nick.as_deref(),
-            move |w| {
-                close(w);
-                w.dispatch(Action::Overlay(OverlayAction::Navigate(
-                    Navigation::Server(id.clone()),
-                )));
-            },
-        ));
-    }
-    list
-}
-
 fn toggle(w: &mut Window, index: usize) {
     let expanded = &mut w.areas.profile.full.expanded;
     if !expanded.remove(&index) {
@@ -501,9 +403,7 @@ fn wishlist_page(w: &Window, view: &ProfileView) -> El {
             },
         ));
     }
-    wishlist_cards(w, items)
-        .into_iter()
-        .fold(list, |list, cards| list.child(cards))
+    list.child(wishlist_cards(w, items))
 }
 
 /// A tab's page: rows the shape of what's coming while Discord hasn't
@@ -524,7 +424,12 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
         } else {
             mutuals_known(view)
         };
-        return if known {
+        return if known && tab == Tab::Activity {
+            col()
+                .w_full()
+                .child(empty_tab(w, view, tab))
+                .children(shared_glance(w, profile))
+        } else if known {
             empty_tab(w, view, tab)
         } else {
             skeleton_rows(look, tab == Tab::Servers)
@@ -533,12 +438,15 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
     let list = col().w_full().gap(8.0).pr(14.0).pb(6.0);
     match tab {
         Tab::Activity => {
-            let list = activities
-                .into_iter()
-                .fold(list, |list, card| list.child(card));
-            recent(w, profile)
-                .into_iter()
-                .fold(list, |list, card| list.child(card))
+            let across = columns(w, CARD, 2);
+            let mut list = list;
+            if !activities.is_empty() {
+                list = list.child(deal(activities, across));
+            }
+            let mut lately = recent(w, profile).into_iter();
+            list = list.children(lately.next());
+            list.child(deal(lately.collect(), across))
+                .children(shared_glance(w, profile))
         }
         Tab::Board => {
             if profile.board_asked && !profile.board_named {
@@ -547,16 +455,15 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
             if profile.widgets.is_empty() {
                 return note(look, tr("Nothing on the board yet."));
             }
-            board_cards(
+            let cards = board_cards(
                 w,
                 profile,
                 &w.areas.profile.full.expanded,
                 "profile-full",
                 false,
                 toggle,
-            )
-            .into_iter()
-            .fold(list, |list, card| list.child(card))
+            );
+            list.child(deal(cards, columns(w, CARD, 2)))
         }
         Tab::Wishlist => wishlist_page(w, view),
         Tab::Friends => friends_page(w, profile),

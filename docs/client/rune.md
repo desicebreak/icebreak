@@ -220,7 +220,7 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   (+ and its menu, the eye, mic, GIF, sticker and emoji) and
   formatting preview), the Unreads tab and its Mark All as Read question
   and notification settings, the thread list, Select Friends, system
-  notices, Active Now beside the friends list (wide windows only), the
+  notices, Active Now beside the friends list (over it in tall ones), the
   server tag chip and its card, the `:emoji` suggestions over the composer
   (`emoji_suggest.rs`), search's count, Indexing, bots question and
   Filters button, and the delete, pins and embeds protips and questions. The
@@ -306,7 +306,7 @@ asks Rune for nothing.
 | Font smoothing (`font_smoothing`, older `font_antialiasing`) | `App::font_smoothing` at start and `Tx::set_font_smoothing` on change: Grayscale is Rune's `WindfoilChromium`, Subpixel `WindfoilRgb` (per subpixel where the GPU blends that way, grayscale elsewhere). Rune has no text without antialiasing, so None is `Hinted`, the crispest mode (whole-pixel pens, light autohint) |
 | Reduced motion, Sync with the desktop (`reduce_motion`, `sync_reduced_motion`) | `Window::motion_reduced`: the person's choice, or the desktop's while synced. Held on Rune's own transitions (`Cx::reduced_motion`), the window's among them ([Motion](motion.md)), and on animated pictures |
 | When animated pictures play (`animate`) | Never and On hover (Rune's pictures can't play under the pointer alone yet) and reduced motion hold the first frame (`Tx::set_animated_images_paused`, and `pictures::tick`); While Icebreak is focused holds them as the window loses the focus |
-| Which kinds of picture animate (`animate_gifs`, `animate_stickers`, `animate_emoji`, `animate_other_images`) | `pictures::set_playing` reads the four flags once per prefs change; `pictures::image_as` and `image_kind` take the picture's `Kind` (an attachment is a GIF, or a sticker where placed as one; custom emoji in text and in the picker are emoji; the sticker and GIF pickers their own; avatars, banners and icons other), and a kind that is off keeps its first frame and starts no decoder |
+| Which kinds of picture animate (`animate_gifs`, `animate_stickers`, `animate_emoji`, `animate_other_images`) | `pictures::set_playing` reads the four flags once per prefs change; `pictures::image_as` and `image_kind` take the picture's `Kind` (an attachment is a GIF, or a sticker where placed as one; custom emoji in text and in the picker are emoji; the sticker and GIF pickers their own; avatars, banners and icons other), and a kind that is off keeps its first frame and starts no decoder. The first picture to show that moves starts their clock (`pictures::tick`) |
 | Let others see when you're typing (`share_typing`) | `Client::share_typing`: the core's typing command isn't sent to the backend while off |
 | Transparency (`see_through`) | `Prefs::refresh` reads it again on a change, so the window turns transparent, and the desktop blurs behind it, at once (`Tx::set_window_transparent`, `set_window_backdrop`), and at start in `WindowOptions`. It stays solid where the CPU draws or the desktop has no protocol |
 | App icon (`application_icon`) | `rune::set_app_icon` on change, which Rune puts on windows opened after it (a window closed into the tray comes back with it) |
@@ -511,9 +511,9 @@ The pages, from the bottom:
     (`Window::scrolling`, as `modal::panel` and the server dialogs' frame
     do) and kept clear of the system's bars and keyboard (`Window::clear`).
 
-  A link's question (`link_tip::leaving`) takes the composer's place on the
-  desktop; on a phone, where a panel may have the page, it is a dialog over
-  everything, with the whole address shown.
+  A link's question (`link_tip::leaving`) is a dialog over everything; a phone
+  shows the whole address in it, and the desktop one line with the rest in its
+  tooltip.
 - **The image viewer** covers the whole window and draws inside the safe area.
   The file's name has its own line, and the buttons wrap below it, with Share
   where the system has a sheet for it. A finger pinches to zoom (up to four

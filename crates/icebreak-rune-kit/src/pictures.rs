@@ -109,8 +109,10 @@ pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
     ANIMS.with(|map| {
         let mut map = map.borrow_mut();
         map.retain(|_, entry| {
+            // Nothing draws again before a frame is over, however long it is.
+            let frame = entry.delay_secs(entry.index.saturating_sub(1));
             let seen = *entry.last_seen.get_or_insert(now);
-            now - seen <= ANIM_IDLE_SECS
+            now - seen <= ANIM_IDLE_SECS + frame
         });
         if reduced_motion {
             for entry in map.values_mut() {
@@ -165,6 +167,12 @@ pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
     changed
 }
 
+/// Has the clock tick once the view is drawn: pictures held till now start
+/// again though nothing else happens in the window.
+pub(crate) fn wake(tx: &mut Tx) {
+    tx.wake_at_key(ANIM_WAKE, tx.clock() + MIN_DELAY_SECS);
+}
+
 pub fn image(picture: &Picture) -> Option<El> {
     image_fit(picture, SurfaceFit::Fit)
 }
@@ -198,6 +206,7 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
         && plays(kind)
     {
         let now = ANIM_NOW.with(|c| *c.borrow());
+        let mut waiting = false;
         let active = ANIMS.with(|map| {
             let mut map = map.borrow_mut();
             let entry = map.entry(source.id).or_insert_with(|| {
@@ -214,7 +223,8 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
                     index: 1,
                     loops: 0,
                     next_at: 0.0,
-                    last_seen: now,
+                    // The clock's last tick may be long past: the next says.
+                    last_seen: None,
                     needs_restart: false,
                     finished: false,
                 }
@@ -223,13 +233,23 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
                 entry.frames = picture.frames();
                 entry.needs_restart = false;
             }
-            if now.is_some() {
+            waiting = entry.next_at == 0.0;
+            if now.is_some() && !waiting {
                 entry.last_seen = now;
             }
             entry.current.clone()
         });
         if let Some(pixels) = active {
             return Some(el().pixels_fit(&pixels, fit));
+        }
+        if waiting {
+            // Starts the clock, which nothing else may in a window at rest.
+            let first = still(picture, fit)?;
+            return Some(first.on_visible_any(|visible, tx| {
+                if visible {
+                    wake(tx);
+                }
+            }));
         }
     }
     still(picture, fit)
@@ -463,6 +483,24 @@ impl Window {
         if !urls.is_empty() {
             self.dispatch(Action::LoadPictures(urls));
         }
+    }
+
+    /// `el`, which asks for the pictures at `addresses` that aren't here yet
+    /// once it shows.
+    pub fn loading<'a>(&self, el: El, addresses: impl Iterator<Item = &'a str>) -> El {
+        if self.client.state().preview {
+            return el;
+        }
+        let urls = self.missing(addresses);
+        if urls.is_empty() {
+            return el;
+        }
+        el.on_visible(move |w: &mut Window, visible: bool, _: &mut Tx| {
+            if visible {
+                let missing = w.missing(urls.iter().map(String::as_str));
+                w.load(missing);
+            }
+        })
     }
 
     /// Keep a six-row margin for previews, as the Iced window does.

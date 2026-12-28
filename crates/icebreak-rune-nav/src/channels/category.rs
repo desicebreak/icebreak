@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, PlaceAction};
-use icebreak_model::chat::{ChannelKind, ChatRoom, MarkKind};
+use icebreak_model::chat::{ChannelKind, ChatRoom};
 use icebreak_rune_kit::{category_folds::WindowCategoryFolds, icons, window::Window};
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 use icebreak_text::i18n::tr;
@@ -68,33 +68,12 @@ pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
     heading
 }
 
-fn channel_icon(room: &ChatRoom) -> &'static Icon {
-    use icons::*;
-    let private = room.mark.private || room.locked || room.join_locked;
-    let (plain, lock, warning) = match room.mark.kind {
-        MarkKind::Rules => return &RULES,
-        MarkKind::Stage => return if private { &STAGE_LOCK } else { &STAGE },
-        MarkKind::Announcement => (&ANNOUNCEMENT, &ANNOUNCEMENT_LOCK, &ANNOUNCEMENT_WARNING),
-        MarkKind::Media => (&MEDIA, &MEDIA_LOCK, &MEDIA_WARNING),
-        MarkKind::Plain if room.voice => (&VOICE, &VOICE_LOCK, &VOICE_WARNING),
-        MarkKind::Plain if room.forum => (&FORUM, &FORUM_LOCK, &FORUM_WARNING),
-        MarkKind::Plain => (&HASH, &HASH_LOCK, &HASH_WARNING),
-    };
-    if room.mark.age_restricted {
-        warning
-    } else if private {
-        lock
-    } else {
-        plain
-    }
-}
-
 /// Only connect adjacent visible siblings. A folded category may leave
 /// one unread thread visible with its parent hidden.
 pub(super) fn lead(w: &Window, room: &ChatRoom, index: usize, height: f32, ink: rune::Color) -> El {
     use icebreak_rune_kit::lists::Row;
     let Some(parent) = room.parent.as_deref() else {
-        return icons::draw(channel_icon(room), 20., ink);
+        return icons::draw(icebreak_rune_kit::places::channel_icon(room), 20., ink);
     };
     let rows = &w.lists.rows;
     let previous = index.checked_sub(1).and_then(|i| rows.get(i));

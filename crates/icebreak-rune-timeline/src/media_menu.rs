@@ -117,7 +117,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
         }
         Act::OpenLink => {
             if let Some(link) = link {
-                w.leaving = Some(link.to_string());
+                icebreak_rune_kit::link_tip::open(w, &link);
             }
         }
     }

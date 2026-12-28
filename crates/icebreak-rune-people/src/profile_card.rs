@@ -90,6 +90,7 @@ fn covered(w: &Window) -> bool {
     menus.menu.is_some()
         || menus.role_at.is_some()
         || menus.server_card.is_some()
+        || menus.emoji_card.is_some()
         || w.leaving.is_some()
         || w.client.state().person_dialog.is_some()
 }

@@ -108,7 +108,9 @@ share and channels this account sees. DM calls stay out, as in Discord.
 
 In a window wider than 1200px, Active Now sits in a column at the friends
 page's right, taking 30% of the page, from 360px to 420px, as on Discord's,
-and the list keeps to the left of it; in a narrower window it isn't shown.
+and the list keeps to the left of it; in a narrower window it isn't shown,
+except in one taller than wide and at least 900px wide, such as a monitor on
+its side, where the cards go over the list, side by side, while there are any.
 Its cards follow Discord's NowPlayingViewStore: friends in one server's voice
 channel share a card, then those in one game party (the
 activity's `party.id`), and every other friend has their own; two friends

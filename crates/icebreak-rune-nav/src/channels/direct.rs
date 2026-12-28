@@ -101,17 +101,6 @@ pub(super) fn navigation(w: &Window) -> El {
         )
 }
 
-/// A conversation's picture alone, `side` points square: a list that names
-/// many draws it without decoration or status.
-pub fn face_at(w: &Window, room: &ChatRoom, side: f32, ring: rune::Color) -> El {
-    if let Some(group) = &room.group_avatars {
-        return w
-            .icon(room.avatar.as_deref(), side, side / 2.)
-            .unwrap_or_else(|| group_avatar(w, group, side, ring));
-    }
-    avatar(w, room.avatar.as_deref(), &room.name, side, None, ring)
-}
-
 pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
     let ring = if open { w.look.active } else { w.look.sidebar };
     if let Some(group) = &room.group_avatars {

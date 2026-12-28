@@ -218,15 +218,10 @@ fn messages(w: &Window, room: &icebreak_model::chat::ChatRoom, mut conversation:
     if state.detached {
         conversation = conversation.child(detached_bar(w));
     }
-    // A phone asks over the whole window instead: a panel may have the page.
-    if let Some(url) = w.leaving.as_ref().filter(|_| !w.compact()) {
-        conversation.child(icebreak_rune_kit::link_tip::leaving(w, url))
-    } else {
-        conversation.child(super::actions::reply(
-            w,
-            icebreak_rune_composer::chrome::composer::view(w, room),
-        ))
-    }
+    conversation.child(super::actions::reply(
+        w,
+        icebreak_rune_composer::chrome::composer::view(w, room),
+    ))
 }
 
 fn detached_bar(w: &Window) -> El {

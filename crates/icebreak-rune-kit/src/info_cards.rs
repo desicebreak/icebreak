@@ -1,6 +1,7 @@
 //! Cards that open over the window at what was clicked: a role mentioned in
 //! a message (who Icebreak knows has it), and a mutual server a profile lists
-//! (what it is, and Go to server). Each closes on Escape or a click outside;
+//! (what it is, and Go to server), and an emoji or a sticker
+//! ([`crate::emoji_card`]). Each closes on Escape or a click outside;
 //! what they show is the core's.
 
 use icebreak_app_state::{Action, Navigation, OverlayAction};
@@ -58,9 +59,9 @@ impl WindowInfoCards for Window {
     }
 
     fn sync_info_cards(&mut self) -> bool {
+        let mut changed = crate::emoji_card::sync(self);
         let state = self.client.state();
         let ui = &mut self.areas.menus;
-        let mut changed = false;
         if state.role.is_none() && ui.role_at.take().is_some() {
             changed = true;
         }
@@ -101,10 +102,20 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
             w.areas.menus.server_card = None;
         }));
     }
+    if let Some(open) = &ui.emoji_card
+        && let Some(card) = crate::emoji_card::view(w, open)
+    {
+        out.push(layer("card/emoji", card, |w| {
+            w.areas.menus.emoji_card = None;
+        }));
+    }
 }
 
 /// Closes the card on Escape.
 pub fn escape(w: &mut Window) -> bool {
+    if w.areas.menus.emoji_card.take().is_some() {
+        return true;
+    }
     if w.areas.menus.server_card.take().is_some() {
         return true;
     }

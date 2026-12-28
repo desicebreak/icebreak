@@ -69,7 +69,19 @@ fn picture(w: &Window, item: &str, index: usize, file: &Attachment, width: f32, 
     }
     .radius(8.0)
     .label(file.description.as_deref().unwrap_or(&file.name));
-    if file.image {
+    if sticker {
+        let subject = icebreak_rune_kit::emoji_card::Subject::Sticker {
+            item: item.to_owned(),
+            index,
+        };
+        el = el
+            .key(format!("sticker/{item}/{index}"))
+            .role("button")
+            .focusable(true)
+            .on_press(move |w: &mut Window| {
+                icebreak_rune_kit::emoji_card::open(w, subject.clone());
+            });
+    } else if file.image {
         let item = item.to_owned();
         let place = icebreak_app_state::Ahead::Image {
             item: item.clone(),

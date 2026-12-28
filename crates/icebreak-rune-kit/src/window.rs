@@ -93,6 +93,8 @@ pub struct Window {
     pub profile_pictures: Weak<ProfileView>,
     /// The account's own profile whose pictures were asked for.
     pub own_pictures: Weak<icebreak_model::chat::Profile>,
+    /// The link whose question shows (`link_tip::leaving`), as the link says
+    /// it, so the question can warn about its text.
     pub leaving: Option<String>,
     pub menu: Option<String>,
     pub editing: Option<String>,

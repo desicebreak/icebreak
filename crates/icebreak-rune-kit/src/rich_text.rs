@@ -3,6 +3,7 @@
 //! turns each block into one text element, with its spans, links and the
 //! pictures that sit in its lines, and stacks the blocks.
 
+use icebreak_app_conversation::{custom_link, unicode_link};
 use icebreak_model::chat::CustomEmoji;
 use icebreak_text::{
     i18n::tr,
@@ -286,7 +287,17 @@ impl<'a> Line<'a> {
         }
         self.hidden = 0;
         match &inline.item {
-            Item::Text(words) => self.text.push_str(words),
+            Item::Text(words) => {
+                self.text.push_str(words);
+                // One in a link goes where the link does.
+                if inline.link.is_none() {
+                    for at in icebreak_model::emoji::found(words) {
+                        let id = unicode_link(&words[at.clone()]);
+                        self.links
+                            .push(Link::new(start + at.start..start + at.end, id));
+                    }
+                }
+            }
             Item::Code(code) => {
                 if self.ctx.extras
                     && let Some(colour) = model::swatch(code)
@@ -336,15 +347,20 @@ impl<'a> Line<'a> {
                             Some((emoji, img)) => {
                                 let side = self.side;
                                 let slot =
-                                    InlineBox::new(side + 2.0, side).align(InlineAlign::TextCenter);
+                                    InlineBox::new(side, side).align(InlineAlign::TextCenter);
                                 // Emoji side by side are at one place in the text.
                                 let boxes = self.boxes.iter().rev();
                                 let beside = boxes.take_while(|(at, ..)| *at == start).count();
                                 let item = self.ctx.item;
+                                let id = custom_link(&emoji.id);
                                 let child = el()
                                     .key(format!("inline-emoji/{item}/{start}/{beside}"))
-                                    .size(side + 2.0, side)
+                                    .size(side, side)
+                                    .role("button")
                                     .label(emoji.text.as_str())
+                                    .on_press(move |w: &mut Window| {
+                                        crate::markdown::follow(w, &id);
+                                    })
                                     .child(img.size(side, side));
                                 self.boxes.push((start, slot, child));
                                 return;

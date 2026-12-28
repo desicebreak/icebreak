@@ -96,33 +96,26 @@ pub fn voice_card(w: &Window, person: &str, popout: bool) -> Option<El> {
         },
         room.to_owned(),
     );
-    let mut card = col()
-        .key(format!("profile/voice/{person}"))
-        .w_full()
-        .gap(8.0)
-        .child(text(tr("In voice")).font(type_::SMALL).color(look.text))
-        .child(
-            row().gap(12.0).items_center().child(faces).child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .gap(4.0)
-                    .child(
-                        text(channel)
-                            .font(type_::HEADING)
-                            .color(look.text)
-                            .truncate(),
-                    )
-                    .child(
-                        text(i18n::fill(tr("in {}"), &[&server]))
-                            .font(type_::SMALL)
-                            .color(look.secondary)
-                            .truncate(),
-                    ),
+    let mut spot = row().w_full().gap(12.0).items_center().child(
+        col()
+            .grow(1.0)
+            .min_w(0.0)
+            .gap(2.0)
+            .child(
+                text(channel)
+                    .font(type_::HEADING)
+                    .color(look.text)
+                    .truncate(),
+            )
+            .child(
+                text(i18n::fill(tr("in {}"), &[&server]))
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .truncate(),
             ),
-        );
+    );
     if !listed.is_some_and(|listed| listed.join_locked) {
-        card = card.child(
+        spot = spot.child(
             icebreak_rune_kit::widgets::small_button(
                 look,
                 format!("profile/voice-go/{person}"),
@@ -140,7 +133,31 @@ pub fn voice_card(w: &Window, person: &str, popout: bool) -> Option<El> {
             .fill(if popout { look.raised } else { look.active }),
         );
     }
-    Some(card)
+    let there = listed.iter().flat_map(|listed| listed.people.iter());
+    let faces_of = there.take(4).filter_map(|face| face.avatar.as_deref());
+    Some(
+        w.loading(
+            col()
+                .key(format!("profile/voice/{person}"))
+                .w_full()
+                .gap(8.0)
+                .child(
+                    row()
+                        .w_full()
+                        .gap(8.0)
+                        .items_center()
+                        .child(
+                            text(tr("In voice"))
+                                .font(type_::SMALL)
+                                .color(look.text)
+                                .grow(1.0),
+                        )
+                        .child(faces),
+                )
+                .child(spot),
+            faces_of,
+        ),
+    )
 }
 
 /// An activity as its card lays it out: its heading, a title, up to two
@@ -205,7 +222,7 @@ fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) 
             "profile/watch",
             tr("Watch"),
             icebreak_rune_kit::widgets::Kind::Plain,
-            move |w| w.leaving = Some(url.clone()),
+            move |w| icebreak_rune_kit::link_tip::open(w, &url),
         ));
     }
     let rich = user.zip(activity.buttons.as_deref());
@@ -495,36 +512,31 @@ pub fn board_cards(
 }
 
 /// The wishlist's items, three to a row.
-pub fn wishlist_cards(w: &Window, items: &[WishlistItem]) -> Vec<El> {
+pub fn wishlist_cards(w: &Window, items: &[WishlistItem]) -> El {
     let look = &w.look;
-    items
-        .chunks(3)
-        .map(|chunk| {
-            let mut cards = row().w_full().gap(12.0);
-            for item in chunk {
-                cards = cards.child(
-                    col()
-                        .w(168.0)
-                        .padding(10.0)
-                        .gap(8.0)
-                        .radius(12.0)
-                        .fill(look.raised)
-                        .child(showcase(
-                            w,
-                            item.picture.as_deref(),
-                            &item.name,
-                            (148.0, 148.0),
-                            40.0,
-                        ))
-                        .child(
-                            text(&item.name)
-                                .font(type_::ROW)
-                                .color(look.text)
-                                .truncate(),
-                        ),
-                );
-            }
-            cards
-        })
-        .collect()
+    let mut cards = row().w_full().gap(12.0).flex_wrap();
+    for item in items {
+        cards = cards.child(
+            col()
+                .w(168.0)
+                .padding(10.0)
+                .gap(8.0)
+                .radius(12.0)
+                .fill(look.raised)
+                .child(showcase(
+                    w,
+                    item.picture.as_deref(),
+                    &item.name,
+                    (148.0, 148.0),
+                    40.0,
+                ))
+                .child(
+                    text(&item.name)
+                        .font(type_::ROW)
+                        .color(look.text)
+                        .truncate(),
+                ),
+        );
+    }
+    cards
 }

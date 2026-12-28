@@ -25,6 +25,41 @@ pub fn unicode_glyph(key: &str) -> Option<&'static str> {
     table::by_glyph(key).map(Emoji::glyph)
 }
 
+/// Where the Unicode emoji in `text` are, each whole: a flag's two letters,
+/// a family's people and a skin tone are one. A sign that is text unless its
+/// variation selector says otherwise, such as ©, counts only with it.
+pub fn found(text: &str) -> Vec<std::ops::Range<usize>> {
+    /// The most characters one emoji is made of.
+    const LONGEST: usize = 10;
+    let mut found = Vec::new();
+    if text.is_ascii() {
+        return found;
+    }
+    let mut from = 0;
+    while let Some(first) = text[from..].chars().next() {
+        let next = from + first.len_utf8();
+        let rest = &text[from..];
+        let drawn = matches!(first, '\u{231a}'..='\u{23ff}' | '\u{2600}'..='\u{27bf}' | '\u{2b1b}'..='\u{2b55}' | '\u{1f000}'..)
+            || text[next..].starts_with('\u{fe0f}');
+        let ends = rest.char_indices().skip(1).map(|(at, _)| at);
+        let ends = ends.chain([rest.len()]).take(LONGEST);
+        let end = drawn
+            .then(|| {
+                ends.filter(|&end| table::by_glyph(&rest[..end]).is_some())
+                    .last()
+            })
+            .flatten();
+        match end {
+            Some(end) => {
+                found.push(from..from + end);
+                from += end;
+            }
+            None => from = next,
+        }
+    }
+    found
+}
+
 /// The glyph of the Unicode emoji Discord names `name`.
 pub fn glyph_by_name(name: &str) -> Option<&'static str> {
     table::by_name(name).map(Emoji::glyph)

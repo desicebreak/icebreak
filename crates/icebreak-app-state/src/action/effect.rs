@@ -44,9 +44,9 @@ pub enum Effect {
     StopSpeaking,
     /// Open this web page in the browser.
     OpenPage(String),
-    /// Ask before opening this address outside Icebreak, as a masked link
-    /// does: a Rich Presence button's, which Discord's client opens as
-    /// untrusted.
+    /// Ask before opening this address outside Icebreak: a Rich Presence
+    /// button's, which Discord's client opens as untrusted, and which
+    /// nothing shows before the click.
     AskToOpen(String),
     /// Put this picture, a file as it was downloaded, on the clipboard.
     CopyPicture(Vec<u8>),

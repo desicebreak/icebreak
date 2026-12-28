@@ -49,7 +49,7 @@ fn message_component_cards_link_button_and_select_modal_work() {
                     beside: None,
                 },
                 CardRow::Buttons(vec![CardButton {
-                    label: "Docs".into(),
+                    label: "example.net".into(),
                     style: ButtonStyle::Link,
                     url: Some("https://example.org/bot".into()),
                     custom_id: None,
@@ -80,11 +80,11 @@ fn message_component_cards_link_button_and_select_modal_work() {
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 
-    // Link button asks before leaving.
+    // A link button whose label names another site asks before leaving.
     press(&mut runtime, &format!("comp/btn/{item}/0/1/0"));
     assert_eq!(
         runtime.state.leaving.as_deref(),
-        Some("https://example.org/bot")
+        Some("icebreak:leave-as/example.net/https://example.org/bot")
     );
     escape(&mut runtime);
     assert!(runtime.state.leaving.is_none());
