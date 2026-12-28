@@ -5,6 +5,8 @@
 use crate::message_quick::WindowMessageQuick;
 use icebreak_app_account::prelude::*;
 use icebreak_rune_composer::picker::WindowPicker2;
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use std::borrow::Cow;

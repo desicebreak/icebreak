@@ -4,6 +4,7 @@
 //! What else the backend brings, as messages and rooms, still shows at once.
 
 use icebreak_rune_kit::window::Window;
+#[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::toasts;
 use rune::Tx;
 
@@ -55,5 +56,8 @@ pub(super) fn standing(w: &Window) -> u64 {
     let bits = stands
         .iter()
         .fold(0, |bits, stands| bits << 1 | u64::from(*stands));
-    bits | (toasts::waiting(w) as u64) << 32
+    // Only plugins show toasts, and a phone has none.
+    #[cfg(feature = "plugins")]
+    let bits = bits | (toasts::waiting(w) as u64) << 32;
+    bits
 }
