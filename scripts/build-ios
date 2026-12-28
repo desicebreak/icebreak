@@ -52,11 +52,12 @@ if ! grep -q "WEBRTC_TAG: &str = \"$webrtc_tag\"" vendor/webrtc-sys-build/src/li
 fi
 
 # Rune's scripts come with the checkout Cargo already has, so they are the
-# pinned revision's.
+# pinned revision's. The `rune` crate itself is vendored (vendor/rune), so any
+# other of its crates says where that is.
 rune=$(cargo metadata --locked --format-version 1 | python3 -I -c '
 import json, pathlib, sys
 for package in json.load(sys.stdin)["packages"]:
-    if package["name"] == "rune" and "anomalyco/rune" in (package["source"] or ""):
+    if package["name"] == "rune-core" and "anomalyco/rune" in (package["source"] or ""):
         print(pathlib.Path(package["manifest_path"]).parents[2])
         break
 ')
@@ -92,7 +93,7 @@ for target in "${targets[@]}"; do
   if [ -n "$ipa" ] && [ "$target" = device ]; then
     package=(--ipa-out "dist/ios/Icebreak-$version-ios-arm64.ipa")
   fi
-  "$rune/scripts/ios-app" --package icebreak-mobile --bin icebreak-ios --name Icebreak \
+  "$rune/scripts/ios-app" --manifest-path "$PWD/Cargo.toml" --package icebreak-mobile --bin icebreak-ios --name Icebreak \
     --binary "$target_dir/$triple/$profile/icebreak-ios" --target "$target" \
     --info-plist "$work/Info.plist" --icon assets/icons/app/icebreak-ios.png \
     --deployment-target "$minimum_os" --out "dist/ios/$target" ${package[@]+"${package[@]}"}

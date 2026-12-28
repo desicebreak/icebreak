@@ -9,7 +9,7 @@ pkgs.stdenv.mkDerivation {
     sha256 = "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433";
   };
   buildInputs = [ pkgs.libva ];
-  patches = [ ./vaapi-bitrate-without-idr.patch ];
+  patches = [ ./vaapi-bitrate-without-idr.patch ./vaapi-map-buffer-weak.patch ];
   nativeBuildInputs = [ pkgs.nasm pkgs.pkg-config ];
   enableParallelBuilding = true;
   dontDisableStatic = true;

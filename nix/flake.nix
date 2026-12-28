@@ -28,7 +28,7 @@
           '';
         in pkgs.mkShell {
           nativeBuildInputs = with pkgs; [
-            rustup cargo-xwin cmake ninja protobuf python3 curl jq zip
+            rustup cargo-xwin cmake ninja protobuf python3 curl jq zip unzip
             llvmPackages.clang llvmPackages.lld llvmPackages.llvm llvmPackages.libclang
             nasm
           ] ++ pkgs.lib.optionals (arch == "x64") [ pkgs.wineWow64Packages.stable pkgs.xvfb-run ];
@@ -100,7 +100,7 @@
             };
         in pkgs.mkShell ({
           nativeBuildInputs = (with pkgs; [
-            rustup cmake ninja protobuf python3 curl jq pkg-config
+            rustup cmake ninja protobuf python3 curl jq unzip pkg-config
             llvmPackages.clang llvmPackages.libclang
             # Assembles x264's x86-64 code (vendor/x264-src) for the x86_64 target.
             nasm

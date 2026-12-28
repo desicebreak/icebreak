@@ -193,6 +193,11 @@ jobs:
 
       - run: scripts/set-version "$VERSION"
 
+      # As in the Linux job: packaging gives cargo metadata 30 seconds, which a
+      # fresh VM can spend fetching.
+      - name: Fetch the toolchain and crates
+        run: nix develop path:./nix#${{ matrix.shell }} --command cargo fetch --locked
+
       # Cross-compiled with the MSVC CRT and Windows SDK cargo-xwin downloads.
       - name: Build the ZIP
         run: nix develop path:./nix#${{ matrix.shell }} --command scripts/build-windows discord --no-installer
@@ -231,7 +236,8 @@ jobs:
     needs: version
     # The pool runs one macOS VM at a time.
     runs-on: [self-hosted, macOS, X64, ci-icebreak-macos-x64]
-    timeout-minutes: 150
+    # Two release builds in a row, each about two hours.
+    timeout-minutes: 330
     permissions:
       contents: write
     env:

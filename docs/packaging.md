@@ -42,8 +42,10 @@ Mesa or NVIDIA's, load into it: a driver needs the glibc it was built for, and
 NVIDIA's must match the kernel module, so neither can come in the AppImage.
 The AppDir bundles libvpx, dav1d, libyuv and its JPEG dependency alongside
 the binary. FFmpeg is statically linked. The host supplies GLib, PulseAudio,
-ALSA, PipeWire and libva, including libva-drm. EGL, Vulkan, Wayland and X11
-are loaded at runtime.
+ALSA, PipeWire and libva, including libva-drm; FFmpeg's one call newer than
+Ubuntu 24.04's libva is a weak reference
+(`nix/vaapi-map-buffer-weak.patch`). EGL, Vulkan, Wayland and X11 are loaded
+at runtime.
 
 The derivation fails if the binary links anything else, or asks for a glibc
 newer than 2.39 or a libstdc++ newer than GCC 14's. That covers Ubuntu 24.04,
@@ -246,8 +248,8 @@ are:
 | --- | --- | --- |
 | `version` | self-hosted Linux | the version, and the draft pre-release the others upload to; deletes the drafts of earlier cancelled runs |
 | `linux-x86_64` | self-hosted Linux, Nix | `scripts/build-appimage`: the x86_64 AppImage and its `.zsync`, the source snapshot; `scripts/package-arch`: the Arch package, in an `archlinux:base-devel` container. The AppImage is started with `--smoke-test` in an Ubuntu 24.04 container, which has the GLib and PulseAudio libraries the NixOS guest lacks and the glibc the AppImage is built for |
-| `windows` (x64, ARM64) | self-hosted Linux, Nix | `scripts/build-windows` in the x64 and ARM64 Windows shells, with cargo-xwin's MSVC files downloaded each time: the ZIPs. The x64 ZIP is started with `--smoke-test` under Wine (`scripts/smoke-windows-wine`), then Inno Setup under Wine makes the x64 Setup EXE from it (`--installer-from-zip`), which is installed in a Wine prefix and its `icebreak.exe` started |
-| `macos` | self-hosted macOS (an Intel VM) | `packaging/macos/package.sh` ([macOS app](#macos-app)) |
+| `windows` (x64, ARM64) | self-hosted Linux, Nix | `scripts/build-windows` in the x64 and ARM64 Windows shells, with cargo-xwin's MSVC files downloaded each time: the ZIPs. The crates are fetched first, as packaging gives `cargo metadata` 30 seconds. The x64 ZIP is started with `--smoke-test` under Wine (`scripts/smoke-windows-wine`), then Inno Setup under Wine makes the x64 Setup EXE from it (`--installer-from-zip`), which is installed in a Wine prefix and its `icebreak.exe` started |
+| `macos` | self-hosted macOS (an Intel VM) | `packaging/macos/package.sh` ([macOS app](#macos-app)); two release builds in a row, about four hours |
 | `phones` | both (`.github/workflows/phones.yml`) | the arm64 APK and the IPA ([Android and iOS](#android-and-ios)) |
 | `release` | self-hosted Linux | `scripts/ci-publish-nightly`: publishes what built |
 
