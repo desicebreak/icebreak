@@ -174,8 +174,8 @@ impl Connection {
             ?codec,
             server = %identity.server_id,
             group = identity.group,
-            experiments = experiments.0,
-            bandwidth_estimation = experiments.1,
+            experiments = %experiments.0,
+            bandwidth_estimation = %experiments.1,
             "connected to a Discord voice server"
         );
         let priority = if call_media {

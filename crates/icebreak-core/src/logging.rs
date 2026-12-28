@@ -1,6 +1,8 @@
+mod console;
+
 use std::{
     fs::File,
-    io::{self, IsTerminal, Read, Seek, SeekFrom, Write},
+    io::{self, BufRead, BufReader, IsTerminal, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     process::{ChildStderr, Command, Stdio},
     sync::{Mutex, OnceLock},
@@ -27,7 +29,8 @@ pub fn init_to_stderr() {
         .try_init();
 }
 
-/// Each desktop start appends to the log file and mirrors it to the console.
+/// Each desktop start appends to the log file and mirrors it to the console,
+/// in colour where that's a terminal.
 /// Info unless a level was saved or `ICEBREAK_LOG` asks for another, on every
 /// channel: a bug report should come with a log.
 pub fn init_desktop(root: &Path, console: bool, level: Option<LogLevel>) {
@@ -36,6 +39,7 @@ pub fn init_desktop(root: &Path, console: bool, level: Option<LogLevel>) {
         level,
         root: root.to_owned(),
         console,
+        colours: console::colours(),
         file: None,
     };
     let error = desktop.open().err();
@@ -73,6 +77,8 @@ struct DesktopLog {
     level: Option<LogLevel>,
     root: PathBuf,
     console: bool,
+    /// The console shows colours.
+    colours: bool,
     file: Option<LogFile>,
 }
 
@@ -93,7 +99,12 @@ impl DesktopLog {
         }
         if self.console || self.file.is_none() {
             let mut stdout = io::stdout().lock();
-            stdout.write_all(bytes)?;
+            if self.colours {
+                let painted = console::paint(&String::from_utf8_lossy(bytes));
+                stdout.write_all(painted.as_bytes())?;
+            } else {
+                stdout.write_all(bytes)?;
+            }
             stdout.flush()?;
         }
         Ok(())
@@ -275,16 +286,30 @@ pub fn configure_worker(command: &mut Command) {
 }
 
 /// Drain stderr even with logging off, so a worker cannot block on its output.
-pub fn forward_worker_stderr(mut stderr: ChildStderr) -> io::Result<()> {
+/// What graphics libraries say each time they load is left out, unless
+/// `ICEBREAK_LOG` asks for more than the usual.
+pub fn forward_worker_stderr(stderr: ChildStderr) -> io::Result<()> {
     std::thread::Builder::new()
         .name("icebreak-stream-stderr".into())
         .spawn(move || {
-            let mut buffer = [0; 4096];
-            while let Ok(read @ 1..) = stderr.read(&mut buffer) {
-                let _ = LogWriter.write_all(&buffer[..read]);
+            let mut stderr = BufReader::new(stderr);
+            let mut line = Vec::new();
+            // Whole lines, but of one that never ends no more than this at once.
+            while let Ok(1..) = (&mut stderr).take(WORKER_LINE).read_until(b'\n', &mut line) {
+                if !console::chatter(&line) || asked_for_more() {
+                    let _ = LogWriter.write_all(&line);
+                }
+                line.clear();
             }
         })?;
     Ok(())
+}
+
+/// Whether the log follows an `ICEBREAK_LOG` beyond the levels one can choose.
+fn asked_for_more() -> bool {
+    DESKTOP_LOG
+        .get()
+        .is_some_and(|desktop| desktop.lock().is_ok_and(|desktop| desktop.level.is_none()))
 }
 
 /// Read a bounded snapshot when the viewer opens or refreshes.
@@ -334,6 +359,7 @@ const LOG_NAME: &str = "icebreak.log";
 const LOG_FILE_SIZE: u64 = 4 << 20;
 const LOG_LINE_LIMIT: usize = 2_000;
 const LOG_VIEW_SIZE: u64 = 32 << 10;
+const WORKER_LINE: u64 = 64 << 10;
 
 // Dependency debug logs can contain tokens or message content. Keep them off.
 // `ICEBREAK_LOG=debug` shows Icebreak's own, such as what Go Live's servers say.
@@ -448,6 +474,7 @@ mod tests {
             level: Some(LogLevel::Off),
             root: folder.path().into(),
             console: true,
+            colours: true,
             file: None,
         };
         desktop.open().unwrap();

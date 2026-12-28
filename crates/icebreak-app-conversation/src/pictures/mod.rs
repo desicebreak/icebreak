@@ -183,7 +183,7 @@ impl PicturesActions for Application {
                 .filter(|url| !url.is_empty() && self.emoji_prefetched.insert(url.clone()))
                 .collect();
             if !urls.is_empty() {
-                tracing::info!(pictures = urls.len(), "prefetching custom emoji pictures");
+                tracing::debug!(pictures = urls.len(), "prefetching custom emoji pictures");
             }
             self.warm_pictures(urls)
         }

@@ -125,7 +125,7 @@ impl Watch {
                         return Ok(());
                     }
                     backoff.succeed();
-                    tracing::info!("Following Spotify's player");
+                    tracing::debug!("Following Spotify's player");
                 }
                 () = tokio::time::sleep_until(devices_due.unwrap_or_else(Instant::now)), if devices_due.is_some() => {
                     devices_due = None;

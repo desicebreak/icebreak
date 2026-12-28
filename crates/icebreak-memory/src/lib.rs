@@ -4,14 +4,17 @@
 //! low-memory notification and the video memory budget on Windows
 //! ([`watch`]), and the warnings the window receives ([`warn`]). Nothing here
 //! wakes while there's enough, but once after many pictures were decoded, to
-//! give back what that left ([`used`]). While short, one thread gives the allocator's
+//! give back what that left ([`used`]), and once nobody has used the app for a
+//! while ([`in_use`]). While short, one thread gives the allocator's
 //! free pages back once and then looks now and then whether it can stop. What
 //! else is given back is up to whoever asks to be told ([`on_short`]). See
 //! docs/memory.md.
 
 mod heap;
 mod leftovers;
+mod mapped;
 mod policy;
+mod rest;
 mod rows;
 mod watch;
 
@@ -20,8 +23,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub use leftovers::{in_use, used};
+pub use leftovers::used;
 use policy::{Look, Policy};
+pub use rest::{give_back, in_use};
 pub use rows::{Words, rows};
 
 /// How long those told have to let go before the heap is given back.
@@ -118,11 +122,11 @@ pub fn warn(source: Source) {
     };
     // Its own thread: whoever warned may be the window's.
     let settle = move || {
-        tracing::info!(?source, free_percent = free_percent(), "memory is short");
+        let free_then = free_percent();
         for tell in &listeners {
             tell();
         }
-        settle();
+        settle(source, free_then);
     };
     if let Err(error) = std::thread::Builder::new()
         .name("icebreak-memory".to_owned())
@@ -133,7 +137,7 @@ pub fn warn(source: Source) {
 }
 
 /// Gives the heap back, then waits until memory is no longer short.
-fn settle() {
+fn settle(source: Source, free_then: Option<u64>) {
     std::thread::sleep(HEAP_AFTER);
     gave(Given {
         heap_bytes: heap::release(),
@@ -141,11 +145,13 @@ fn settle() {
     });
     let given = status().given;
     tracing::info!(
+        ?source,
+        free_percent = free_then,
         pictures = given.pictures,
         picture_bytes = given.picture_bytes,
         preview_bytes = given.preview_bytes,
         heap_bytes = given.heap_bytes,
-        "gave memory back"
+        "memory is short; gave some back"
     );
     loop {
         let free = free_percent();
@@ -153,7 +159,7 @@ fn settle() {
         match look {
             Look::Wait(wait) => std::thread::sleep(wait),
             Look::Left(after) => {
-                tracing::info!(
+                tracing::debug!(
                     after_s = after.as_secs(),
                     free_percent = free,
                     "memory is no longer short"

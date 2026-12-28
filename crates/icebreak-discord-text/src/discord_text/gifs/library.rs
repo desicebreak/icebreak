@@ -149,6 +149,10 @@ pub(super) async fn keep_favorites(
         .for_each_concurrent(workers, |url| library.fetch(url, room))
         .await;
     let ahead = library.fetched();
+    // Those skipped are skipped at each start.
+    if ahead.fetched + ahead.gone + ahead.failed + ahead.rate_limited == 0 {
+        return;
+    }
     tracing::info!(
         favorites,
         already_kept = ahead.already_kept,

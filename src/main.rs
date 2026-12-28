@@ -61,11 +61,30 @@ fn fix_mmap_threshold() {
     }
 }
 
+/// Leaves out Mesa's Vulkan driver for Mali, a phone's GPU no x86 computer
+/// has: loading it only prints errors about not finding one. The environment's
+/// own setting wins.
+///
+/// # Safety
+///
+/// Changes the environment, so no other thread may be running.
+unsafe fn skip_mali_driver() {
+    const DISABLE: &str = "VK_LOADER_DRIVERS_DISABLE";
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) && std::env::var_os(DISABLE).is_none()
+    {
+        // SAFETY: the caller promises nothing else runs yet.
+        unsafe { std::env::set_var(DISABLE, "*panfrost*") };
+    }
+}
+
 fn main() -> Result<()> {
     icebreak_app_state::startup::began();
     fix_mmap_threshold();
     // SAFETY: this runs first in main, before Icebreak starts any other thread.
-    unsafe { icebreak_core::legacy::adopt_environment() };
+    unsafe {
+        icebreak_core::legacy::adopt_environment();
+        skip_mali_driver();
+    }
     // A stream worker starts nothing else: no UI, runtime or TLS.
     #[cfg(feature = "discord")]
     if std::env::args().nth(1).as_deref() == Some(stream_worker::ARGUMENT) {

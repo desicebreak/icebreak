@@ -66,7 +66,7 @@ mod linux {
             open_x11().map(|(connection, root)| Source::X11(Box::new(connection), root))
         };
         let source = source.unwrap_or(Source::None);
-        tracing::info!(
+        tracing::debug!(
             source = match &source {
                 Source::Wayland(_) => "ext-idle-notify-v1",
                 Source::X11(..) => "the X11 screensaver extension",

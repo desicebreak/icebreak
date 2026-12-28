@@ -176,7 +176,7 @@ pub(crate) async fn run(
         // saved here that won't open says why, whatever the window signs in
         // with.
         Err(error) if !signs_in_window && !saved => {
-            tracing::info!(error = format!("{error:#}"), "Matrix isn't signed in");
+            tracing::debug!(error = format!("{error:#}"), "Matrix isn't signed in");
             return;
         }
         Err(error) => {

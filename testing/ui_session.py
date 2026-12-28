@@ -535,7 +535,7 @@ def perform(command):
         time.sleep(.8)
     elif verb == 'window':
         if rest not in ('close', 'open', 'destroy', 'create', 'hide', 'show', 'trim', 'stats',
-                        'memory short', 'memory pictures', 'memory previews', 'memory status'):
+                        'memory short', 'memory pictures', 'memory previews', 'memory rest', 'memory status'):
             raise ValueError(f'unknown window command {rest!r}')
         with window_control.open('a') as window:
             window.write(f'{rest}\n')

@@ -66,7 +66,7 @@ quiet it needs, up to 80 seconds, so that it doesn't flap.
 
 ## With enough of it
 
-Four things keep the app small without memory being short:
+Five things keep the app small without memory being short:
 
 - **The pickers' pictures are held packed.** A desktop holds every custom
   emoji, sticker and favourite GIF's first frame so that nothing is seen
@@ -97,17 +97,27 @@ Four things keep the app small without memory being short:
   allocates meanwhile waits, 2 to 30 ms by how large the heap is, so it goes
   back only while nobody would notice (`icebreak_memory::in_use`): the window
   isn't focused, or the computer hasn't been used for 15 seconds, and there's
-  no call. The log says "gave back what decoding left".
+  no call.
+- **Nobody using it, it rests.** Once nobody has used the app for ten seconds,
+  by the same measure, the free heap goes back however little was decoded,
+  and on Linux so do the mapped pages of the program and its libraries
+  (`crates/icebreak-memory/src/{rest,mapped}.rs`), most of its resident
+  memory with a GPU's driver loaded. They stay in the system's file cache, so
+  what runs next is mapped again without a read. Only pages nothing wrote to
+  go, which excludes code a driver patched. Pictures, previews and rooms
+  stay: coming back waits for none of them.
 
 ## Seeing it
 
-The log says when memory turns short, what was given back and when it's over,
-once each. Voice details' [Stream tab and "Copy diagnostics"](client/calls.md)
+The log says once, each time memory turns short, what said so and what was
+given back. `ICEBREAK_LOG=icebreak_memory` adds when it's over, and what goes
+back otherwise. Voice details' [Stream tab and "Copy diagnostics"](client/calls.md)
 have the same.
 
 To force it, set `ICEBREAK_TEST_MEMORY_SHORT` to a number of seconds: the app
 then ignores what the system says and acts as warned after that long. Any
 other value only ignores the system. Under the test display,
 `scripts/ui-session do 'window memory short'` does the same at once,
-`window memory pictures` and `window memory previews` run one release each,
+`window memory pictures`, `window memory previews` and `window memory rest`
+run one release each,
 and `window memory status` logs the state.

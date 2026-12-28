@@ -187,7 +187,7 @@ impl Connection {
         else {
             return Err(lost);
         };
-        tracing::info!(error = %lost, "resuming the Discord gateway session");
+        tracing::debug!(error = %lost, "resuming the Discord gateway session");
         let url = format!("{}{QUERY}", resume_url.trim_end_matches('/'));
         loop {
             if self.resumes >= RESUME_TRIES {

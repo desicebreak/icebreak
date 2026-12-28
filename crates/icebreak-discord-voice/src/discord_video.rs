@@ -56,7 +56,7 @@ pub(crate) async fn decodes() -> Vec<Codec> {
     match tokio::time::timeout(GPU_WAIT, asked()).await {
         Ok(Ok(decodes)) => decodes,
         _ => {
-            tracing::info!("the GPU hasn't said what it decodes yet");
+            tracing::debug!("the GPU hasn't said what it decodes yet");
             icebreak_discord_voice_net::voice::default_decodes()
         }
     }

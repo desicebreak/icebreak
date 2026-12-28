@@ -35,6 +35,7 @@ impl WindowControl for Window {
             Command::Memory(what) => match what.as_str() {
                 "short" => icebreak_memory::warn(icebreak_memory::Source::Test),
                 "pictures" => self.let_go_of_pictures(),
+                "rest" => icebreak_memory::give_back(),
                 "previews" => self.dispatch(Action::ReleasePreviews),
                 "status" => {
                     let status = icebreak_memory::status();

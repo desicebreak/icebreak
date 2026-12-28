@@ -4,7 +4,7 @@
 //! after someone has looked through them.
 
 use std::{
-    sync::{Condvar, Mutex, PoisonError},
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -52,34 +52,18 @@ fn leftovers() -> std::sync::MutexGuard<'static, Leftovers> {
     LEFTOVERS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether someone is using the app, who would notice a wait.
-static IN_USE: Mutex<bool> = Mutex::new(false);
-static UNUSED: Condvar = Condvar::new();
-
-/// Someone is using the app, or no longer is. Meanwhile what decoding left
-/// stays: a thread that allocates as the heap goes back waits until it's done,
-/// 20 ms and more with a large heap.
-pub fn in_use(now: bool) {
-    let mut in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
-    if std::mem::replace(&mut *in_use, now) && !now {
-        UNUSED.notify_all();
+/// Tells those who hold what nothing draws to let go of it, and gives them
+/// time to.
+pub(crate) fn let_go() {
+    let listeners = crate::state().quiet.clone();
+    for tell in &listeners {
+        tell();
     }
-}
-
-/// Waits while someone is using the app, and says whether anyone was.
-fn waited_for_use() -> bool {
-    let in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
-    let waited = *in_use;
-    drop(
-        UNUSED
-            .wait_while(in_use, |in_use| *in_use)
-            .unwrap_or_else(PoisonError::into_inner),
-    );
-    waited
+    std::thread::sleep(LET_GO);
 }
 
 /// A `width` by `height` picture was decoded, or unpacked. After enough of them,
-/// once no more come and nobody is using the app ([`in_use`]), the free heap
+/// once no more come and nobody is using the app ([`crate::in_use`]), the free heap
 /// goes back to the system, on a thread of its own.
 pub fn used(width: u32, height: u32) {
     let bytes = width as usize * height as usize * 4;
@@ -91,20 +75,16 @@ pub fn used(width: u32, height: u32) {
             let left = leftovers().left(Instant::now());
             if let Some(left) = left {
                 std::thread::sleep(left);
-            } else if !waited_for_use() {
+            } else if !crate::rest::waited_for_use() {
                 break;
             }
         }
         *leftovers() = Leftovers::default();
-        let listeners = crate::state().quiet.clone();
-        for tell in &listeners {
-            tell();
-        }
-        std::thread::sleep(LET_GO);
+        let_go();
         let started = Instant::now();
         let heap_bytes = crate::heap::release();
         let took_us = started.elapsed().as_micros() as u64;
-        tracing::info!(heap_bytes, took_us, "gave back what decoding left");
+        tracing::debug!(heap_bytes, took_us, "gave back what decoding left");
     };
     if let Err(error) = std::thread::Builder::new()
         .name("icebreak-memory".to_owned())
@@ -135,18 +115,5 @@ mod tests {
         assert_eq!(leftovers.left(after(5_000)), None);
         leftovers = Leftovers::default();
         assert!(!leftovers.used(WORTH / 2, after(6_000)));
-    }
-
-    #[test]
-    fn it_waits_while_someone_is_using_the_app() {
-        assert!(!waited_for_use());
-        in_use(true);
-        let waiting = std::thread::spawn(waited_for_use);
-        std::thread::sleep(Duration::from_millis(50));
-        in_use(true);
-        assert!(!waiting.is_finished());
-        in_use(false);
-        assert!(waiting.join().unwrap());
-        assert!(!waited_for_use());
     }
 }

@@ -99,7 +99,7 @@ pub fn engines(window: Option<&RenderNode>, window_formats: &[(u32, u64)]) -> Ve
             && !window_integrated
             && !vulkan::integrated(&node).is_ok_and(|integrated| !integrated)
         {
-            tracing::info!(
+            tracing::debug!(
                 gpu = node.label(),
                 "can't read the memory of the window's GPU"
             );

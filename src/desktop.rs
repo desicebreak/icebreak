@@ -99,7 +99,7 @@ pub fn release_memory() {
             SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
         }
     }
-    tracing::info!("memory released");
+    tracing::debug!("memory released");
 }
 
 /// Whether Update and restart is offered for `release`, and the line under it:
