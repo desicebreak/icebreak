@@ -38,7 +38,7 @@ pub fn field(w: &Window, key: &str, submit: fn(&mut Window, &mut Tx)) -> El {
             text_input(edit, type_::MENU)
                 .key(key)
                 .label(tr("Frame rate"))
-                .placeholder(format!("1–{}", StreamQuality::MOST_FPS), look.faint)
+                .placeholder("120", look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
                 .grow(1.0)

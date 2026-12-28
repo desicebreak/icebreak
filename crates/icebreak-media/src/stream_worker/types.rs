@@ -168,22 +168,23 @@ pub enum Source {
 
 /// Whether the system's dialog, the screen sharing portal, picks the screen or
 /// window to share, rather than Icebreak listing them: in a Wayland session.
-/// libwebrtc captures through the portal only there, and through X11 in any
-/// other Linux session, as it decides by the same variables; its X11
-/// capturers list what there is, as Windows' do. XFCE, for one, has no
-/// screen sharing portal on X11.
+/// In any other Linux session X11 lists what there is and captures it: XFCE,
+/// for one, has no screen sharing portal on X11.
 pub fn portal_picks() -> bool {
     cfg!(target_os = "linux")
         && wayland_session(
             std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
-            std::env::var_os("WAYLAND_DISPLAY").is_some(),
+            std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty()),
         )
 }
 
 /// Whether a session of this `kind`, in `XDG_SESSION_TYPE`, with a Wayland
-/// display named or not, is one libwebrtc captures through the portal in.
+/// display named or not, is a Wayland one. A compositor started from a
+/// console or by some login managers leaves the kind unset or `tty`; only
+/// `x11` says the display named isn't the session's own. Taken for X11, such
+/// a session would share Xwayland's screen, which is black.
 pub(super) fn wayland_session(kind: Option<&str>, wayland_display: bool) -> bool {
-    kind.is_some_and(|kind| kind.starts_with("wayland")) && wayland_display
+    wayland_display && kind != Some("x11")
 }
 
 /// A screen, window or camera [`shareable`] lists.

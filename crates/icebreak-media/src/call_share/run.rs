@@ -9,10 +9,13 @@ use icebreak_media_hw::{
     frame::{DmabufBuffer, DmabufFrame, Hold, Orientation, Shared},
     linux::screencast::{MemoryFrame, Offer, Picked, Picture, Portal, SHOWN, Stream},
 };
-use icebreak_model::picture::fit;
+use icebreak_model::{picture::fit, voice::Resolution};
 
 use super::*;
-use crate::screen_pick;
+use crate::{
+    screen_pick,
+    stream_worker::{picture_wait, share_fps},
+};
 
 /// The longest a still screen goes without a frame sent: PipeWire sends
 /// none while nothing on it changes.
@@ -133,7 +136,8 @@ impl Share {
         let mut due = Instant::now();
         let mut switching: Option<channel::Receiver<screen_pick::Choice>> = None;
         loop {
-            let quality = lock(&control.quality).expect("a quality from the start");
+            let mut quality = lock(&control.quality).expect("a quality from the start");
+            quality.fps = share_fps(quality.fps);
             if !next_frame(&mut due, quality.fps, &control.stop) {
                 return Ok(());
             }
@@ -176,7 +180,7 @@ impl Share {
             if let Some(ended) = capture.ended() {
                 bail!(ended);
             }
-            let picture = capture.take(crate::stream_worker::picture_wait(quality.fps));
+            let picture = capture.take(picture_wait(quality.fps));
             let fresh = picture.is_some();
             if let Some(picture) = picture {
                 self.keep(picture);
@@ -184,7 +188,7 @@ impl Share {
             let Some(source) = self.last.as_ref().map(Last::size) else {
                 continue;
             };
-            let sent = fit(source.0, source.1, quality.bounds);
+            let sent = Resolution::fit(source.0, source.1, quality.bounds);
             if told != Some((sent, source)) {
                 let _ = events.send(Event::Size { sent, source });
                 told = Some((sent, source));

@@ -112,11 +112,11 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   does with the pointer on Audio or that checkbox, a source picked, or
   Escape, which closes the menu only after. The audio's list scrolls where many
   windows are open. Source shows the selected screen's dimensions once known.
-  Presets above its height are disabled. A saved preset above that height
+  Presets of more lines than it has are disabled. A saved one of more
   falls back to Source for the current stream. To share text, choose
   Source and set Frame rate to 5 fps. This keeps the original resolution
   up to 4K while sending fewer frames. Under the presets a field takes any
-  other frame rate from 1 to 120, as it's typed; in a live stream's Stream
+  other frame rate, as it's typed; in a live stream's Stream
   Quality, with Enter (`frame_rate.rs` of the kit).
   Bitrate (Lean, Balanced or Sharp) is the most a Discord stream may take
   ([Go Live](../discord/go-live.md)); a stream already live keeps its own.

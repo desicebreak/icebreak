@@ -3,7 +3,7 @@
 //! quality alone from its picture in the corner. They are menus as a right
 //! click's are, `menu/choose.rs` of `icebreak-rune-people` carrying them out.
 
-use icebreak_model::voice::{Resolution, SharePhase, State, StreamAudio, StreamQuality};
+use icebreak_model::voice::{SharePhase, State, StreamAudio, StreamQuality};
 use icebreak_rune_kit::{
     icons,
     ui::{
@@ -126,10 +126,7 @@ fn quality_rows(voice: &State) -> Vec<Row> {
     });
     rows.push(heading(tr("Resolution"), true));
     for (resolution, label) in RESOLUTIONS {
-        let supported = resolution == Resolution::Source
-            || sharing
-                .source_size
-                .is_none_or(|(_, height)| resolution.bounds().1 <= height);
+        let supported = resolution.suits(sharing.source_size);
         let on = resolution == sharing.resolution;
         // A window can shrink below the limit chosen, and grow back.
         if supported || on {

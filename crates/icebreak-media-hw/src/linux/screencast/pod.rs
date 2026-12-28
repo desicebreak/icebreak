@@ -163,7 +163,10 @@ pub(crate) fn enum_format(fourcc: u32, modifiers: Option<&[u64]>) -> Option<Valu
             ChoiceEnum::Range {
                 default: Fraction { num: 60, denom: 1 },
                 min: Fraction { num: 0, denom: 1 },
-                max: Fraction { num: 360, denom: 1 },
+                max: Fraction {
+                    num: 1000,
+                    denom: 1,
+                },
             },
         ))),
     ));

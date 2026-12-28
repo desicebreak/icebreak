@@ -18,16 +18,15 @@ fn stream_start_retries_until_the_decoder_outputs_a_picture() {
     ));
 }
 
-/// A plugin's share at 90 or 120 frames a second runs at that rate, not
-/// at the 60 Icebreak's menu stops at; what the encoder can't take is
-/// brought into 1 to 120.
+/// A share runs at the rate asked, not at the 60 Icebreak's menu stops at;
+/// one beyond any screen's doesn't spin.
 #[test]
-fn a_share_keeps_the_frame_rate_asked_up_to_the_encoders_most() {
-    for fps in [1, 5, 15, 30, 60, 90, 120] {
+fn a_share_keeps_the_frame_rate_asked() {
+    for fps in [1, 5, 15, 30, 60, 90, 144, 240, 500] {
         assert_eq!(share_fps(fps), fps);
     }
     assert_eq!(share_fps(0), 1);
-    assert_eq!(share_fps(144), MOST_FPS);
+    assert_eq!(share_fps(u32::MAX), FASTEST);
 }
 
 /// A worker that dies without a [`Report::Ended`] logs a warning with
@@ -155,6 +154,20 @@ fn fits_frames_with_even_sizes() {
     assert_eq!(fit(1920, 1080, (1280, 720)), (1280, 720));
     assert_eq!(fit(3440, 1440, (1280, 720)), (1280, 534));
     assert_eq!(fit(801, 601, (1280, 720)), (800, 600), "never larger");
+}
+
+/// An ultrawide or upright screen keeps its own size at its number of lines.
+#[test]
+fn a_share_keeps_to_its_resolutions_lines() {
+    let sent = |width, height, at: Resolution| Resolution::fit(width, height, at.bounds());
+    assert_eq!(sent(3440, 1440, Resolution::P1440), (3440, 1440));
+    assert_eq!(sent(1440, 2560, Resolution::P1440), (1440, 2560));
+    assert_eq!(sent(1080, 1920, Resolution::P720), (720, 1280));
+    assert_eq!(sent(1920, 1080, Resolution::P720), (1280, 720));
+    assert_eq!(sent(5120, 1440, Resolution::P1440), (3840, 1080), "4K wide");
+    assert!(!Resolution::P1440.suits(Some((1080, 1920))));
+    assert!(Resolution::P1080.suits(Some((1080, 1920))));
+    assert!(Resolution::Source.suits(Some((640, 360))));
 }
 
 #[test]

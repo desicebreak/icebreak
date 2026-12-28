@@ -156,16 +156,18 @@ fn shares_a_camera_until_stopped() {
     assert_eq!(reports.recv().unwrap(), Report::Ended { error: None });
 }
 
-/// The portal picks where libwebrtc captures through it: in a Wayland
-/// session, and not on X11, as on XFCE, nor where no Wayland display is
-/// named, where libwebrtc captures through X11.
+/// The portal picks in a Wayland session, also one started from a console,
+/// whose kind is unset or `tty`; not on X11, as on XFCE, nor where no Wayland
+/// display is named.
 #[test]
 fn the_portal_picks_only_in_a_wayland_session() {
     assert!(wayland_session(Some("wayland"), true));
+    assert!(wayland_session(None, true));
+    assert!(wayland_session(Some("tty"), true));
     assert!(!wayland_session(Some("x11"), false));
     assert!(!wayland_session(Some("x11"), true));
     assert!(!wayland_session(Some("tty"), false));
-    assert!(!wayland_session(None, true));
+    assert!(!wayland_session(None, false));
     assert!(!wayland_session(Some("wayland"), false));
 }
 

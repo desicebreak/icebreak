@@ -197,10 +197,7 @@ impl Share {
     }
 
     pub fn supports(&self, resolution: Resolution) -> bool {
-        resolution == Resolution::Source
-            || self
-                .dimensions()
-                .is_none_or(|(_, native)| resolution.bounds().1 <= native)
+        resolution.suits(self.dimensions())
     }
 
     pub fn resolution(&self) -> Resolution {
@@ -215,8 +212,8 @@ impl Share {
         if resolution == Resolution::Source
             && let Some((width, height)) = self.dimensions()
         {
-            let (max_width, max_height) = resolution.bounds();
-            let cap = if width > max_width || height > max_height {
+            let (fitted, _) = Resolution::fit(width, height, resolution.bounds());
+            let cap = if fitted + 1 < width {
                 tr(" (up to 4K)")
             } else {
                 ""

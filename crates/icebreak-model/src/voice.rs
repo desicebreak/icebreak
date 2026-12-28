@@ -137,7 +137,8 @@ pub enum Resolution {
 }
 
 impl Resolution {
-    /// The largest outgoing frame. A source of another shape fits inside it.
+    /// The largest 16:9 frame, which a camera is asked for. A share of any
+    /// shape keeps to its height ([`Self::fit`]).
     pub const fn bounds(self) -> (u32, u32) {
         match self {
             Self::P480 => (854, 480),
@@ -146,6 +147,27 @@ impl Resolution {
             Self::P1440 => (2560, 1440),
             Self::Source => (3840, 2160),
         }
+    }
+
+    /// The size a `width` by `height` share goes out at under `bounds`, a
+    /// resolution's: its shorter side keeps to their height, so an ultrawide
+    /// or upright screen at its own number of lines isn't scaled, and its
+    /// longer side to what the encoders take.
+    pub fn fit(width: u32, height: u32, (_, lines): (u32, u32)) -> (u32, u32) {
+        let (most, _) = Self::Source.bounds();
+        let bounds = if width < height {
+            (lines, most)
+        } else {
+            (most, lines)
+        };
+        crate::picture::fit(width, height, bounds)
+    }
+
+    /// Whether a share of `source`, its size where it's known, can be made
+    /// at this resolution: scaling never enlarges.
+    pub fn suits(self, source: Option<(u32, u32)>) -> bool {
+        self == Self::Source
+            || source.is_none_or(|(width, height)| self.bounds().1 <= width.min(height))
     }
 }
 
@@ -218,13 +240,11 @@ impl Ceiling {
 impl StreamQuality {
     /// Rates offered before going live and when changing a running stream.
     pub const FRAME_RATES: [u32; 4] = [5, 15, 30, 60];
-    /// The most frames a second a share is made at, and so the most that can
-    /// be typed: the encoders take as many.
-    pub const MOST_FPS: u32 = 120;
 
-    /// Whether a stream can have `fps` frames a second.
+    /// Whether a stream can be asked for `fps` frames a second: any rate.
+    /// It gets as many as the screen shared draws and the GPU encodes.
     pub fn takes(fps: u32) -> bool {
-        (1..=Self::MOST_FPS).contains(&fps)
+        fps > 0
     }
 }
 

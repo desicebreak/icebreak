@@ -260,7 +260,7 @@ fn on_card(
         }
         let (device, context) = latest.device.clone().context("a picture but no device")?;
         let source_size = latest.size;
-        let size = fit(source_size.0, source_size.1, sink.bounds);
+        let size = Resolution::fit(source_size.0, source_size.1, sink.bounds);
         if converter.as_ref().is_none_or(|made| made.size() != size) {
             release(sink, &mut converter);
             match Converter::new(&device, &context, size) {

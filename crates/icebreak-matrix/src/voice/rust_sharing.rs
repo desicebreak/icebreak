@@ -188,12 +188,7 @@ impl Sharing {
             return true;
         }
         let (resolution, fps) = match *command {
-            Command::StreamResolution(resolution)
-                if resolution == Resolution::Source
-                    || shown
-                        .source_size
-                        .is_none_or(|(_, height)| resolution.bounds().1 <= height) =>
-            {
+            Command::StreamResolution(resolution) if resolution.suits(shown.source_size) => {
                 state.quality.resolution = resolution;
                 (resolution, state.quality.fps)
             }

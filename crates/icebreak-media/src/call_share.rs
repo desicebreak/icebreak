@@ -93,7 +93,9 @@ pub enum Event {
 /// How large and how often a share sends, which the call may change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Quality {
-    /// The box its pictures fit in.
+    /// Its resolution's bounds, for [`Resolution::fit`].
+    ///
+    /// [`Resolution::fit`]: icebreak_model::voice::Resolution::fit
     pub bounds: (u32, u32),
     pub fps: u32,
 }

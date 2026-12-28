@@ -109,8 +109,10 @@ drawn in where it's over what's shared. On Wayland, the portal draws the
 cursor into the pictures. Hide cursor when sharing, in Settings → Voice &
 Video, leaves it out on both; the worker takes this setting when the
 stream starts and keeps it across source switches.
-`stream_worker::portal_picks` makes the choice as libwebrtc did:
-`XDG_SESSION_TYPE` starting with `wayland` and `WAYLAND_DISPLAY` set.
+`stream_worker::portal_picks` makes the choice: `WAYLAND_DISPLAY` set, and
+`XDG_SESSION_TYPE` anything but `x11`, as a compositor started from a console
+leaves it unset or `tty`. X11 there would capture Xwayland's screen, which is
+black.
 `captures_a_screen_and_a_window` and `shares_an_x11_screen_on_the_gpu`
 capture under an Xvfb of their own; the ignored
 `glances_at_the_listed_screens` and `shares_a_listed_screen_and_window`
@@ -261,10 +263,11 @@ when needed. The stream connection announces the new size, frame rate and
 bitrate cap with its next frame in that format.
 
 The quality presets are 720p, 1080p, 1440p or the screen's own size
-(Source, up to 4K), at 5, 15, 30 or 60 fps, or any rate typed from 1 to 120. It adds 480p, which Discord's
+(Source, up to 4K), at 5, 15, 30 or 60 fps, or any rate typed. It adds 480p, which Discord's
 client keeps for its mobile performance preset. A plugin's `voice.go_live` takes any
-frame rate from 1 to 120, and the worker shares at the one asked. A resolution
-taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
+frame rate too. A new picture goes out as often as the screen draws one, up
+to the rate asked; the worker looks for one at most 1000 times a second. A resolution
+of more lines than the screen picked has is disabled, as scaling never enlarges, and a remembered one that is
 shares at Source for that stream. Its "Higher quality" checkbox, which
 Discord's client doesn't have, has x264 work harder on each frame. The menu
 shows it only where x264 is chosen: off Linux, with "Encode streams with the
@@ -278,7 +281,9 @@ view. Each setting is one row naming what's chosen, whose choices open beside
 it: Audio, then Resolution and Frame rate in the order of the settings menu of
 Discord's Go Live dialog (`id:"resolution"`, `id:"frame-rate"`), then Bitrate,
 which Discord's client doesn't have.
-Larger screens, and those of another shape, are scaled down to fit.
+A preset limits the picture's shorter side (`Resolution::fit`), so a 3440 × 1440
+or an upright 1440 × 2560 screen goes out whole at 1440p. The longer side
+keeps to 3840, and larger screens are scaled down to fit.
 
 Bitrate is the most the stream may take, in bits per pixel a frame: Lean
 0.03, Balanced 0.07 (unless chosen otherwise) or Sharp 0.12, times the

@@ -21,7 +21,7 @@ use livekit::webrtc::{
 };
 
 use super::{Captured, Shareable, Sink, Source, outgoing::is_black};
-use icebreak_model::picture::fit;
+use icebreak_model::voice::Resolution;
 
 /// How long [`glance_at`] waits for a picture of a screen that isn't black,
 /// before giving the last it took, or none.
@@ -142,7 +142,7 @@ pub(super) fn start(
                 let (width, height) = (picture.width(), picture.height());
                 let (size, taken) = {
                     let mut sink = into.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                    let size = fit(width, height, sink.bounds);
+                    let size = Resolution::fit(width, height, sink.bounds);
                     if size != (width, height) {
                         picture = picture.scale(size.0 as i32, size.1 as i32);
                     }

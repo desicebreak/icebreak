@@ -87,7 +87,7 @@ pub struct SetCamera {
 
 /// `voice.go_live`: shares a screen, a window or a camera in the call, with
 /// `voice.control`: `resolution` `480`, `720`, `1080`, `1440` or `source`,
-/// `fps` from 1 to 120, as the encoder takes them; `source` what to share
+/// `fps` 1 or more, at most what the screen draws; `source` what to share
 /// and `audio` the share's sound, `all`, `off` or `window` (the shared
 /// window's program's). Left out, what the person chose last: the screen or
 /// window picked last, in a Wayland session what the system's dialog picks.

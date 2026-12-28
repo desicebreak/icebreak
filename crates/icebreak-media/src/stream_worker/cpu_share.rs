@@ -170,7 +170,7 @@ impl Capture {
                 copy_planes(frame, picture);
                 // The camera fits the stream already; an odd size, which
                 // codecs can't take, loses a row or a column.
-                let fitted = fit(size.0, size.1, sink.bounds);
+                let fitted = Resolution::fit(size.0, size.1, sink.bounds);
                 let scaled =
                     (fitted != size).then(|| picture.scale(fitted.0 as i32, fitted.1 as i32));
                 sink.captured = Some(("camera", size.0, size.1));
@@ -269,7 +269,7 @@ pub(super) fn test_pattern(
             height as i32,
         );
         sink.captured = Some(("test pattern", width, height));
-        let (w, h) = fit(width, height, sink.bounds);
+        let (w, h) = Resolution::fit(width, height, sink.bounds);
         if reported != Some((w, h)) {
             report(Report::Sharing {
                 width: w,

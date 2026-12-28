@@ -275,7 +275,7 @@ impl GpuShare {
             let Some((width, height)) = self.size() else {
                 continue;
             };
-            let fitted = fit(width, height, self.sink.bounds);
+            let fitted = Resolution::fit(width, height, self.sink.bounds);
             if reported != Some((fitted, (width, height))) {
                 report(Report::Sharing {
                     width: fitted.0,

@@ -248,7 +248,10 @@ fn a_frame_rate_is_typed_before_going_live_and_while_live() {
     assert_eq!(fps(&rt), 48, "the stream's as it's typed");
     rt.ime(rune::Ime::Commit("0".into()));
     pass(&mut rt, 0.1);
-    assert_eq!(fps(&rt), 48, "480 is no rate a stream can have");
+    assert_eq!(fps(&rt), 480, "no rate is too high");
+    rt.ime(rune::Ime::Commit("x".into()));
+    pass(&mut rt, 0.1);
+    assert_eq!(fps(&rt), 480, "480x is no rate");
     press(&mut rt, "call/share-fps/30");
     assert_eq!(fps(&rt), 30);
     assert_eq!(rt.state.areas.calls.fps_typed.text, "");

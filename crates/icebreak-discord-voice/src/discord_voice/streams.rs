@@ -145,12 +145,7 @@ impl CallSession<'_> {
             && sharing.phase == SharePhase::Live
         {
             let (resolution, fps) = match command {
-                Command::StreamResolution(resolution)
-                    if resolution == Resolution::Source
-                        || sharing
-                            .source_size
-                            .is_none_or(|(_, height)| resolution.bounds().1 <= height) =>
-                {
+                Command::StreamResolution(resolution) if resolution.suits(sharing.source_size) => {
                     (resolution, state.quality.fps)
                 }
                 Command::StreamFps(fps) if StreamQuality::takes(fps) => (sharing.resolution, fps),

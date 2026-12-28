@@ -141,9 +141,9 @@ pub(in super::super) fn parse(request: &HostCall) -> Result<MoreCall, HostReturn
                     ),
                 });
             }
-            if asked.fps.is_some_and(|fps| !(1..=120).contains(&fps)) {
+            if asked.fps == Some(0) {
                 return Err(HostReturn::Error {
-                    message: "a stream's fps is 1 to 120, as the encoder takes it".to_owned(),
+                    message: "a stream's fps is 1 or more".to_owned(),
                 });
             }
             if let Some(source) = &asked.source

@@ -157,13 +157,13 @@ const FRAME_LINES: &str = "ICEBREAK_FRAME_LINES";
 /// The largest preview of the shared screen the UI shows: the largest
 /// stream's own size.
 const PREVIEW: (u32, u32) = Resolution::Source.bounds();
-/// The most frames a second a share is made at: what `voice.go_live` takes
-/// (the encoders take as many), above the menu's highest preset.
-pub const MOST_FPS: u32 = StreamQuality::MOST_FPS;
+/// How often a second a share looks for a new picture at most, faster than
+/// any screen draws. A higher rate asked for would only spin.
+const FASTEST: u32 = 1000;
 
-/// The frame rate a share runs at for the one asked: 1 to [`MOST_FPS`].
-fn share_fps(asked: u32) -> u32 {
-    asked.clamp(1, MOST_FPS)
+/// The frame rate a share runs at for the one asked, which can be any.
+pub(crate) fn share_fps(asked: u32) -> u32 {
+    asked.clamp(1, FASTEST)
 }
 
 /// The largest picture shown of someone else's stream; larger ones are
