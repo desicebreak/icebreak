@@ -157,6 +157,7 @@ fn the_full_profile_takes_the_room_there_is_with_its_buttons_on_one_line() {
         let state = &mut runtime.state.client.app.state;
         state.discord_mut().friend_ids = Arc::from(["2".into()]);
         show(&mut runtime, person(), true);
+        super::at_rest(&mut runtime);
         let [_, _, w, h] = rect(&runtime, "profile-full");
         assert_eq!((w, h), (wide, high), "at {width}x{height}");
         let line = rect(&runtime, "profile/message")[1];

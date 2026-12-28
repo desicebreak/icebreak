@@ -36,6 +36,11 @@ fn problem(w: &Window) -> Option<Problem<'_>> {
         .map(Problem::Discord)
 }
 
+/// Whether [`dialog`] shows one.
+pub fn stands(w: &Window) -> bool {
+    problem(w).is_some()
+}
+
 /// Closes the dialog's error; the next, if any, takes its place. False when
 /// there was none.
 pub fn dismiss(w: &mut Window) -> bool {

@@ -159,9 +159,12 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
                 )));
             },
         ))
-        .child(sheet::page(w, "channel-settings/body", page));
+        .child(sheet::section(
+            sheet::page(w, "channel-settings/body", page),
+            title,
+        ));
     if core.changed() || core.saving {
-        right = right.child(bar(w, core));
+        right = right.child(icebreak_rune_kit::motion::bar(bar(w, core)));
     }
 
     let card = if w.compact() {

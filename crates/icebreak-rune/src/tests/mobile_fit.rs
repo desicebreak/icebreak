@@ -24,6 +24,7 @@ fn settle(runtime: &mut Runtime<Window>) {
     for _ in 0..8 {
         runtime.frame(1.0 / 60.0);
     }
+    super::at_rest(runtime);
 }
 
 fn rect(runtime: &Runtime<Window>, key: &str) -> Option<[f32; 4]> {

@@ -10,7 +10,7 @@
 
 use rune::{Color, El, Icon, row};
 
-use crate::{look::Look, widgets::Kind, window::Window};
+use crate::{look::Look, motion, widgets::Kind, window::Window};
 
 macro_rules! kit_icons {
     ($($name:ident => $file:literal,)*) => {
@@ -262,6 +262,7 @@ pub fn icon_button(
         .radius(6.0)
         .fill(ground)
         .hover(look.lift(ground))
+        .press_scale(motion::PRESSED_ICON)
         .child(draw(icon, 16.0, ink))
         .on_press(press)
 }
@@ -291,7 +292,10 @@ pub fn ghost_button(
         .radius(6.0)
         .child(draw(icon, glyph, if enabled { ink } else { look.faint }));
     match press {
-        Some(press) => button.hover(look.hover).on_press(press),
+        Some(press) => button
+            .hover(look.hover)
+            .press_scale(motion::PRESSED_ICON)
+            .on_press(press),
         None => button,
     }
 }
@@ -303,7 +307,7 @@ pub fn checkbox(look: &Look, ticked: bool) -> El {
     if ticked {
         boxed
             .fill(look.accent)
-            .child(draw(&CHECK, 12.0, look.on_accent))
+            .child(motion::pop(draw(&CHECK, 12.0, look.on_accent)))
     } else {
         boxed.border(1.5, look.muted)
     }
@@ -318,7 +322,9 @@ pub fn radio(look: &Look, on: bool) -> El {
         .radius(9.0)
         .border(1.5, if on { look.accent } else { look.muted });
     if on {
-        ring.child(row().size(8.0, 8.0).radius(4.0).fill(look.accent))
+        ring.child(motion::pop(
+            row().size(8.0, 8.0).radius(4.0).fill(look.accent),
+        ))
     } else {
         ring
     }

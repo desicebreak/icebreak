@@ -221,6 +221,7 @@ fn desktop_chat_and_overlays_align_with_the_window_and_input() {
     assert_eq!(input, [384.0, 694.0, 463.0, 58.0]);
     assert_eq!(bounds(&runtime, "sidebar/account")[1], input[1]);
     super::press(&mut runtime, "composer/emoji-toggle");
+    super::at_rest(&mut runtime);
     let [x, y, width, height] = bounds(&runtime, "picker/modal");
     assert_eq!([width, height], [498.0, 486.0]);
     assert_eq!(x + width, input[0] + input[2] - 24.0);
@@ -235,5 +236,6 @@ fn desktop_chat_and_overlays_align_with_the_window_and_input() {
     });
     runtime.frame(1. / 60.);
     super::press(&mut runtime, "account/settings");
+    super::at_rest(&mut runtime);
     assert_eq!(bounds(&runtime, "settings"), [40.0, 40.0, 1040.0, 680.0]);
 }

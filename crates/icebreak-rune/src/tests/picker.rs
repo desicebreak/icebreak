@@ -399,6 +399,7 @@ fn the_pickers_left_edge_drags_it_wider_and_the_width_is_kept() {
             .expect("the picker")
             .rect
     };
+    super::at_rest(&mut rt);
     let before = rect(&rt);
     let drag = |rt: &mut Runtime<Window>, by: f32| {
         let [x, y, _, height] = rect(rt);
@@ -431,5 +432,6 @@ fn the_pickers_left_edge_drags_it_wider_and_the_width_is_kept() {
     let kept = rect(&rt)[2];
     press(&mut rt, "composer/emoji-toggle");
     press(&mut rt, "composer/emoji-toggle");
+    super::at_rest(&mut rt);
     assert_eq!(rect(&rt)[2], kept);
 }

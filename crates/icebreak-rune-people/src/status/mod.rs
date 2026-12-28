@@ -10,7 +10,7 @@ pub mod editor;
 use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_model::chat::{AccountPresence, Playing, Presence};
 use icebreak_protocol::chat::DiscordAccount;
-use icebreak_rune_kit::{icons, status_text};
+use icebreak_rune_kit::{icons, motion, status_text};
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -309,12 +309,8 @@ pub fn popover(w: &Window) -> El {
                         .color(look.secondary)
                         .grow(1.0),
                 )
-                .child(icons::draw(
-                    if w.account_ui.popover.expanded {
-                        &icons::CHEVRON_DOWN
-                    } else {
-                        &icons::CHEVRON_RIGHT
-                    },
+                .child(motion::chevron(
+                    w.account_ui.popover.expanded,
                     16.0,
                     look.muted,
                 )),
@@ -427,21 +423,27 @@ pub fn popover(w: &Window) -> El {
                 .child(body),
         );
 
-    let mut at = row().gap(4.0).items_end().child(card);
+    let mut at = motion::popover(
+        row().gap(4.0).items_end().child(card),
+        rune::Side::Top,
+        rune::Align::Start,
+    );
     if w.account_ui.popover.switching && accounts {
         at = at.child(flyout(w, &state.discord().saved, &state.discord().active));
     }
-    el().key("account/popover-layer")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .on_press(|w: &mut Window| w.account_ui.open = false)
-        .child(
-            el().absolute(72.0, 0.0)
-                .h_full()
-                .pb(62.0)
-                .child(col().h_full().child(el().grow(1.0)).child(at)),
-        )
+    motion::layer(
+        el().key("account/popover-layer")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .on_press(|w: &mut Window| w.account_ui.open = false)
+            .child(
+                el().absolute(72.0, 0.0)
+                    .h_full()
+                    .pb(62.0)
+                    .child(col().h_full().child(el().grow(1.0)).child(at)),
+            ),
+    )
 }
 
 /// Switch Accounts' list: the accounts linked here, the one in use ticked,

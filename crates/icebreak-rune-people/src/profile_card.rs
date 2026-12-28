@@ -145,7 +145,14 @@ pub fn overlay(w: &Window) -> Option<El> {
         }
     });
     let side = if left { Side::Left } else { Side::Right };
-    Some(card.anchored_rect_fit(rect, side, Align::Start, 8.0))
+    Some(
+        icebreak_rune_kit::motion::popover(card, side, Align::Start).anchored_rect_fit(
+            rect,
+            side,
+            Align::Start,
+            8.0,
+        ),
+    )
 }
 
 fn body(w: &Window, view: &ProfileView) -> El {

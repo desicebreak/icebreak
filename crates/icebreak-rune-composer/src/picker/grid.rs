@@ -172,12 +172,8 @@ pub(super) fn heading(w: &Window, title: &str, face: El) -> El {
                 .min_w(0.0)
                 .truncate(),
         )
-        .child(icons::draw(
-            if folded(w, title) {
-                &icons::CHEVRON_RIGHT
-            } else {
-                &icons::CHEVRON_DOWN
-            },
+        .child(icebreak_rune_kit::motion::chevron(
+            !folded(w, title),
             14.0,
             look.text,
         ))

@@ -220,17 +220,7 @@ fn guidelines(w: &Window, body: &str) -> El {
                         .on_press(|w: &mut Window| {
                             w.forum_ui.guidelines_hidden = !w.forum_ui.guidelines_hidden;
                         })
-                        .child(
-                            rune::icon(
-                                if shown {
-                                    &icons::CHEVRON_DOWN
-                                } else {
-                                    &icons::CHEVRON_RIGHT
-                                },
-                                16.0,
-                            )
-                            .color(look.muted),
-                        ),
+                        .child(icebreak_rune_kit::motion::chevron(shown, 16.0, look.muted)),
                 ),
         );
     if shown {

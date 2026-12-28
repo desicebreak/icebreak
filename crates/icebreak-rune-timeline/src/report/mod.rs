@@ -121,13 +121,15 @@ pub fn view(w: &Window, dialog: &ReportDialog) -> El {
     // A modal rather than `modal::backdrop`, whose backdrop also hears a press
     // on the card outside its controls, which would throw the answers away.
     let card = modal::panel(w, "report/modal", &title, vec![scroll], buttons).modal(true, escape);
-    col()
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .center()
-        .fill(rgb(0x000000).alpha(0.55))
-        .child(card)
+    icebreak_rune_kit::motion::layer(
+        col()
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .center()
+            .fill(rgb(0x000000).alpha(0.55))
+            .child(icebreak_rune_kit::motion::dialog(card)),
+    )
 }
 
 fn failure(w: &Window, reason: &str) -> El {

@@ -136,9 +136,12 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
             &i18n::fill(tr("Close {}"), &[&tr("Server settings")]),
             |w| w.dispatch(Action::Settings(SettingsAction::CloseServerSettings)),
         ))
-        .child(sheet::page(w, "server-settings/body", page));
+        .child(sheet::section(
+            sheet::page(w, "server-settings/body", page),
+            section_look(core.section).0,
+        ));
     if (core.changed() || core.saving) && !core.immediate() {
-        right = right.child(bar(w, core));
+        right = right.child(icebreak_rune_kit::motion::bar(bar(w, core)));
     }
     let card = if w.compact() {
         icebreak_rune_kit::mobile::sections(
@@ -318,11 +321,13 @@ pub(super) fn audit(input: AuditInput) -> Action {
 
 /// Something over the dimmed window, in its middle.
 pub fn over(look: &icebreak_rune_kit::look::Look, card: El) -> El {
-    col()
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(card)
+    icebreak_rune_kit::motion::layer(
+        col()
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            .child(icebreak_rune_kit::motion::dialog(card)),
+    )
 }

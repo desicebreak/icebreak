@@ -13,11 +13,6 @@ use rune::{El, Icon, el, row, text};
 pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
     let look = &w.look;
     let folded = w.client.state().folded_categories.contains(id);
-    let chevron = if folded {
-        &icons::CHEVRON_RIGHT
-    } else {
-        &icons::CHEVRON_DOWN
-    };
     let category: Rc<str> = id.into();
     let menu = category.clone();
     let mut heading = row()
@@ -43,7 +38,11 @@ pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
                 .min_w(0.)
                 .truncate(),
         )
-        .child(icons::draw(chevron, 12., look.secondary));
+        .child(icebreak_rune_kit::motion::chevron(
+            !folded,
+            12.,
+            look.secondary,
+        ));
     if w.client.app.may_create_channel(id) {
         let place = id.to_owned();
         heading = heading.child(el().grow(1.)).child(

@@ -140,20 +140,27 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
                 .child(el().w(1.0).h_full().fill(look.line))
                 .child(list),
         );
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("reactions/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| {
-                    w.dispatch(Action::Picker(PickerAction::CloseReactions));
-                }),
-        )
-        .child(el().w_full().h_full().center().child(card))
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("reactions/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .fill(rgb(0x000000).alpha(0.55))
+                    .on_press(|w: &mut Window| {
+                        w.dispatch(Action::Picker(PickerAction::CloseReactions));
+                    }),
+            )
+            .child(
+                el().w_full()
+                    .h_full()
+                    .center()
+                    .child(icebreak_rune_kit::motion::dialog(card)),
+            ),
+    )
 }
 
 /// A reaction's emoji, or `:name:` for a custom one.

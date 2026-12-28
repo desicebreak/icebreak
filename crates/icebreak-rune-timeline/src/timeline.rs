@@ -365,10 +365,11 @@ fn message_row(
             map
         });
         for reaction in &message.reactions {
-            let ground = if reaction.mine {
-                look.accent.alpha(0.2)
+            // One of your own keeps its tint under the pointer.
+            let (ground, hovered) = if reaction.mine {
+                (look.accent.alpha(0.2), look.accent.alpha(0.3))
             } else {
-                look.raised
+                (look.raised, look.hover)
             };
             let picture = match &emoji_pictures {
                 Some(map) => map.get(reaction.key.as_str()).copied(),
@@ -406,7 +407,7 @@ fn message_row(
                     .role("button")
                     .label(reaction_label(&key))
                     .focusable(true)
-                    .hover(look.hover)
+                    .hover(hovered)
                     .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
                         w.felt(tx);
                         w.areas.messages.quick_cache = None;
@@ -416,7 +417,7 @@ fn message_row(
                         });
                     });
             }
-            let chip = w.plugin_emoji_chip(chip, &reaction.key);
+            let chip = icebreak_rune_kit::motion::pop(w.plugin_emoji_chip(chip, &reaction.key));
             chips = chips.child(super::reaction_tip::on_chip(
                 w,
                 chip,

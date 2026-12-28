@@ -40,44 +40,49 @@ pub fn modal_within(
             .child(body.w_full());
         return page(w, key, scrolled);
     }
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(format!("{key}/backdrop"))
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(
-            el().w_full().h_full().center().child(
-                body.key(key.to_owned())
-                    .w(most.0)
-                    .max_h(most.1)
-                    .min_h(0.0)
-                    .on_press(|_: &mut Window| {}),
+    crate::motion::layer(
+        el().key(format!("{key}/layer"))
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key(format!("{key}/backdrop"))
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .fill(rgb(0x000000).alpha(0.55))
+                    .on_press(dismiss),
+            )
+            .child(
+                el().w_full().h_full().center().child(crate::motion::dialog(
+                    body.key(key.to_owned())
+                        .w(most.0)
+                        .max_h(most.1)
+                        .min_h(0.0)
+                        .on_press(|_: &mut Window| {}),
+                )),
             ),
-        )
+    )
 }
 
 /// `body` over the whole window, clear of the system's bars and keyboard:
 /// what a large dialog is on a phone.
 pub fn page(w: &Window, key: &str, body: El) -> El {
     let [top, right, bottom, left] = w.mobile.layout().inset;
-    col()
-        .key(key.to_owned())
-        .w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .fill(w.look.sidebar)
-        .pt(top)
-        .pr(right)
-        .pb(bottom)
-        .pl(left)
-        .on_press(|_: &mut Window| {})
-        .child(body)
+    crate::motion::page(
+        col()
+            .key(key.to_owned())
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .fill(w.look.sidebar)
+            .pt(top)
+            .pr(right)
+            .pb(bottom)
+            .pl(left)
+            .on_press(|_: &mut Window| {})
+            .child(body),
+    )
 }
 
 /// The dialog's panel, with the head, then `parts`.
@@ -246,21 +251,23 @@ pub fn unsaved_bar(
     if may_reset {
         reset = reset.hover(look.hover).on_press(undo);
     }
-    row()
-        .key(key.to_owned())
-        .w_full()
-        .padding(12.0)
-        .gap(10.0)
-        .items_center()
-        .radius(8.0)
-        .fill(look.rail)
-        .child(
-            text(tr("Careful — you have unsaved changes!").to_owned())
-                .font(type_::NAME)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(reset)
-        .child(save_button)
+    crate::motion::bar(
+        row()
+            .key(key.to_owned())
+            .w_full()
+            .padding(12.0)
+            .gap(10.0)
+            .items_center()
+            .radius(8.0)
+            .fill(look.rail)
+            .child(
+                text(tr("Careful — you have unsaved changes!").to_owned())
+                    .font(type_::NAME)
+                    .color(look.text)
+                    .grow(1.0)
+                    .truncate(),
+            )
+            .child(reset)
+            .child(save_button),
+    )
 }

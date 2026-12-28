@@ -135,8 +135,10 @@ fn the_share_menu_shows_once_its_sources_are_listed() {
 fn the_share_menu_is_narrow_without_pictures_and_fits_the_window() {
     let mut rt = in_call();
     listed(&mut rt, 0);
+    super::at_rest(&mut rt);
     assert_eq!(rect(&rt, "call/popup")[2], 240.0);
     listed(&mut rt, 12);
+    super::at_rest(&mut rt);
     let menu = rect(&rt, "call/popup");
     assert_eq!(menu[2], 496.0);
     assert!(menu[1] >= 8.0, "inside the window: {menu:?}");
@@ -148,6 +150,7 @@ fn the_share_menu_is_narrow_without_pictures_and_fits_the_window() {
 fn a_settings_choices_open_beside_its_row_and_close_with_the_pointer_elsewhere() {
     let mut rt = in_call();
     listed(&mut rt, 2);
+    super::at_rest(&mut rt);
     let before = rect(&rt, "call/popup");
     point(&mut rt, "call/share-fps");
     assert_eq!(side(&rt), Some(Setting::FrameRate));

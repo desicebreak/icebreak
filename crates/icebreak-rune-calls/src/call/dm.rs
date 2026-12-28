@@ -247,7 +247,7 @@ pub fn incoming_card(w: &Window) -> Option<El> {
             .w_full()
             .items_center()
             .pt(64.0)
-            .child(card),
+            .child(icebreak_rune_kit::motion::drop(card)),
     )
 }
 
@@ -344,14 +344,16 @@ pub fn switch_modal(w: &Window, target: &str) -> El {
                     Some(|w| w.dispatch(Action::ConfirmVoiceSwitch)),
                 ))),
         );
-    col()
-        .key("voice/switch-backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(modal)
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key("voice/switch-backdrop")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            .child(icebreak_rune_kit::motion::dialog(modal)),
+    )
 }
 
 /// Each frame: a call ringing this account rings until it's answered or

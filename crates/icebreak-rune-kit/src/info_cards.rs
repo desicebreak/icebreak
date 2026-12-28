@@ -11,6 +11,7 @@ use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 use crate::widgets::initials;
 use crate::{
     look::{rgb, type_},
+    motion,
     window::Window,
 };
 
@@ -115,18 +116,20 @@ pub fn escape(w: &mut Window) -> bool {
 }
 
 fn layer(key: &str, card: El, close: fn(&mut Window)) -> El {
-    el().key(key)
-        .w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(format!("{key}/backdrop"))
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(close),
-        )
-        .child(card)
+    motion::layer(
+        el().key(key)
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key(format!("{key}/backdrop"))
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(close),
+            )
+            .child(card),
+    )
 }
 
 fn role_card(w: &Window, at: (f32, f32)) -> Option<El> {
@@ -213,7 +216,12 @@ fn role_card(w: &Window, at: (f32, f32)) -> Option<El> {
             stick_bottom: false,
         }));
     }
-    Some(card.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
+    Some(motion::menu(card).anchored_rect_fit(
+        [at.0, at.1, 1.0, 1.0],
+        Side::Right,
+        Align::Start,
+        0.0,
+    ))
 }
 
 fn server_card(w: &Window, server: &ProfileServer, at: (f32, f32)) -> El {
@@ -267,16 +275,18 @@ fn server_card(w: &Window, server: &ProfileServer, at: (f32, f32)) -> El {
     }
     let id = server.id.clone();
     body = body.child(go_to(w, id));
-    col()
-        .key("card/server/card")
-        .w(SERVER_WIDTH)
-        .radius(12.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line)
-        .child(banner)
-        .child(row().px(10.0).mt(-32.0).child(icon))
-        .child(body)
-        .anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)
+    motion::menu(
+        col()
+            .key("card/server/card")
+            .w(SERVER_WIDTH)
+            .radius(12.0)
+            .fill(look.sidebar)
+            .border(1.0, look.line)
+            .child(banner)
+            .child(row().px(10.0).mt(-32.0).child(icon))
+            .child(body),
+    )
+    .anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)
 }
 
 fn go_to(w: &Window, id: String) -> El {

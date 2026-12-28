@@ -186,14 +186,16 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
                 )),
         );
 
-    col()
-        .key("forward/backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(modal)
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key("forward/backdrop")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            .child(icebreak_rune_kit::motion::dialog(modal)),
+    )
 }
 
 fn send(w: &mut Window) {

@@ -16,7 +16,7 @@ mod voice;
 
 use icebreak_app_state::{Action, MenuChoice};
 use icebreak_model::voice::Command;
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, motion};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
 pub use person::CONTEXT_MENU;
@@ -83,25 +83,35 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     );
     // At the pointer, sliding up where the window ends under it.
     let (x, y) = menu.at;
-    let list = match (menu.above, menu.under) {
-        (Some(control), _) => list.anchored_fit(control, Side::Top, Align::Start, 6.0),
-        (None, Some(control)) => list.anchored_fit(control, Side::Bottom, Align::Start, 6.0),
-        (None, None) => list.anchored_rect_fit([x, y, 1.0, 1.0], Side::Right, Align::Start, 0.0),
-    };
-    let mut layer = el()
-        .key("menu")
-        .w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("menu/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.areas.menus.menu = None)
-                .on_secondary_press(|w: &mut Window, _, _| w.areas.menus.menu = None),
-        )
-        .child(list);
+    let list =
+        match (menu.above, menu.under) {
+            (Some(control), _) => motion::popover(list, Side::Top, Align::Start).anchored_fit(
+                control,
+                Side::Top,
+                Align::Start,
+                6.0,
+            ),
+            (None, Some(control)) => motion::popover(list, Side::Bottom, Align::Start)
+                .anchored_fit(control, Side::Bottom, Align::Start, 6.0),
+            (None, None) => {
+                list.anchored_rect_fit([x, y, 1.0, 1.0], Side::Right, Align::Start, 0.0)
+            }
+        };
+    let mut layer = motion::layer(
+        el().key("menu")
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("menu/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(|w: &mut Window| w.areas.menus.menu = None)
+                    .on_secondary_press(|w: &mut Window, _, _| w.areas.menus.menu = None),
+            )
+            .child(list),
+    );
     // Beside the menu, level with its row, unless Appearance folds submenus
     // down inside it (`fold.rs`).
     if folding.is_none()
@@ -207,20 +217,23 @@ fn sheet(w: &Window, menu: &Menu) -> El {
             })
             .child(list),
     );
-    col()
-        .key("menu")
-        .w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .justify_end()
-        .child(
-            el().key("menu/backdrop")
-                .w_full()
-                .grow(1.0)
-                .fill(icebreak_rune_kit::look::rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.areas.menus.menu = None),
-        )
-        .child(card)
+    motion::layer(
+        col()
+            .key("menu")
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .justify_end()
+            // Dimmed behind the card too, which rises over it.
+            .fill(icebreak_rune_kit::look::rgb(0x000000).alpha(0.55))
+            .child(
+                el().key("menu/backdrop")
+                    .w_full()
+                    .grow(1.0)
+                    .on_press(|w: &mut Window| w.areas.menus.menu = None),
+            )
+            .child(motion::sheet(card)),
+    )
 }
 
 /// Which rows a [`panel`] lists.
@@ -353,12 +366,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         .children(mark);
     if !entry.submenu.is_empty() {
         // A folding list's chevron turns down as it opens.
-        let chevron = if folds && open {
-            &icons::CHEVRON_DOWN
-        } else {
-            &icons::CHEVRON_RIGHT
-        };
-        line = line.child(icons::draw(chevron, 16.0, look.secondary));
+        line = line.child(motion::chevron(folds && open, 16.0, look.secondary));
     }
     if open {
         line = line.fill(look.active);

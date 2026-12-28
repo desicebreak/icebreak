@@ -18,6 +18,7 @@ fn frames(runtime: &mut Runtime<Window>) {
 /// rest of the window closes it.
 fn is_a_sheet(runtime: &mut Runtime<Window>, sheet: &str) {
     frames(runtime);
+    super::at_rest(runtime);
     let card = format!("{sheet}/card");
     let [x, y, w, h] = runtime
         .elements()

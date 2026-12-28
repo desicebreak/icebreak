@@ -184,17 +184,26 @@ pub fn bell(w: &Window) -> El {
         .radius(8.0)
         .fill(look.sidebar)
         .border(1.0, look.line);
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("notify/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.areas.messages.bell = false),
-        )
-        .child(list.anchored_fit("notify/toggle", Side::Bottom, Align::End, 4.0))
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("notify/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(|w: &mut Window| w.areas.messages.bell = false),
+            )
+            .child(
+                icebreak_rune_kit::motion::popover(list, Side::Bottom, Align::End).anchored_fit(
+                    "notify/toggle",
+                    Side::Bottom,
+                    Align::End,
+                    4.0,
+                ),
+            ),
+    )
 }
 
 /// The dialog for choosing friends to add to a DM or group.
@@ -346,16 +355,25 @@ pub fn people(w: &Window) -> El {
         Kind::Primary,
         go,
     ));
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("people/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::Place(PlaceAction::CloseAddPeople))),
-        )
-        .child(el().w_full().h_full().center().child(modal))
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("people/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .fill(rgb(0x000000).alpha(0.55))
+                    .on_press(|w: &mut Window| {
+                        w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
+                    }),
+            )
+            .child(
+                el().w_full()
+                    .h_full()
+                    .center()
+                    .child(icebreak_rune_kit::motion::dialog(modal)),
+            ),
+    )
 }

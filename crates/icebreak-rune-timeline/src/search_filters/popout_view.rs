@@ -263,10 +263,11 @@ pub fn overlay(w: &Window) -> Option<El> {
         .border(1.0, look.line)
         .child(body);
     Some(
-        col()
-            .w(w.card_width(WIDTH) + INSET)
-            .pr(INSET)
-            .child(card)
-            .anchored_fit("search/input", Side::Bottom, Align::End, 8.0),
+        icebreak_rune_kit::motion::popover(
+            col().w(w.card_width(WIDTH) + INSET).pr(INSET).child(card),
+            Side::Bottom,
+            Align::End,
+        )
+        .anchored_fit("search/input", Side::Bottom, Align::End, 8.0),
     )
 }

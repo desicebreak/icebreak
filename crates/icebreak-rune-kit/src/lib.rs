@@ -40,6 +40,7 @@ pub mod look;
 pub mod markdown;
 pub mod message_table;
 pub mod mobile;
+pub mod motion;
 pub mod native;
 pub mod notify;
 pub mod outgoing;

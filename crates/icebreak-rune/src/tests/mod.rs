@@ -49,6 +49,7 @@ mod mobile_sheets;
 mod mobile_signin;
 mod mobile_touch;
 mod mobile_typing;
+mod motion;
 mod name_fonts;
 mod peek;
 mod people;
@@ -173,6 +174,16 @@ pub(super) fn settled(runtime: &mut Runtime<Window>, key: &str) -> (f32, f32) {
     runtime
         .find(key)
         .unwrap_or_else(|| panic!("no element {key}"))
+}
+
+/// Runs what is moving out, so an element is measured where it ends up.
+pub(super) fn at_rest(runtime: &mut Runtime<Window>) {
+    for _ in 0..120 {
+        runtime.frame(1.0 / 60.0);
+        if !runtime.animating() {
+            break;
+        }
+    }
 }
 
 fn press(runtime: &mut Runtime<Window>, key: &str) {

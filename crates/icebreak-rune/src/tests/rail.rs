@@ -196,7 +196,7 @@ fn a_tiles_pill_is_half_tall_under_the_pointer_and_a_dot_while_unread() {
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     let tile = format!("rail/dm/{id}");
-    let (dot, pointed) = (format!("{tile}/pill-dot"), format!("{tile}/pill-pointed"));
+    let (dot, pointed) = (format!("{tile}/pill"), format!("{tile}/pill-pointed"));
     for _ in 0..30 {
         runtime.frame(1.0 / 60.0);
     }

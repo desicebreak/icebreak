@@ -243,17 +243,11 @@ pub fn panel(w: &Window) -> Option<El> {
                 let ui = &mut w.areas.server_admin;
                 ui.activity_open = !ui.activity_open;
             })
-            .child(
-                rune::icon(
-                    if open && !hidden {
-                        &icons::CHEVRON_DOWN
-                    } else {
-                        &icons::CHEVRON_RIGHT
-                    },
-                    14.0,
-                )
-                .color(look.muted),
-            );
+            .child(icebreak_rune_kit::motion::chevron(
+                open && !hidden,
+                14.0,
+                look.muted,
+            ));
     }
     let panel = col()
         .key("activity")

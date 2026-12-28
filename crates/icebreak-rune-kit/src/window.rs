@@ -54,6 +54,10 @@ pub struct Window {
     pub composer_selection: u64,
     /// Whose list the sidebar drew last: a server's channels, or the DMs.
     pub sidebar_of: icebreak_app_state::Navigation,
+    /// Which dialogs, cards and panels stood over the conversation last, a
+    /// bit each: one that comes or goes with a reply moves as it does with
+    /// a press.
+    pub surfaces: u64,
     /// What the composer last told the core, so a frame with no typing
     /// sends nothing.
     pub told_draft: String,
@@ -146,6 +150,7 @@ impl Window {
             composer,
             composer_selection,
             sidebar_of,
+            surfaces: 0,
             told_draft,
             qr: qr::Code::default(),
             lists,

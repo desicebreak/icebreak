@@ -20,7 +20,7 @@ use width::panel_width;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, GifPicture, PickerAction};
 use icebreak_model::chat::HOLDS_EXPRESSIONS;
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, motion};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
@@ -356,30 +356,31 @@ pub(crate) fn over_composer(
 ) -> El {
     let bar = win.areas.titlebar.height.get();
     let layout = win.mobile.layout();
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(backdrop.to_owned())
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 })),
-        )
-        .child(if let Some([x, y, w, _]) = anchor {
-            let left =
-                (x + w - width::INSET - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
-            card.absolute(left, (y - bar - height - 8.0).max(8.0))
-        } else if win.compact() {
-            let inset = layout.inset[2];
-            col()
-                .w_full()
-                .h_full()
-                .justify_end()
-                .child(card.h(height + inset).pb(inset).border(0.0, win.look.line))
-        } else {
-            el().w_full().h_full().center().child(card)
-        })
+    motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key(backdrop.to_owned())
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 })),
+            )
+            .child(if let Some([x, y, w, _]) = anchor {
+                let left = (x + w - width::INSET - width)
+                    .clamp(8.0, (layout.width - width - 8.0).max(8.0));
+                motion::popover(card, rune::Side::Top, rune::Align::End)
+                    .absolute(left, (y - bar - height - 8.0).max(8.0))
+            } else if win.compact() {
+                let inset = layout.inset[2];
+                col().w_full().h_full().justify_end().child(motion::sheet(
+                    card.h(height + inset).pb(inset).border(0.0, win.look.line),
+                ))
+            } else {
+                el().w_full().h_full().center().child(motion::dialog(card))
+            }),
+    )
 }
 
 fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) -> El {

@@ -9,6 +9,7 @@ use rune::{El, Icon, ScrollSpec, col, el, row, text};
 use crate::{
     look::{Look, type_},
     mobile::{self, TAP},
+    motion,
     widgets::line,
     window::Window,
 };
@@ -278,6 +279,16 @@ pub fn page(w: &Window, key: &str, content: El) -> El {
     framed(w, key, content, COLUMN + 32.0)
 }
 
+/// `page`, showing the section called `name`: another section's content rises
+/// into place where the last one's was.
+pub fn section(mut page: El, name: &str) -> El {
+    let shown = std::mem::take(&mut page.children).into_iter();
+    page.children = shown
+        .map(|part| motion::section(part.key(format!("sheet/section/{name}"))))
+        .collect();
+    page
+}
+
 /// `content` scrolling under the page's head, centred, `widest` at most.
 fn framed(w: &Window, key: &str, content: El, widest: f32) -> El {
     col()
@@ -337,16 +348,23 @@ pub fn card(w: &Window, key: &str, nav: El, right: El) -> El {
 /// `card` over the dimmed window, under the title bar's band. It takes the
 /// pointer, which would otherwise reach what it covers.
 pub fn backdrop(w: &Window, key: &str, card: El) -> El {
-    col()
-        .key(key.to_owned())
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(w.look.rail.alpha(0.75))
-        .pb(w.areas.titlebar.height.get())
-        .center()
-        .on_press(|_: &mut Window| {})
-        .child(card)
+    let card = if w.compact() {
+        motion::page(card)
+    } else {
+        motion::dialog(card)
+    };
+    motion::layer(
+        col()
+            .key(key.to_owned())
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(w.look.rail.alpha(0.75))
+            .pb(w.areas.titlebar.height.get())
+            .center()
+            .on_press(|_: &mut Window| {})
+            .child(card),
+    )
 }
 
 #[cfg(test)]

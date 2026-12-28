@@ -188,57 +188,59 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     // The backdrop takes the whole window, and what's on it keeps clear of a
     // phone's status bar and home indicator. The desktop's insets are zero.
     let [top, right, bottom, left] = w.mobile.layout().inset;
-    col()
-        .key("viewer")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .pt(top)
-        .pr(right)
-        .pb(bottom)
-        .pl(left)
-        .fill(look.rail.alpha(0.92))
-        // Beside the buttons and the picture's room.
-        .on_press(|w: &mut Window| w.dispatch(Action::CloseImage))
-        .child(header)
-        .child(
-            row()
-                .grow(1.0)
-                .min_h(0.0)
-                .w_full()
-                .px(12.0)
-                .pb(24.0)
-                .gap(12.0)
-                .items_center()
-                .children(before)
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .h_full()
-                        .on_secondary_press({
-                            let (item, index) = (viewer.item.clone(), viewer.index);
-                            move |w: &mut Window, press, tx: &mut Tx| {
-                                w.felt(tx);
-                                w.areas.messages.media = Some(media_menu::Menu {
-                                    item: item.clone(),
-                                    index,
-                                    at: (press.x, press.y),
-                                    video: false,
-                                });
-                            }
-                        })
-                        .child(viewer_zoom::room(w, content)),
-                )
-                .children(after),
-        )
-        .children(
-            w.areas
-                .messages
-                .media
-                .as_ref()
-                .map(|menu| media_menu::view(w, menu)),
-        )
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key("viewer")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .pt(top)
+            .pr(right)
+            .pb(bottom)
+            .pl(left)
+            .fill(look.rail.alpha(0.92))
+            // Beside the buttons and the picture's room.
+            .on_press(|w: &mut Window| w.dispatch(Action::CloseImage))
+            .child(header)
+            .child(
+                row()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .w_full()
+                    .px(12.0)
+                    .pb(24.0)
+                    .gap(12.0)
+                    .items_center()
+                    .children(before)
+                    .child(icebreak_rune_kit::motion::dialog(
+                        col()
+                            .grow(1.0)
+                            .min_w(0.0)
+                            .h_full()
+                            .on_secondary_press({
+                                let (item, index) = (viewer.item.clone(), viewer.index);
+                                move |w: &mut Window, press, tx: &mut Tx| {
+                                    w.felt(tx);
+                                    w.areas.messages.media = Some(media_menu::Menu {
+                                        item: item.clone(),
+                                        index,
+                                        at: (press.x, press.y),
+                                        video: false,
+                                    });
+                                }
+                            })
+                            .child(viewer_zoom::room(w, content)),
+                    ))
+                    .children(after),
+            )
+            .children(
+                w.areas
+                    .messages
+                    .media
+                    .as_ref()
+                    .map(|menu| media_menu::view(w, menu)),
+            ),
+    )
 }
 
 /// Who sent the picture and when, over its file's name.

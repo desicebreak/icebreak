@@ -176,24 +176,26 @@ pub fn view(w: &Window) -> El {
         });
     }
     let at = w.picker.composer_bounds.unwrap_or_default();
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("composer/tools-backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.composer_tools.tools_open = false),
-        )
-        .child(
-            menu_panel(&w.look, "composer/tools-menu", width, list).anchored_rect_fit(
-                at,
-                Side::Top,
-                Align::Start,
-                8.0,
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("composer/tools-backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(|w: &mut Window| w.composer_tools.tools_open = false),
+            )
+            .child(
+                icebreak_rune_kit::motion::popover(
+                    menu_panel(&w.look, "composer/tools-menu", width, list),
+                    Side::Top,
+                    Align::Start,
+                )
+                .anchored_rect_fit(at, Side::Top, Align::Start, 8.0),
             ),
-        )
+    )
 }
 
 /// A row of the menu, after its label.

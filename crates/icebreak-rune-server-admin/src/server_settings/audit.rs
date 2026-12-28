@@ -6,7 +6,6 @@ use icebreak_app_state::{
     AUDIT_ACTIONS, Action, AuditInput, AuditKind, AuditLogPage, AuditSpan, AuditWords,
     SettingsAction,
 };
-use icebreak_rune_kit::icons;
 use icebreak_text::{clock, i18n::tr};
 use rune::{El, Span, col, el, rich, row, text};
 
@@ -187,17 +186,7 @@ fn audit_row(w: &Window, page: &AuditLogPage, index: usize, now: u64) -> El {
             .focusable(true)
             .hover(look.hover)
             .on_press(move |w: &mut Window| w.dispatch(audit(AuditInput::Toggle(index))))
-            .child(
-                rune::icon(
-                    if open {
-                        &icons::CHEVRON_DOWN
-                    } else {
-                        &icons::CHEVRON_RIGHT
-                    },
-                    16.0,
-                )
-                .color(look.muted),
-            );
+            .child(icebreak_rune_kit::motion::chevron(open, 16.0, look.muted));
     }
     let mut card = col().w_full().radius(8.0).fill(look.raised).child(head);
     if open {

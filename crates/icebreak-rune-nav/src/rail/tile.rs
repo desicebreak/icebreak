@@ -3,7 +3,7 @@
 #[cfg(feature = "plugins")]
 use crate::plugins::column::WindowPluginsColumn;
 use icebreak_app_state::{Ahead, Navigation};
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, motion};
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -330,16 +330,18 @@ fn pills(look: &Look, key: &str, marks: &Marks) -> Vec<El> {
             .fill(look.text)
             .absolute((ICON - super::WIDTH) / 2.0, (ICON - height) / 2.0)
     };
+    // One pill, the dot stretching as the tile opens.
+    let standing = |height| {
+        at(height)
+            .key(format!("{key}/pill"))
+            .motion(motion::CONTROL)
+    };
     if marks.selected {
-        return vec![at(PILL_OPEN).key(format!("{key}/pill"))];
+        return vec![standing(PILL_OPEN)];
     }
     let mut pills = Vec::new();
     if marks.unread {
-        pills.push(
-            at(PILL_UNREAD)
-                .key(format!("{key}/pill-dot"))
-                .group_opacity(1.0, 0.0),
-        );
+        pills.push(standing(PILL_UNREAD).group_opacity(1.0, 0.0));
     }
     pills.push(
         at(PILL_POINTED)

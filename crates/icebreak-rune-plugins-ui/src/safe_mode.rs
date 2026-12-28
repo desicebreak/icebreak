@@ -21,14 +21,20 @@ fn dialog_frame(w: &Window, key: &'static str, body: El) -> El {
         .radius(12.0)
         .fill(look.raised)
         .border(1.0, look.line);
-    col()
-        .key(key)
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(w.clear(w.scrolling(card, key, vec![body])))
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key(key)
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            .child(icebreak_rune_kit::motion::dialog(w.clear(w.scrolling(
+                card,
+                key,
+                vec![body],
+            )))),
+    )
 }
 
 pub fn active_dialog(w: &Window) -> Option<El> {

@@ -12,23 +12,26 @@ use crate::{
 /// The card takes the presses on its own ground, which would otherwise reach
 /// the backdrop.
 pub fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(format!("{key}/backdrop"))
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(
-            el().w_full()
-                .h_full()
-                .center()
-                .child(card.on_press(|_: &mut Window| {})),
-        )
+    crate::motion::layer(
+        el().key(format!("{key}/layer"))
+            .w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key(format!("{key}/backdrop"))
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .fill(rgb(0x000000).alpha(0.55))
+                    .on_press(dismiss),
+            )
+            .child(
+                el().w_full()
+                    .h_full()
+                    .center()
+                    .child(crate::motion::dialog(card.on_press(|_: &mut Window| {}))),
+            ),
+    )
 }
 
 /// The dialog's panel: a title, its body and a row of buttons.

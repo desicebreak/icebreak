@@ -52,7 +52,12 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
     if room.people.is_empty() {
         return;
     }
-    out.push(card(w, room).anchored(key(id), Side::Right, Align::Start, 8.0));
+    out.push(icebreak_rune_kit::motion::menu(card(w, room)).anchored(
+        key(id),
+        Side::Right,
+        Align::Start,
+        8.0,
+    ));
 }
 
 fn card(w: &Window, room: &ChatRoom) -> El {

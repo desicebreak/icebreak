@@ -3,7 +3,6 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_rune_kit::{
-    icons,
     look::type_,
     mobile,
     widgets::{menu_panel, menu_width},
@@ -63,18 +62,20 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     // Where it was opened, sliding up as far as it takes to show whole.
     let list = menu_panel(look, "message-menu", width, list);
     let at = menu.at;
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("message-menu/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.areas.messages.menu = None)
-                .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.menu = None),
-        )
-        .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("message-menu/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(|w: &mut Window| w.areas.messages.menu = None)
+                    .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.menu = None),
+            )
+            .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)),
+    )
 }
 
 /// Whether the row ends in a chevron: it opens a picker, or folds rows open.
@@ -130,12 +131,11 @@ fn line(w: &Window, menu: &Menu, entry: Row) -> El {
             );
     if folds(act) {
         let open = act == Act::Apps && menu.apps || act == Act::Remind && menu.remind;
-        let chevron = if open {
-            &icons::CHEVRON_DOWN
-        } else {
-            &icons::CHEVRON_RIGHT
-        };
-        line = line.child(icons::draw(chevron, 16.0, look.secondary));
+        line = line.child(icebreak_rune_kit::motion::chevron(
+            open,
+            16.0,
+            look.secondary,
+        ));
     }
     line.on_press(move |w: &mut Window, tx: &mut Tx| {
         if act == Act::Plugin {

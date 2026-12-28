@@ -4,7 +4,7 @@
 //! changes something takes the [`Action`] it sends, so a page reads as the
 //! core's choices.
 
-use crate::icons;
+use crate::{icons, motion};
 use icebreak_app_state::Action;
 use rune::{Align, Color, El, TextEdit, col, el, row, text, text_input};
 
@@ -85,14 +85,22 @@ pub fn group(parts: impl IntoIterator<Item = El>) -> El {
 
 /// A switch's track and knob, lit while it's on.
 pub fn track(look: &Look, on: bool) -> El {
-    let track = row()
+    // The knob is drawn across from where it's laid out, so sliding it lays
+    // nothing out again.
+    let across = if on { 20.0 } else { 0.0 };
+    row()
         .size(44.0, 24.0)
         .px(3.0)
         .radius(12.0)
         .items_center()
-        .fill(if on { look.accent } else { look.cover() });
-    let track = if on { track.justify_end() } else { track };
-    track.child(el().size(18.0, 18.0).radius(9.0).fill(rgb(0xffffff)))
+        .fill(if on { look.accent } else { look.cover() })
+        .child(
+            el().size(18.0, 18.0)
+                .radius(9.0)
+                .fill(rgb(0xffffff))
+                .offset(across, 0.0)
+                .offset_motion(motion::CONTROL),
+        )
 }
 
 /// A switch with its label, the description under it, and, when it can't

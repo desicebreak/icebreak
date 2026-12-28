@@ -169,7 +169,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         )
         .child(tree::render(w, &plugin_name.id, Slot::Dialog, &drawn.tree));
 
-    Some(
+    Some(icebreak_rune_kit::motion::layer(
         col()
             .key("plugin-dialog")
             .absolute(0.0, 0.0)
@@ -177,7 +177,7 @@ pub fn dialog(w: &Window) -> Option<El> {
             .h_full()
             .fill(look.rail.alpha(0.75))
             .center()
-            .child(
+            .child(icebreak_rune_kit::motion::dialog(
                 w.clear(
                     w.scrolling(
                         col()
@@ -191,6 +191,6 @@ pub fn dialog(w: &Window) -> Option<El> {
                         vec![body],
                     ),
                 ),
-            ),
-    )
+            )),
+    ))
 }

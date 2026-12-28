@@ -166,7 +166,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         Kind::Plain,
         Some(|w| w.areas.server_admin.boosts_open = false),
     )));
-    Some(
+    Some(icebreak_rune_kit::motion::layer(
         col()
             .key("boosts/backdrop")
             .absolute(0.0, 0.0)
@@ -174,8 +174,8 @@ pub fn dialog(w: &Window) -> Option<El> {
             .h_full()
             .fill(look.rail.alpha(0.75))
             .center()
-            .child(w.clear(card)),
-    )
+            .child(icebreak_rune_kit::motion::dialog(w.clear(card))),
+    ))
 }
 
 /// The way to Level 3: the share of it the boosts reach.

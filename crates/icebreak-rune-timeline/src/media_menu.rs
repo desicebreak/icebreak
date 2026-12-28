@@ -213,16 +213,18 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     }
     let list = menu_panel(look, "media-menu", width, list);
     let at = menu.at;
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("media-menu/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.areas.messages.media = None)
-                .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.media = None),
-        )
-        .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
+    icebreak_rune_kit::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .child(
+                el().key("media-menu/backdrop")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0)
+                    .on_press(|w: &mut Window| w.areas.messages.media = None)
+                    .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.media = None),
+            )
+            .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)),
+    )
 }

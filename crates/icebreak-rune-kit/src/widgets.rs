@@ -7,6 +7,7 @@ use rune::{Color, El, col, el, row, text};
 use crate::{
     icons,
     look::{Look, rgb, type_},
+    motion,
     window::Window,
 };
 
@@ -90,24 +91,26 @@ pub fn menu_width<'a>(least: f32, rows: impl IntoIterator<Item = (&'a str, f32)>
 /// Rune sizes the outer menu to the room beside its anchor. Only the
 /// viewport shrinks, leaving every action at its natural height.
 pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {
-    col()
-        .key(key)
-        .w(width)
-        .padding(8.0)
-        .radius(8.0)
-        .fill(look.panel)
-        .border(1.0, look.line)
-        .child(
-            col()
-                .key(format!("{key}/scroll"))
-                .w_full()
-                .shrink()
-                .min_h(0.0)
-                .scroll(rune::ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(rows),
-        )
+    motion::menu(
+        col()
+            .key(key)
+            .w(width)
+            .padding(8.0)
+            .radius(8.0)
+            .fill(look.panel)
+            .border(1.0, look.line)
+            .child(
+                col()
+                    .key(format!("{key}/scroll"))
+                    .w_full()
+                    .shrink()
+                    .min_h(0.0)
+                    .scroll(rune::ScrollSpec {
+                        stick_bottom: false,
+                    })
+                    .child(rows),
+            ),
+    )
 }
 
 /// A short text centred line by line. Rune wraps a text to the left, so its
@@ -177,7 +180,10 @@ pub fn button_with(
         .fill(if enabled { ground } else { ground.alpha(0.5) })
         .child(text(label).font(type_::ROW).color(ink));
     if enabled {
-        button = button.hover(look.lift(ground)).on_press(press);
+        button = button
+            .hover(look.lift(ground))
+            .press_scale(motion::PRESSED)
+            .on_press(press);
     }
     button
 }
@@ -207,6 +213,7 @@ pub fn small_button(
         .radius(6.0)
         .fill(ground)
         .hover(look.lift(ground))
+        .press_scale(motion::PRESSED)
         .child(text(label).font(type_::SMALL).color(ink))
         .on_press(press)
 }
@@ -438,11 +445,13 @@ pub fn beside(w: &Window, panel: El) -> El {
     if w.compact() {
         return panel;
     }
-    row()
-        .h_full()
-        .min_h(0.0)
-        .child(el().w(1.0).h_full().fill(w.look.line))
-        .child(panel)
+    motion::side_panel(
+        row()
+            .h_full()
+            .min_h(0.0)
+            .child(el().w(1.0).h_full().fill(w.look.line))
+            .child(panel),
+    )
 }
 
 /// A dialog's field, ready to type in as the dialog opens. A phone waits for

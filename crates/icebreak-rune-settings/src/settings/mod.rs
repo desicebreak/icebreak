@@ -209,11 +209,14 @@ pub fn view(w: &Window) -> El {
             tr("Close Settings"),
             |w| w.settings.open = false,
         ))
-        .child(if !searching && w.settings.section == Section::Profiles {
-            sheet::page_beside(w, "settings/body", page, profiles::PREVIEW)
-        } else {
-            sheet::spread(w, "settings/body", page)
-        });
+        .child(sheet::section(
+            if !searching && w.settings.section == Section::Profiles {
+                sheet::page_beside(w, "settings/body", page, profiles::PREVIEW)
+            } else {
+                sheet::spread(w, "settings/body", page)
+            },
+            title,
+        ));
 
     let card = if w.compact() {
         icebreak_rune_kit::mobile::sections(

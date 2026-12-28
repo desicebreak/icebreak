@@ -161,13 +161,17 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
 
 /// A card of the call's popups, `width` wide.
 pub fn panel(look: &Look, key: &str, width: f32, content: El) -> El {
-    col()
-        .key(key)
-        .w(width)
-        .radius(8.0)
-        .fill(look.raised)
-        .border(1.0, look.line)
-        .child(content)
+    icebreak_rune_kit::motion::popover(
+        col()
+            .key(key)
+            .w(width)
+            .radius(8.0)
+            .fill(look.raised)
+            .border(1.0, look.line)
+            .child(content),
+        rune::Side::Top,
+        rune::Align::Center,
+    )
 }
 
 /// A layer under a popup, closing it on a click beside it.

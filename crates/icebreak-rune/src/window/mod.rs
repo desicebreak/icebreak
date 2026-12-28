@@ -40,6 +40,7 @@ use icebreak_rune_timeline::forum::WindowForum;
 use icebreak_rune_timeline::interactions::WindowInteractions;
 mod control;
 pub(crate) mod keys;
+mod surfaces;
 pub use icebreak_rune_kit::window::Window;
 
 use icebreak_app_account::prelude::*;
@@ -201,11 +202,13 @@ impl WindowWindow for Window {
         if let Some(left) = self.client.show_opening() {
             tx.wake_at_key(OPENING_WAKE, now + left.as_secs_f64());
         }
+        let mut settles = false;
         let of = &self.client.state().navigation;
         if self.sidebar_of != *of {
             // So does another sidebar, while the conversation is on its way.
             self.sidebar_of = of.clone();
             tx.settle_keep_scroll();
+            settles = true;
         }
         let place = self.composer_selection;
         changed |= self.sync_composer();
@@ -213,6 +216,7 @@ impl WindowWindow for Window {
             // Another conversation takes the place of the last at once:
             // rows of the two don't fade into each other.
             tx.settle();
+            settles = true;
         }
         self.sync_editor();
         self.sync_forward();
@@ -276,6 +280,11 @@ impl WindowWindow for Window {
         self.friends.sync(state);
         if self.lists.follow(self.client.state()) {
             self.rail_pictures();
+        }
+        if settles {
+            self.surfaces = surfaces::standing(self);
+        } else {
+            surfaces::follow(self, tx);
         }
         changed
     }

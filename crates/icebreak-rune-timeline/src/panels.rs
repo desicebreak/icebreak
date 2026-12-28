@@ -113,9 +113,15 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
         .is_some_and(super::header::offers_pins)
         && !w.plugin_hides(icebreak_rune_plugins_ui::look::Part::Header)
     {
-        card.anchored_fit("pins/toggle", Side::Bottom, Align::End, 8.0)
+        icebreak_rune_kit::motion::popover(card, Side::Bottom, Align::End).anchored_fit(
+            "pins/toggle",
+            Side::Bottom,
+            Align::End,
+            8.0,
+        )
     } else {
-        card.absolute((layout.width - WIDTH - 8.0).max(0.0), 8.0)
+        icebreak_rune_kit::motion::popover(card, Side::Bottom, Align::End)
+            .absolute((layout.width - WIDTH - 8.0).max(0.0), 8.0)
     };
     card.modal(true, |w: &mut Window| w.dispatch(Action::ShowPins(false)))
 }

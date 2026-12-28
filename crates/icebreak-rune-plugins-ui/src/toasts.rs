@@ -164,6 +164,12 @@ pub fn status_bars(w: &Window) -> Option<El> {
     })
 }
 
+/// How many toasts plugins have put up.
+pub fn waiting(w: &Window) -> usize {
+    let slots = w.client.state().plugin_slots.as_deref();
+    slots.map_or(0, |slots| slots.drawn(Slot::Toast).count())
+}
+
 pub fn layer(w: &Window) -> Option<El> {
     let slots = w.client.state().plugin_slots.as_deref()?;
     let look = &w.look;
@@ -279,7 +285,7 @@ pub fn layer(w: &Window) -> Option<El> {
                 )));
             });
         }
-        stack = stack.child(card);
+        stack = stack.child(icebreak_rune_kit::motion::toast(card));
     }
 
     if hidden > 0 || (w.plugins_ui.toasts_expanded && visible.len() > MAX_VISIBLE) {

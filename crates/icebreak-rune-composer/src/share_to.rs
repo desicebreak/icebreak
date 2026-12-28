@@ -135,16 +135,18 @@ pub fn view(w: &Window, waiting: &Waiting) -> El {
             }),
         )));
 
-    col()
-        .key("share/backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        // Keeps a press beside the card from reaching what is under it.
-        .on_press(|_: &mut Window| {})
-        .child(w.clear(modal))
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key("share/backdrop")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            // Keeps a press beside the card from reaching what is under it.
+            .on_press(|_: &mut Window| {})
+            .child(icebreak_rune_kit::motion::dialog(w.clear(modal))),
+    )
 }
 
 /// What waits: the start of the text, or the files' names.

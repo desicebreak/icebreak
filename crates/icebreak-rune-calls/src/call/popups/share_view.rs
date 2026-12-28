@@ -379,7 +379,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
     let setting = share.side?;
     let rows = side_choices(w, share)?;
     Some(
-        super::panel(
+        icebreak_rune_kit::motion::menu(super::panel(
             &w.look,
             "call/share-side",
             SIDE,
@@ -389,7 +389,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 }),
-        )
+        ))
         .on_hover_change(|w: &mut Window, inside: bool, _: &mut rune::Tx| {
             if inside && let Some(share) = &mut w.areas.calls.share {
                 share.pending.keep();

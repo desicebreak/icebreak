@@ -19,7 +19,7 @@ fn rect(runtime: &rune::Runtime<crate::window::Window>, key: &str) -> [f32; 4] {
         .unwrap_or_else(|| panic!("no element {key}"))
 }
 
-fn open_new_dm(runtime: &mut rune::Runtime<crate::window::Window>) {
+pub(super) fn open_new_dm(runtime: &mut rune::Runtime<crate::window::Window>) {
     {
         let state = &mut runtime.state.client.app.state;
         state.new_dm = Some(NewDm {
@@ -54,6 +54,7 @@ fn a_dialog_is_a_page_on_a_phone_and_back_closes_it() {
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/new");
     open_new_dm(&mut runtime);
+    super::at_rest(&mut runtime);
     let [x, y, w, h] = rect(&runtime, "new-dm/modal");
     assert!(x.abs() < 1.0 && y.abs() < 1.0, "from the corner");
     assert!(
@@ -74,6 +75,7 @@ fn a_dialog_is_a_page_on_a_phone_and_back_closes_it() {
 fn a_dialog_stays_a_card_on_the_desktop() {
     let mut runtime = preview();
     open_new_dm(&mut runtime);
+    super::at_rest(&mut runtime);
     let [_, _, w, h] = rect(&runtime, "new-dm/modal");
     assert_eq!((w, h), (420.0, 440.0));
 }

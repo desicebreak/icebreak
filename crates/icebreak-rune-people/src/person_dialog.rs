@@ -272,16 +272,21 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
                 ready.then_some(|w: &mut Window| w.answer_person()),
             )),
     );
-    col()
-        .key("person-dialog/backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(body.modal(true, |w: &mut Window| {
-            w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
-        }))
+    icebreak_rune_kit::motion::layer(
+        col()
+            .key("person-dialog/backdrop")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(look.rail.alpha(0.75))
+            .center()
+            .child(icebreak_rune_kit::motion::dialog(body.modal(
+                true,
+                |w: &mut Window| {
+                    w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
+                },
+            ))),
+    )
 }
 
 /// What the person dialog says.

@@ -19,51 +19,53 @@ pub fn leave_question(
     leave: fn(&mut Window),
 ) -> El {
     let look = &w.look;
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .fill(rgb(0x000000).alpha(0.55))
-        .center()
-        .child(
-            col()
-                .key(format!("{prefix}/leaving"))
-                .w(w.card_width(440.0))
-                .max_w_full()
-                .padding(16.0)
-                .gap(10.0)
-                .radius(10.0)
-                .fill(look.sidebar)
-                .child(
-                    text(tr("Are you sure you want to go?"))
-                        .font(type_::TITLE)
-                        .color(look.text),
-                )
-                .child(
-                    text(tr("Any changes you made will be lost if you exit now."))
-                        .font(type_::ROW)
-                        .color(look.secondary)
-                        .wrap(),
-                )
-                .child(
-                    row()
-                        .w_full()
-                        .pt(6.0)
-                        .gap(8.0)
-                        .justify_end()
-                        .child(button(
-                            look,
-                            &format!("{prefix}/stay"),
-                            tr("Back to editing"),
-                            Kind::Plain,
-                            Some(stay),
-                        ))
-                        .child(button(
-                            look,
-                            &format!("{prefix}/leave"),
-                            tr("Exit"),
-                            Kind::Danger,
-                            Some(leave),
-                        )),
-                ),
-        )
+    crate::motion::layer(
+        el().w_full()
+            .h_full()
+            .absolute(0.0, 0.0)
+            .fill(rgb(0x000000).alpha(0.55))
+            .center()
+            .child(crate::motion::dialog(
+                col()
+                    .key(format!("{prefix}/leaving"))
+                    .w(w.card_width(440.0))
+                    .max_w_full()
+                    .padding(16.0)
+                    .gap(10.0)
+                    .radius(10.0)
+                    .fill(look.sidebar)
+                    .child(
+                        text(tr("Are you sure you want to go?"))
+                            .font(type_::TITLE)
+                            .color(look.text),
+                    )
+                    .child(
+                        text(tr("Any changes you made will be lost if you exit now."))
+                            .font(type_::ROW)
+                            .color(look.secondary)
+                            .wrap(),
+                    )
+                    .child(
+                        row()
+                            .w_full()
+                            .pt(6.0)
+                            .gap(8.0)
+                            .justify_end()
+                            .child(button(
+                                look,
+                                &format!("{prefix}/stay"),
+                                tr("Back to editing"),
+                                Kind::Plain,
+                                Some(stay),
+                            ))
+                            .child(button(
+                                look,
+                                &format!("{prefix}/leave"),
+                                tr("Exit"),
+                                Kind::Danger,
+                                Some(leave),
+                            )),
+                    ),
+            )),
+    )
 }

@@ -54,17 +54,7 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
         if changed && !open {
             head = head.child(el().size(8.0, 8.0).radius(4.0).fill(look.accent));
         }
-        head = head.child(
-            rune::icon(
-                if open {
-                    &icons::CHEVRON_DOWN
-                } else {
-                    &icons::CHEVRON_RIGHT
-                },
-                16.0,
-            )
-            .color(look.muted),
-        );
+        head = head.child(icebreak_rune_kit::motion::chevron(open, 16.0, look.muted));
     }
     if let Some(own) = own {
         head = head.child(own);
