@@ -190,7 +190,9 @@ pub fn view(w: &Window) -> El {
     }
     sidebar = sidebar.child(list);
     if let Some(dock) = icebreak_rune_calls::voice::dock(w) {
-        sidebar = sidebar.child(dock);
+        // Its ground stays between the frame's side lines.
+        let side = if w.compact() { 0.0 } else { 1.0 };
+        sidebar = sidebar.child(col().w_full().px(side).child(dock));
     }
     if w.plugin_hides(Part::AccountPanel) || super::account::shared(w) {
         return sidebar;

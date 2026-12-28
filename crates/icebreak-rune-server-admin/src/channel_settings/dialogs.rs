@@ -175,7 +175,7 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
 
     let mut list = col().w_full().gap(4.0);
     if !roles.is_empty() {
-        list = list.child(form::heading(look, tr("ROLES")));
+        list = list.child(form::heading(look, tr("Roles")));
     }
     for role in roles {
         let id = role.id.clone();
@@ -206,7 +206,7 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
         );
     }
     if !members.is_empty() {
-        list = list.child(form::heading(look, tr("MEMBERS")));
+        list = list.child(form::heading(look, tr("Members")));
     }
     for member in members {
         let id = member.id.clone();

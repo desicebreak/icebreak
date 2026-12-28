@@ -50,7 +50,7 @@ narrowed to the window or take the page
 - The quick switcher (`crates/icebreak-rune-nav/src/switcher.rs`), from Ctrl+K wherever the keys are
   (the key in K's place where the layout has no Latin letters, as every
   shortcut's letter the window takes):
-  the core's `switcher_places` for what's typed (PREVIOUS CHANNELS while
+  the core's `switcher_places` for what's typed (Previous channels while
   nothing is), each with its picture or channel icon, where it is and its
   mentions; Up, Down and Tab move to the place Enter goes to.
 - New message, from the DM list's pencil: the people the core finds for

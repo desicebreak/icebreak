@@ -133,7 +133,7 @@ fn installed_tab(w: &Window) -> Vec<El> {
                 None,
             ));
         }
-        out.push(form::titled(w, tr("THEMES THAT COULDN'T BE OPENED"), rows));
+        out.push(form::titled(w, tr("Themes that couldn't be opened"), rows));
     }
     if !shelf.custom.is_empty() {
         out.push(own_themes(w));
@@ -280,7 +280,7 @@ fn own_themes(w: &Window) -> El {
         .iter()
         .any(|custom| w.prefs.theme.as_deref() == Some(custom.id.as_str()));
     let mut head = row().w_full().gap(8.0).items_center().child(
-        text(tr("YOUR THEMES"))
+        text(tr("Your themes"))
             .font(type_::HEADING)
             .color(look.muted)
             .grow(1.0),
@@ -338,7 +338,7 @@ fn create_tab(w: &Window) -> El {
                 .w_full()
                 .gap(8.0)
                 .child(
-                    text(tr("YOUR THEMES"))
+                    text(tr("Your themes"))
                         .font(type_::HEADING)
                         .color(w.look.muted),
                 )

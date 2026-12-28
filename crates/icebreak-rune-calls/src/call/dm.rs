@@ -104,7 +104,10 @@ fn call_invite(w: &Window, room: &ChatRoom) -> El {
         ));
     }
     let incoming = room.incoming;
-    let anonymous = room.people.is_empty() || w.prefs.streamer.on;
+    let anonymous = room.people.is_empty()
+        || w.prefs
+            .streamer
+            .active(w.client.state().voice.sharing.is_some());
     let note = match (incoming, anonymous) {
         (true, true) => tr("Incoming call.").to_owned(),
         (true, false) => incoming_note(&room.people),
@@ -168,7 +171,12 @@ pub fn incoming_card(w: &Window) -> Option<El> {
     // The open DM's own call answers in its panel.
     let room = ringing(state).find(|room| state.selected.as_ref() != Some(&room.id))?;
     let look = &w.look;
-    let detail = if room.person.is_some() || room.people.is_empty() || w.prefs.streamer.on {
+    let detail = if room.person.is_some()
+        || room.people.is_empty()
+        || w.prefs
+            .streamer
+            .active(w.client.state().voice.sharing.is_some())
+    {
         tr("Incoming call").to_owned()
     } else {
         call_summary(&room.people, tr("{} is calling"), tr("{} are calling"))

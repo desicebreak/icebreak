@@ -93,12 +93,6 @@ impl Prefs {
         self.set_bool("gpu_encoding", on);
     }
 
-    pub fn set_live_preview(&mut self, on: bool) {
-        self.voice.enhanced_live_preview = on;
-        icebreak_media::stream_worker::set_enhanced_preview(on);
-        self.set_bool("enhanced_live_preview", on);
-    }
-
     pub fn set_hide_share_cursor(&mut self, on: bool) {
         self.voice.hide_share_cursor = on;
         icebreak_media::stream_worker::set_hide_cursor(on);

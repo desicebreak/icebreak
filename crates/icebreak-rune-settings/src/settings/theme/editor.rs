@@ -309,7 +309,7 @@ pub(super) fn view(w: &Window, editor: &Editor) -> El {
             .collect();
         out = out.child(form::titled(
             w,
-            tr("START FROM"),
+            tr("Start from"),
             vec![
                 form::choice(
                     w,
@@ -352,7 +352,7 @@ pub(super) fn view(w: &Window, editor: &Editor) -> El {
     for (index, field) in editor.fields.iter().enumerate() {
         colours.push(colour_row(w, editor, index, field));
     }
-    out = out.child(form::titled(w, tr("EVERY COLOUR"), colours));
+    out = out.child(form::titled(w, tr("Every colour"), colours));
     let share = |key: &str, label: &str, press: fn(&mut Window)| {
         let button = small_button(look, key, label, Kind::Plain, press);
         if valid { button } else { button.opacity(0.5) }

@@ -127,6 +127,10 @@ pub fn sharing_rows(stream: &StreamStats, words: Words) -> Vec<(&'static str, St
             words(later("Resolution:")),
             picture(stream.width, stream.height, stream.fps, words),
         ),
+        (
+            words(later("Frames sent:")),
+            fill(words(later("{} fps")), &[&stream.sent_fps]),
+        ),
         (words(later("Sending:")), rate(stream.sent_kbps)),
         (words(later("Aiming for:")), rate(stream.target_kbps)),
         (
@@ -164,7 +168,8 @@ pub fn sharing_rows(stream: &StreamStats, words: Words) -> Vec<(&'static str, St
     rows
 }
 
-/// The Stream tab's rows for the stream this account watches.
+/// The Stream tab's rows for the stream this account watches. What only a
+/// decoded picture tells isn't listed before the first.
 pub fn watching_rows(watching: &WatchStats, words: Words) -> Vec<(&'static str, String)> {
     let started = !watching.decoder.is_empty();
     let decoder = if started {
@@ -174,12 +179,16 @@ pub fn watching_rows(watching: &WatchStats, words: Words) -> Vec<(&'static str, 
     };
     let mut rows = vec![(words(later("Decoder:")), decoder)];
     gpu(&mut rows, &watching.decoder, watching.hardware, words);
-    rows.extend([
-        (words(later("Codec:")), watching.codec.clone()),
-        (
+    if !watching.codec.is_empty() {
+        rows.push((words(later("Codec:")), watching.codec.clone()));
+    }
+    if watching.width > 0 {
+        rows.push((
             words(later("Resolution:")),
             picture(watching.width, watching.height, watching.fps, words),
-        ),
+        ));
+    }
+    rows.extend([
         (words(later("Receiving:")), rate(watching.received_kbps)),
         (
             words(later("Packets received:")),

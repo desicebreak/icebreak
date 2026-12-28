@@ -176,7 +176,6 @@ fn perform(
             ceiling,
             effort,
             hardware,
-            enhanced_preview,
             gpu,
             engines: found,
         } => {
@@ -204,8 +203,6 @@ fn perform(
                 effort,
                 #[cfg(not(target_os = "linux"))]
                 hardware,
-                enhanced_preview,
-                next_local_preview: None,
                 preview_scratch: Vec::new(),
                 started: Instant::now(),
                 streaming: false,

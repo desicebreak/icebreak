@@ -41,25 +41,14 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
     let ready = may_edit && !core.saving;
     let page = &core.permissions;
 
-    let mut body = col()
-        .w_full()
-        .gap(16.0)
-        .child(form::title(
-            look,
-            if category {
-                tr("Category Settings")
-            } else {
-                tr("Channel Permissions")
-            },
-        ))
-        .child(form::note(
-            look,
-            if category {
-                tr("Use permissions to customize who can do what in this category.")
-            } else {
-                tr("Use permissions to customize who can do what in this channel.")
-            },
-        ));
+    let mut body = col().w_full().gap(16.0).child(form::note(
+        look,
+        if category {
+            tr("Use permissions to customize who can do what in this category.")
+        } else {
+            tr("Use permissions to customize who can do what in this channel.")
+        },
+    ));
 
     if !category && let Some((_, name)) = app.sync_category(room) {
         let synced = app.synced(room);
@@ -149,13 +138,13 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
     }
     body = body
         .child(private_box)
-        .child(form::heading(look, tr("ADVANCED PERMISSIONS")));
+        .child(form::heading(look, tr("Advanced permissions")));
 
     let shown = page.shown();
     let everyone = page.is_everyone(&shown);
     let mut perms_col = col().grow(1.0).min_w(0.0).gap(4.0);
     for (heading, bits) in channel_groups(core.kind) {
-        perms_col = perms_col.child(form::heading(look, &tr(heading).to_uppercase()).pt(12.0));
+        perms_col = perms_col.child(form::heading(look, tr(heading)).pt(12.0));
         for &bit in *bits {
             let (title, desc) = channel_permission(bit, core.kind, everyone);
             perms_col = perms_col.child(overwrite_row(
@@ -224,7 +213,7 @@ fn overwrite_list(w: &Window, core: &ChannelSettingsScreen, ready: bool) -> El {
             .h(28.0)
             .items_center()
             .child(
-                text(tr("ROLES/MEMBERS"))
+                text(tr("Roles/Members"))
                     .font(type_::HEADING)
                     .color(look.muted)
                     .grow(1.0)

@@ -55,10 +55,11 @@ impl Capture {
         matches!(self, Self::X11(_) | Self::Pattern(_))
     }
 
-    /// The newest picture, if there's one since the last.
-    pub(super) fn take(&mut self) -> Result<Option<Picture>> {
+    /// The newest picture since the last, waiting up to `wait` for one a
+    /// compositor or a camera is yet to give.
+    pub(super) fn take(&mut self, wait: Duration) -> Result<Option<Picture>> {
         Ok(match self {
-            Self::PipeWire(stream) => stream.take(Duration::ZERO),
+            Self::PipeWire(stream) => stream.take(wait),
             Self::X11(capture) => capture.take()?.map(|picture| {
                 let size = (picture.width, picture.height);
                 // SAFETY: the capture writes a segment only while it holds

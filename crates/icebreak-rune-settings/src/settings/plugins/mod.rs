@@ -49,7 +49,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     actions = actions.child(small_button(
         look,
         "settings/plugins/install-file",
-        tr("Install .js…"),
+        tr("Install from a file…"),
         Kind::Primary,
         |w| w.pick_plugin_file(),
     ));
@@ -135,10 +135,11 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         out = out.child(list);
     }
 
-    out = out.child(super::toggle_row(
+    out = out.child(super::form::untitled(vec![super::form::toggle_row(
         w,
         "settings/plugins/powerful",
         tr("Allow powerful plugin capabilities"),
+        tr("Plugins can ask to do what Icebreak refuses by default. You're asked the first time."),
         view.advanced.powerful,
         |w| {
             let next = !w
@@ -149,7 +150,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
             w.dispatch(Action::Plugin(PluginAction::SetPowerful(next)));
             w.refresh_plugin_page();
         },
-    ));
+    )]));
 
     if view.advanced.sandbox_unavailable {
         out = out.child(

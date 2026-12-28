@@ -63,7 +63,7 @@ pub fn panel(w: &Window) -> El {
         .items_center()
         .pt(12.0)
         .px(16.0);
-    if !(hint && w.prefs.hide_voice_hint()) {
+    if !(description.is_empty() || hint && w.prefs.hide_voice_hint()) {
         let mut said = text(description)
             .font(type_::ROW)
             .color(look.muted)

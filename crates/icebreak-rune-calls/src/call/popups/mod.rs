@@ -90,6 +90,7 @@ pub fn close(w: &mut Window) {
     calls.popup_above = None;
     calls.listing = false;
     calls.soundboard_volume = None;
+    calls.sound_search = rune::TextEdit::default();
     calls.meter = None;
     calls.person = None;
 }

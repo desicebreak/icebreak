@@ -42,9 +42,9 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
         form.default_name.as_str()
     };
     let heading = if form.message.is_some() {
-        tr("THREAD NAME (OPTIONAL)")
+        tr("Thread name (optional)")
     } else {
-        tr("THREAD NAME")
+        tr("Thread name")
     };
 
     let mut content = col()

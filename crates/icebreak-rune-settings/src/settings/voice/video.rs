@@ -99,7 +99,6 @@ pub(super) fn video_card(w: &Window) -> El {
         ))
     });
     let encode = voice.gpu_encoding.unwrap_or(true);
-    let live = voice.enhanced_live_preview;
     let cursor = voice.hide_share_cursor;
     let rows = vec![
         form::setting_below(w, "settings/camera", Key::Camera, None, camera_list),
@@ -117,15 +116,6 @@ pub(super) fn video_card(w: &Window) -> El {
             encode,
             move |w| {
                 w.prefs.set_gpu_encoding(!encode);
-            },
-        ),
-        form::switch(
-            w,
-            "settings/live-preview",
-            Key::LivePreview,
-            live,
-            move |w| {
-                w.prefs.set_live_preview(!live);
             },
         ),
         form::switch(

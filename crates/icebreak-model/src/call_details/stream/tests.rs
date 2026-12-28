@@ -18,6 +18,7 @@ fn everything() -> LinkStats {
             fps: 60,
             target_kbps: 12_000,
             sent_kbps: 9_800,
+            sent_fps: 58,
             keyframe_requests: 3,
             packets: 2000,
             resent: 20,
@@ -76,6 +77,7 @@ Left the GPU's path: The GPU couldn't convert the picture
 Codec: AV1
 Captured: 3440×1440 screen
 Resolution: 2560×1072 at 60 fps
+Frames sent: 58 fps
 Sending: 9.8 Mbit/s
 Aiming for: 12.0 Mbit/s
 Frames skipped (backed up): 7

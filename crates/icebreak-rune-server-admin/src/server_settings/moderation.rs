@@ -170,14 +170,14 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
                 .wrap()
                 .padding(10.0)
                 .radius(6.0)
-                .fill(look.rail),
+                .fill(look.raised),
         );
     }
     col()
         .w_full()
         .gap(20.0)
         .child(form::group([
-            form::heading(look, tr("VERIFICATION LEVEL")),
+            form::heading(look, tr("Verification level")),
             form::note(
                 look,
                 if community {
@@ -198,7 +198,7 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
             ),
         ]))
         .child(form::group([
-            form::heading(look, tr("SENSITIVE CONTENT FILTERS")),
+            form::heading(look, tr("Sensitive content filters")),
             form::note(
                 look,
                 tr(

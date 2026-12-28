@@ -1,6 +1,8 @@
 //! The call's volume track: a row of fill and rest the pointer drags,
 //! with a mark at its middle and its value in words.
 
+use std::rc::Rc;
+
 use icebreak_audio::volume::MAX_PERCENT;
 use rune::{Color, Drag, El, Phase, col, el, row, text};
 
@@ -79,16 +81,47 @@ pub struct Slider {
 }
 
 impl Slider {
+    /// The track, which the arrow keys move too, each a fortieth of it.
+    fn track(&self, w: &Window, change: impl Fn(&mut Window, u32, bool) + 'static) -> El {
+        let (value, end) = (self.value, self.end);
+        let step = (end / 40).max(1) as i32;
+        let change = Rc::new(change);
+        let stepped = change.clone();
+        track(
+            w,
+            self.key.clone(),
+            &self.label,
+            (value, end),
+            w.look.text,
+            move |w, value, done| change(w, value, done),
+        )
+        .on_step(move |w: &mut Window, by, _| {
+            let next = (value as i32 + by * step).clamp(0, end as i32);
+            stepped(w, next as u32, true);
+        })
+    }
+
+    /// The track and its value in words beside it, for a row that has its
+    /// label already.
+    pub fn line(self, w: &Window, change: impl Fn(&mut Window, u32, bool) + 'static) -> El {
+        let track = self.track(w, change);
+        row()
+            .w(if w.compact() { 170.0 } else { 260.0 })
+            .gap(10.0)
+            .items_center()
+            .child(el().grow(1.0).min_w(0.0).child(track))
+            .child(
+                row()
+                    .w(40.0)
+                    .justify_end()
+                    .child(text(self.shown).font(type_::SMALL).color(w.look.secondary)),
+            )
+    }
+
+    /// The label and the value over the track.
     pub fn view(self, w: &Window, change: impl Fn(&mut Window, u32, bool) + 'static) -> El {
         let look = &w.look;
-        let track = track(
-            w,
-            self.key,
-            &self.label,
-            (self.value, self.end),
-            look.text,
-            change,
-        );
+        let track = self.track(w, change);
         let head = row()
             .w_full()
             .gap(8.0)

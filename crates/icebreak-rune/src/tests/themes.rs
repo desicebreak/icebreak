@@ -114,18 +114,18 @@ fn a_built_in_tile_is_chosen_and_revert_goes_back() {
 fn the_window_keeps_how_see_through_it_is() {
     let mut runtime = preview();
     open(&mut runtime, "window");
-    if runtime.find("settings/see-through/amount/up").is_none() {
+    if runtime.find("settings/see-through/amount/slider").is_none() {
         // Windows, or the processor drawing: the card says why instead.
         return;
     }
     tap(&mut runtime, "settings/see-through/follow/1");
-    tap(&mut runtime, "settings/see-through/amount/up");
+    tap(&mut runtime, "settings/see-through/amount/slider");
     tap(&mut runtime, "settings/see-through/look/2");
     tap(&mut runtime, "settings/see-through/grain/switch");
     let kept = Prefs::load(runtime.state.client.root());
     let see: serde_json::Value = kept.get("see_through").expect("kept");
     assert_eq!(see["follow_theme"], false);
-    assert_eq!(see["amount"], 10);
+    assert_eq!(see["amount"], 50);
     assert_eq!(see["look"], "frosted");
     assert_eq!(see["grain"], false);
 }

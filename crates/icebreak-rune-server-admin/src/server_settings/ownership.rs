@@ -155,7 +155,7 @@ fn delete(w: &Window, ask: &DeleteAsk) -> El {
         &[&ask.name],
     ));
     if ask.by_name {
-        body = body.child(typed(w, tr("ENTER SERVER NAME"), ask.sending));
+        body = body.child(typed(w, tr("Enter server name"), ask.sending));
         if ask.wrong {
             body = body.child(form::error(
                 look,
@@ -198,7 +198,7 @@ fn transfer(w: &Window, server: &str, ask: &TransferAsk) -> El {
                 .w_full()
                 .wrap(),
             )
-            .child(typed(w, tr("VERIFICATION CODE"), ask.sending));
+            .child(typed(w, tr("Verification code"), ask.sending));
         if let Some(error) = &ask.error {
             body = body.child(form::error(look, error));
         }

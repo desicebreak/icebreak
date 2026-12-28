@@ -244,3 +244,27 @@ fn a_dm_chosen_waits_off_screen_and_what_is_typed_goes_to_it() {
     assert_eq!(state.selected.as_deref(), Some(EVE));
     assert_eq!(runtime.state.composer.text, "h");
 }
+
+#[test]
+fn the_friends_page_makes_way_for_the_inbox() {
+    let mut rt = super::title_bar::with_bar(false, true);
+    rt.state.client.app.state.discord_mut().user = Some("100".into());
+    rt.state.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    rt.invalidate();
+    super::press(&mut rt, "dm/friends");
+    rt.state.inbox_ui.open = true;
+    for width in [1440., 1280., 1080.] {
+        rt.set_viewport((width, 900.), 1.);
+        super::settled(&mut rt, "friends/search-box");
+        assert!(rt.find("active-now").is_none(), "no room at {width}");
+        let elements = rt.elements();
+        let add = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("friends/add-open"))
+            .expect("Add Friend");
+        let end = add.rect[0] + add.rect[2];
+        assert!(end <= width - 360., "under the inbox at {width}: {end}");
+    }
+}

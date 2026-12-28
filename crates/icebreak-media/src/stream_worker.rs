@@ -95,12 +95,12 @@ use types::picked;
 pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
+#[cfg(target_os = "linux")]
+pub(crate) use watch::picture_wait;
 use watch::{Shows, next_frame, watch};
 #[cfg(d3d11enc)]
 use windows_share::share_screen;
-pub use worker::{
-    Worker, hides_cursor, set_enhanced_preview, set_hardware_encoding, set_hide_cursor,
-};
+pub use worker::{Worker, hides_cursor, set_hardware_encoding, set_hide_cursor};
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/x11_capture.rs")]
 #[cfg_attr(
@@ -154,12 +154,12 @@ pub const ARGUMENT: &str = "--stream-worker";
 /// so on its reports' line ([`icebreak_model::frames::FRAME_LINE`]).
 const FRAME_LINES: &str = "ICEBREAK_FRAME_LINES";
 
-/// The largest preview of the shared screen the UI shows.
-pub const PREVIEW_WIDTH: u32 = 1280;
-pub const PREVIEW_HEIGHT: u32 = 720;
+/// The largest preview of the shared screen the UI shows: the largest
+/// stream's own size.
+const PREVIEW: (u32, u32) = Resolution::Source.bounds();
 /// The most frames a second a share is made at: what `voice.go_live` takes
 /// (the encoders take as many), above the menu's highest preset.
-pub const MOST_FPS: u32 = 120;
+pub const MOST_FPS: u32 = StreamQuality::MOST_FPS;
 
 /// The frame rate a share runs at for the one asked: 1 to [`MOST_FPS`].
 fn share_fps(asked: u32) -> u32 {

@@ -116,6 +116,7 @@ pub const SHARE_CONTROL: &str = "voice/share";
 /// shows once it's all in.
 pub fn open_share(w: &mut Window, above: &'static str) {
     let share = Share::open(w);
+    super::frame_rate::start(w, share.quality.fps);
     let calls = &mut w.areas.calls;
     calls.share = Some(share);
     calls.popup_above = Some(above);

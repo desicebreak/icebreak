@@ -314,7 +314,7 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
                 ..
             } => {
                 after.push(line(look));
-                after.push(text(tr("TOKEN")).font(type_::HEADING).color(look.muted));
+                after.push(text(tr("Token")).font(type_::HEAD).color(look.text));
                 after.push(
                     row()
                         .w_full()

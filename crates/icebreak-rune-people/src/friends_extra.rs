@@ -118,6 +118,9 @@ pub(super) fn no_blocked(w: &Window, filtered: bool) -> rune::El {
         .padding(16.0)
 }
 
+/// The window, without the inbox, that holds the note on one line.
+const NOTE_WINDOW: f32 = 900.0;
+
 /// Discord's note over the friends: accounts blocked or ignored are in
 /// the settings. It shows once some account is, and can be closed.
 pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
@@ -147,8 +150,10 @@ pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
                 .color(look.accent),
         )
         .on_press(|w: &mut Window| w.open_settings_on(Section::Discord));
-    // A phone has no room for the link beside the words.
-    let said = if w.compact() {
+    // A phone, or a window with the inbox open, can have no room for the
+    // link beside the words.
+    let narrow = w.compact() || super::friends::page_window(w) < NOTE_WINDOW;
+    let said = if narrow {
         col().child(words).child(row().child(settings))
     } else {
         row()
@@ -164,7 +169,7 @@ pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
             .px(16.0)
             .pt(12.0)
             // The link's own height leaves room under it.
-            .pb(if w.compact() { 2.0 } else { 12.0 })
+            .pb(if narrow { 2.0 } else { 12.0 })
             .gap(8.0)
             .items_center()
             .radius(8.0)

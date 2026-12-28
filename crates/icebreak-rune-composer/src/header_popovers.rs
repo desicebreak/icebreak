@@ -50,7 +50,11 @@ fn line(
     let room = w.client.state().selected.clone().unwrap_or_default();
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(label.clone())
-            .font(if w.compact() { type_::MENU } else { type_::ROW })
+            .font(if w.compact() {
+                type_::ROW
+            } else {
+                type_::CONTEXT
+            })
             .color(look.text)
             .truncate(),
     );

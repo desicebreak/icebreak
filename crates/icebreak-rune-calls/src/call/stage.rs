@@ -125,7 +125,8 @@ pub fn call_summary(people: &[VoicePerson], one: &str, many: &str) -> String {
     i18n::fill(many, &[&names])
 }
 
-/// What the line over the stage, or a channel's Join, says of the call.
+/// What the line over the stage, or a channel's Join, says of the call:
+/// nothing while this account is alone in a voice channel.
 pub fn description(w: &Window) -> String {
     let state = w.client.state();
     let voice = &state.voice;
@@ -153,7 +154,7 @@ pub fn description(w: &Window) -> String {
     }
     if voice_here(w) {
         return if voice.participants.len() == 1 {
-            tr("You're here alone. Stay as long as you like; others can join later.").into()
+            String::new()
         } else {
             tr(VOICE_HINT).into()
         };

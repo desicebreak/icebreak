@@ -313,7 +313,7 @@ fn a_phones_members_have_no_column_headings() {
         let elements = runtime.elements();
         elements
             .iter()
-            .any(|e| e.text.as_deref() == Some("JOINED DISCORD"))
+            .any(|e| e.text.as_deref() == Some("Joined Discord"))
     };
     assert!(shown(preview()));
     assert!(!shown(phone()));

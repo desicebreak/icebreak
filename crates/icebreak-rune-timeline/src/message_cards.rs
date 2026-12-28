@@ -113,7 +113,7 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
     let (heading, body) = match w.client.state().inline_invites.get(code)? {
         InlineInvite::NotAServer => return None,
         InlineInvite::Loading => (
-            tr("RESOLVING INVITE"),
+            tr("Resolving invite"),
             row()
                 .gap(12.0)
                 .items_center()
@@ -124,11 +124,11 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
             // Discord's client words it by who sent the invite.
             let (heading, ask) = if own {
                 (
-                    tr("YOU SENT AN INVITE, BUT"),
+                    tr("You sent an invite, but"),
                     tr("Try sending a new invite"),
                 )
             } else {
-                (tr("YOU'VE BEEN INVITED, BUT"), tr("Ask for a new invite"))
+                (tr("You've been invited, but"), tr("Ask for a new invite"))
             };
             (
                 heading,
@@ -195,9 +195,9 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
                 },
             );
             let heading = if own {
-                tr("YOU SENT AN INVITE TO JOIN A SERVER")
+                tr("You sent an invite to join a server")
             } else {
-                tr("YOU'VE BEEN INVITED TO JOIN A SERVER")
+                tr("You've been invited to join a server")
             };
             (
                 heading,

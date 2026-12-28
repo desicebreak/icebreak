@@ -15,8 +15,10 @@
 
 use crate::prelude::*;
 use crate::*;
+use icebreak_app_state::AppState;
 use icebreak_app_state::state::commands::{CommandTarget, SlashCommand};
 use icebreak_model::chat::CommandIndex;
+use icebreak_model::commands::CommandApp;
 use icebreak_protocol::chat::CommandRun;
 
 /// What the window asks of this area.
@@ -86,6 +88,39 @@ trait CommandsHelpers {
     fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>>;
 }
 
+/// The pictures of the apps whose commands are listed, each found once.
+struct AppIcons<'a> {
+    state: &'a AppState,
+    room: &'a str,
+    found: Vec<(&'a str, Option<String>)>,
+}
+
+impl<'a> AppIcons<'a> {
+    fn new(state: &'a AppState, room: &'a str) -> Self {
+        Self {
+            state,
+            room,
+            found: Vec::new(),
+        }
+    }
+
+    /// The app's icon, or its bot's picture: the index's, or the one the bot
+    /// has here.
+    fn of(&mut self, app: Option<&'a CommandApp>) -> Option<String> {
+        let app = app?;
+        if let Some((_, icon)) = self.found.iter().find(|(id, _)| *id == app.id) {
+            return icon.clone();
+        }
+        let icon = self
+            .state
+            .directory_of(self.room)
+            .app_icon(app)
+            .or_else(|| self.state.person(app.bot_id.as_deref()?)?.avatar);
+        self.found.push((&app.id, icon.clone()));
+        icon
+    }
+}
+
 impl CommandsQueries for Application {
     fn slash_commands(&self, room: &str, query: &str) -> Vec<SlashCommand> {
         if let Some(index) = self.state.app_commands.index(room) {
@@ -100,11 +135,11 @@ impl CommandsQueries for Application {
             && let Some(place) = self.command_place(room)
         {
             use icebreak_model::commands::{MESSAGE, USER};
-            let directory = self.state.directory_of(room);
             let kind = match target {
                 CommandTarget::Message => MESSAGE,
                 CommandTarget::User => USER,
             };
+            let mut icons = AppIcons::new(&self.state, room);
             return index
                 .usable(&place)
                 .filter(|command| command.kind == kind)
@@ -117,8 +152,7 @@ impl CommandsQueries for Application {
                         description: command.description.clone(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app
-                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
+                        app_icon: icons.of(app),
                     }
                 })
                 .collect();
@@ -351,7 +385,6 @@ impl CommandsHelpers for Application {
         let Some(place) = self.command_place(room) else {
             return vec![];
         };
-        let directory = self.state.directory_of(room);
         let query = query.trim().to_lowercase();
         let fits = |name: &str| {
             let name = name.to_lowercase();
@@ -361,6 +394,7 @@ impl CommandsHelpers for Application {
                     .any(|word| word.starts_with(&query))
                 || name.starts_with(&query)
         };
+        let mut icons = AppIcons::new(&self.state, room);
         index
             .usable(&place)
             .filter(|command| command.kind == CHAT_INPUT)
@@ -377,8 +411,7 @@ impl CommandsHelpers for Application {
                         description: variant.description.to_owned(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app
-                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
+                        app_icon: icons.of(app),
                     })
                     .collect::<Vec<_>>()
             })

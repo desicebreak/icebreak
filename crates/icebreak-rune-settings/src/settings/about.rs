@@ -8,7 +8,7 @@ use icebreak_protocol::desktop::{UpdateStatus, UpdatesShown};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
-use super::{Section, form, toggle_row};
+use super::{Section, form};
 use icebreak_rune_kit::{
     look::{Look, type_},
     widgets::{Kind, presence_color, small_button},
@@ -116,26 +116,33 @@ pub(super) fn about_page(w: &Window) -> El {
         )
         .child(copy);
 
-    let mut page = col().w_full().gap(12.0).child(card);
+    let mut page = col().w_full().gap(32.0).child(card);
     if let Some(shown) = w.updates_shown() {
-        page = page
-            .child(heading(look, tr("UPDATES")))
-            .children(updates_part(w, &shown))
-            .child(toggle_row(
+        let found = col()
+            .w_full()
+            .px(12.0)
+            .gap(12.0)
+            .children(updates_part(w, &shown));
+        let mut rows = vec![
+            found,
+            form::toggle_row(
                 w,
                 "settings/check-updates",
                 tr("Check for updates"),
+                tr("When Icebreak starts, and every six hours after."),
                 w.prefs.check_for_updates,
                 |w| {
                     let on = !w.prefs.check_for_updates;
                     w.set_check_for_updates(on);
                 },
-            ));
+            ),
+        ];
         if w.prefs.check_for_updates {
-            page = page.child(toggle_row(
+            rows.push(form::toggle_row(
                 w,
                 "settings/nightlies",
                 tr("Include nightly builds"),
+                tr("The newest changes, before they're in a release."),
                 w.prefs.update_nightlies,
                 |w| {
                     let on = !w.prefs.update_nightlies;
@@ -144,14 +151,18 @@ pub(super) fn about_page(w: &Window) -> El {
             ));
         }
         if !shown.by_hand {
-            page = page.child(form::line_row(
-                w,
-                "settings/auto-update",
-                tr("Install updates automatically"),
-                tr("Not available yet."),
-                Some(form::pill(w, false)),
-            ));
+            rows.push(
+                form::line_row(
+                    w,
+                    "settings/auto-update",
+                    tr("Install updates automatically"),
+                    tr("Not available yet."),
+                    Some(form::pill(w, false)),
+                )
+                .opacity(0.5),
+            );
         }
+        page = page.child(form::titled(w, tr("Updates"), rows));
     }
     let link = |key: &str, label: &str, page: &'static str| {
         small_button(
@@ -164,27 +175,23 @@ pub(super) fn about_page(w: &Window) -> El {
             },
         )
     };
-    page.child(heading(look, tr("Links")))
-        .child(
-            row()
-                .gap(8.0)
-                .flex_wrap()
-                .child(link("website", tr("Website"), WEBSITE))
-                .child(link("github", "GitHub", GITHUB))
-                .child(link("discord", "Discord", DISCORD)),
-        )
-        .child(
-            text(tr(
-                "Icons from Solar by 480 Design (CC BY 4.0), many of them adapted, and from Lucide (ISC).",
-            ))
-            .font(type_::SMALL)
-            .color(look.faint)
-            .w_full()
-            .wrap(),
-        )
+    let links = row()
+        .px(12.0)
+        .gap(8.0)
+        .flex_wrap()
+        .child(link("website", tr("Website"), WEBSITE))
+        .child(link("github", "GitHub", GITHUB))
+        .child(link("discord", "Discord", DISCORD));
+    let icons = form::note(
+        w,
+        tr(
+            "Icons from Solar by 480 Design (CC BY 4.0), many of them adapted, and from Lucide (ISC).",
+        ),
+    );
+    page.child(form::titled(w, tr("Links"), vec![links, icons]))
 }
 
-/// About's UPDATES: what the last look found, the update's progress, the
+/// About's Updates: what the last look found, the update's progress, the
 /// release's notes and its buttons.
 fn updates_part(w: &Window, shown: &UpdatesShown) -> Vec<El> {
     let look = &w.look;
@@ -256,10 +263,11 @@ fn updates_part(w: &Window, shown: &UpdatesShown) -> Vec<El> {
         UpdateStatus::Available | UpdateStatus::Skipped
     );
     if offered && !shown.notes.is_empty() {
-        parts.push(heading(
-            look,
-            &i18n::fill(tr("WHAT'S NEW IN {}"), &[&shown.latest.to_uppercase()]),
-        ));
+        parts.push(
+            text(i18n::fill(tr("What's new in {}"), &[&shown.latest]))
+                .font(type_::ROW)
+                .color(look.text),
+        );
         parts.push(
             col()
                 .key("settings/update-notes")
@@ -361,11 +369,4 @@ fn buttons(look: &Look, shown: &UpdatesShown, offered: bool) -> El {
         ));
     }
     buttons
-}
-
-fn heading(look: &Look, words: &str) -> El {
-    text(words.to_uppercase())
-        .font(type_::HEADING)
-        .color(look.muted)
-        .pt(6.0)
 }

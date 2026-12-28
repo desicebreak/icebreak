@@ -69,7 +69,8 @@ pub(super) async fn send(
         // For RTCP sender reports: packets and payload bytes sent so far.
         let (mut packets, mut octets) = (0u32, 0u32);
         let mut reported = Instant::now() - SENDER_REPORTS;
-        // For the log: whether frames went out encrypted, and what came back.
+        // For the log: whether frames went out encrypted and had anyone to be
+        // encrypted for, and what came back.
         let mut encrypted = None;
         let mut sent = Sent::default();
         let mut log = tokio::time::interval_at(Instant::now() + LOG_EVERY, LOG_EVERY);
@@ -108,10 +109,12 @@ pub(super) async fn send(
                                 Ordering::Relaxed,
                             );
                             let encrypting = connection.dave.encrypting();
-                            if encrypted != Some(encrypting) {
-                                encrypted = Some(encrypting);
+                            let alone = connection.dave.alone();
+                            if encrypted != Some((encrypting, alone)) {
+                                encrypted = Some((encrypting, alone));
                                 tracing::info!(
                                     end_to_end = encrypting,
+                                    watched = !alone,
                                     dave = connection.dave.status(),
                                     "sending stream frames"
                                 );

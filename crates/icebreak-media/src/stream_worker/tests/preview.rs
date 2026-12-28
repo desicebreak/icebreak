@@ -1,8 +1,8 @@
 use super::*;
 
 #[test]
-fn previews_what_it_sends_at_a_smaller_size() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+fn previews_what_it_sends_at_the_size_its_drawn() {
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
         writer: Writer::open(&frames.path().unwrap()).unwrap(),
@@ -16,8 +16,6 @@ fn previews_what_it_sends_at_a_smaller_size() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -40,7 +38,11 @@ fn previews_what_it_sends_at_a_smaller_size() {
     let (width, height, first) = frames
         .take(|width, height, pixels| (width, height, pixels[..4].to_vec()))
         .unwrap();
-    assert_eq!((width, height), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
+    assert_eq!(
+        (width, height),
+        (share_width, share_height),
+        "the stream's own size until the window draws it"
+    );
     assert!(
         first[..3].iter().all(|&level| level.abs_diff(128) < 4),
         "{first:?}"
@@ -51,23 +53,6 @@ fn previews_what_it_sends_at_a_smaller_size() {
     sink.frame(&picture).unwrap();
     assert_eq!(frames.take(|w, h, _| (w, h)), Some((320, 180)));
 
-    let frames = Frames::create(share_width, share_height).unwrap();
-    frames.want(320, 180);
-    sink.writer = Writer::open(&frames.path().unwrap()).unwrap();
-    sink.fps = 60;
-    let now = Instant::now();
-    assert!(sink.local_preview_due(now));
-    assert!(!sink.local_preview_due(now + Duration::from_millis(17)));
-    assert!(sink.local_preview_due(now + Duration::from_millis(34)));
-
-    sink.enhanced_preview = true;
-    assert!(sink.local_preview_due(now + Duration::from_millis(51)));
-    sink.frame(&picture).unwrap();
-    assert_eq!(
-        frames.take(|w, h, _| (w, h)),
-        Some((320, 180)),
-        "at the size the window draws it"
-    );
     frames.want(2560, 1440);
     sink.frame(&picture).unwrap();
     assert_eq!(
@@ -82,7 +67,7 @@ fn previews_what_it_sends_at_a_smaller_size() {
 /// the window takes it. One it's only slow to take is.
 #[test]
 fn previews_only_what_the_window_takes() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
         writer: Writer::open(&frames.path().unwrap()).unwrap(),
@@ -96,8 +81,6 @@ fn previews_only_what_the_window_takes() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -110,7 +93,7 @@ fn previews_only_what_the_window_takes() {
         adapter: None,
     };
     let mut grey = |level: u8| {
-        let mut picture = I420Buffer::new(PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        let mut picture = I420Buffer::new(1280, 720);
         let (y, u, v) = picture.data_mut();
         y.fill(level);
         u.fill(128);
@@ -134,7 +117,7 @@ fn previews_only_what_the_window_takes() {
 
 #[test]
 fn changes_stream_audio_without_switching_or_stopping_video() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (controls, received) = channel::channel();
     let mut sink = Sink {
         writer: Writer::open(&frames.path().unwrap()).unwrap(),
@@ -148,8 +131,6 @@ fn changes_stream_audio_without_switching_or_stopping_video() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -180,7 +161,7 @@ fn changes_stream_audio_without_switching_or_stopping_video() {
 
 #[test]
 fn previews_a_stream_once_its_picture_shows() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     frames.set_preview_paused(true);
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
@@ -195,8 +176,6 @@ fn previews_a_stream_once_its_picture_shows() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -238,7 +217,7 @@ fn previews_a_stream_once_its_picture_shows() {
     sink.frame(&picture).unwrap();
     assert_eq!(
         frames.take(|width, height, _| (width, height)),
-        Some((PREVIEW_WIDTH, PREVIEW_HEIGHT)),
+        Some((share_width, share_height)),
     );
     assert_eq!(sink.thumbnail, None, "the next one comes minutes later");
 }

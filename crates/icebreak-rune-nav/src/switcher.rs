@@ -159,7 +159,7 @@ pub fn view(w: &Window) -> El {
         for (index, entry) in entries.iter().enumerate() {
             if mentions_at == Some(index) {
                 list = list.child(
-                    text(tr("MENTIONS"))
+                    text(tr("Mentions"))
                         .key("switcher/mentions")
                         .font(type_::HEADING)
                         .color(look.muted)
@@ -206,7 +206,7 @@ pub fn view(w: &Window) -> El {
     }
 
     let hint = (!searching && !entries.is_empty()).then(|| {
-        text(tr("PREVIOUS CHANNELS"))
+        text(tr("Previous channels"))
             .key("switcher/previous")
             .font(type_::HEADING)
             .color(look.muted)

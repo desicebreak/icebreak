@@ -36,6 +36,10 @@ pub struct StreamStats {
     pub fps: u32,
     pub target_kbps: u32,
     pub sent_kbps: u32,
+    /// The pictures sent in the last second: fewer than `fps` where the
+    /// screen changes less often, or the system gives fewer.
+    #[serde(default)]
+    pub sent_fps: u32,
     pub keyframe_requests: u64,
     /// The picture's packets sent since the stream started, not counting
     /// those sent again: what `resent` is a share of.

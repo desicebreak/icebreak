@@ -104,7 +104,7 @@ Hovering or selecting a conversation reveals the same Close DM or Leave
 Group action as its menu. Leaving a group requires confirmation.
 
 A line frames the sidebar, over it and on both sides, round at its top left
-corner; a phone's has none. The server sidebar
+corner, the right one going on past the account card; a phone's has none. The server sidebar
 (`crates/icebreak-rune-nav/src/channels.rs`) opens
 the server menu from the name or chevron. Pinned channels come before
 categories, including visible empty categories. Click a heading to

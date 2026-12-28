@@ -233,6 +233,11 @@ a screen or window through the system's own APIs, without libwebrtc
    picture it draws from until the next replaces it and that next one; the
    share holds the newest, and one waits for it. Where the compositor gives
    fewer than four, the window gets a copy instead (`Stream::lends`).
+   At each of its frames the share waits up to a frame's time for the next
+   picture (`picture_wait`): the compositor's clock and its own drift apart,
+   and one that only looked would lose pictures. The compositor may still
+   give fewer than asked: xdg-desktop-portal-wlr no more than its `max_fps`.
+   The Stream tab's Frames sent says how many went out in the last second.
 
 ### HDR screens
 

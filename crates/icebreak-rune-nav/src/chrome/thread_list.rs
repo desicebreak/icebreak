@@ -12,6 +12,7 @@ use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use icebreak_rune_kit::chrome::ago::ago;
 use icebreak_rune_kit::{
+    icons,
     look::{Look, type_},
     widgets::{Kind, line, small_button},
     window::Window,
@@ -45,16 +46,17 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
         w.dispatch(Action::Picker(PickerAction::ShowThreads(false)));
     }));
 
-    let search_bar = row().w_full().px(12.0).py(8.0).gap(6.0).child(
+    let search_bar = row().w_full().px(12.0).py(8.0).child(
         text_input(&w.threads_ui.search, type_::SMALL)
             .key("threads/search")
             .label(tr("Search for Thread Name"))
-            .placeholder(tr("Search for Thread Name"), look.faint)
+            .placeholder(tr("Search for Thread Name"), look.muted)
             .align_y(Align::Center)
             .color(look.text)
             .grow(1.0)
-            .h(30.0)
-            .px(10.0)
+            .h(32.0)
+            .pl(32.0)
+            .pr(10.0)
             .radius(6.0)
             .fill(look.field)
             .on_edit(|w: &mut Window| &mut w.threads_ui.search)
@@ -62,6 +64,13 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
                 let q = w.threads_ui.search.text.trim().to_owned();
                 w.dispatch(Action::Picker(PickerAction::SearchThreads(q)));
             }),
+    );
+    let search_bar = search_bar.child(
+        row()
+            .absolute(22.0, 8.0)
+            .h(32.0)
+            .items_center()
+            .child(icons::draw(&icons::SEARCH, 16.0, look.secondary)),
     );
 
     let mut body = col().w_full().padding(12.0).gap(8.0);
@@ -110,17 +119,13 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
                     sections.other.len(),
                 ),
             ),
-            (&sections.older, tr("OLDER THREADS").to_owned()),
+            (&sections.older, tr("Older threads").to_owned()),
         ];
         for (threads, heading) in headed {
             if threads.is_empty() {
                 continue;
             }
-            body = body.child(
-                text(heading.to_uppercase())
-                    .font(type_::HEADING)
-                    .color(look.muted),
-            );
+            body = body.child(text(heading).font(type_::HEADING).color(look.muted));
             for thread in threads {
                 body = body.child(thread_row(look, thread, now));
             }

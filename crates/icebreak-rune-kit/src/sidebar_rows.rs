@@ -1,7 +1,7 @@
 //! The sidebar's rows for the open place, as the iced sidebar lists them:
 //! a server's pinned channels first, its categories (or Voice and Text
 //! channels where its network has none), the voice channels this account
-//! doesn't follow after them (the busy ones under "ACTIVE NOW" or all of
+//! doesn't follow after them (the busy ones under "Active now" or all of
 //! them once Show All is on), and what the list says when it has no rows.
 use icebreak_model::capability::Capability;
 
@@ -94,7 +94,7 @@ pub fn rows(
             rows.extend(listed.into_iter().map(|room| Row::Room(Arc::clone(room))));
         }
         Navigation::Favorites => {
-            rows.push(Row::Heading(tr("Favorites").to_uppercase()));
+            rows.push(Row::Heading(tr("Favorites").to_owned()));
             rows.extend(
                 state
                     .rooms_in(&Navigation::Favorites)
@@ -194,7 +194,7 @@ fn server_rows(
             movable.start = rows.len();
         }
         if index == 0 && in_pinned > 0 {
-            rows.push(Row::Heading(tr("PINNED CHANNELS").to_owned()));
+            rows.push(Row::Heading(tr("Pinned channels").to_owned()));
         }
         if index >= in_pinned {
             let heading = if room.capabilities.contains(Capability::Categories) {
@@ -203,10 +203,10 @@ fn server_rows(
                     .then(|| room.category.clone())
             } else if room.voice && !listed_voice {
                 listed_voice = true;
-                Some(tr("VOICE CHANNELS").to_owned())
+                Some(tr("Voice channels").to_owned())
             } else if !room.voice && !listed_text {
                 listed_text = true;
-                Some(tr("TEXT CHANNELS").to_owned())
+                Some(tr("Text channels").to_owned())
             } else {
                 None
             };
@@ -258,16 +258,16 @@ fn server_rows(
     if unfollowed.is_empty() {
         return movable;
     }
-    // Open, each channel under its category's name; folded, "ACTIVE NOW"
+    // Open, each channel under its category's name; folded, "Active now"
     // over the busy ones alone.
     if !voice_section.is_empty() && !voice_open {
-        rows.push(Row::Heading(tr("ACTIVE NOW").to_owned()));
+        rows.push(Row::Heading(tr("Active now").to_owned()));
     }
     let mut under: Option<&str> = None;
     for room in voice_section {
         if voice_open && !room.category.is_empty() && under != Some(room.category.as_str()) {
             under = Some(room.category.as_str());
-            rows.push(Row::Heading(room.category.to_uppercase()));
+            rows.push(Row::Heading(room.category.clone()));
         }
         rows.push(Row::Room(Arc::clone(room)));
         push_people(state, room, rows);

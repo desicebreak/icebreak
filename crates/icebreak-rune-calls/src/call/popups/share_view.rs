@@ -10,7 +10,10 @@ use super::share::{Event, RESOLUTIONS, Setting, Share, SourcePreview, event};
 use icebreak_rune_kit::{
     icons,
     look::{Look, type_},
-    ui::call::{SHARE_WIDTH, ceiling},
+    ui::{
+        call::{SHARE_WIDTH, ceiling},
+        frame_rate,
+    },
     widgets::line,
     window::Window,
 };
@@ -97,6 +100,16 @@ fn words(look: &Look, label: &str, note: Option<&str>, bold: bool, enabled: bool
     }
 }
 
+/// The tick before the choice chosen, and its room before the others.
+fn tick(look: &Look, chosen: bool) -> El {
+    let slot = el().size(16.0, 16.0);
+    if chosen {
+        slot.child(icons::draw(&icons::CHECK, 16.0, look.accent))
+    } else {
+        slot
+    }
+}
+
 /// One of several choices: the one chosen has a tick before it, where the
 /// others keep room for one.
 fn choice(
@@ -107,15 +120,9 @@ fn choice(
     press: Option<impl Fn(&mut Window) + 'static>,
 ) -> El {
     let look = &w.look;
-    let slot = el().size(16.0, 16.0);
-    let mark = if chosen {
-        slot.child(icons::draw(&icons::CHECK, 16.0, look.accent))
-    } else {
-        slot
-    };
     let enabled = press.is_some();
     line_of(w, key, label, press)
-        .child(mark)
+        .child(tick(look, chosen))
         .child(words(look, label, note, chosen, enabled))
 }
 
@@ -187,8 +194,8 @@ pub fn menu(w: &Window, share: &Share) -> El {
     let card_width = (width(w, share) - 16.0) / 2.0;
     let mut choices = col().w_full().gap(2.0);
     for (label, sources, first, prefix) in [
-        (tr("SCREENS"), &share.screens, 0, "screen"),
-        (tr("WINDOWS"), &share.windows, share.screens.len(), "window"),
+        (tr("Screens"), &share.screens, 0, "screen"),
+        (tr("Windows"), &share.windows, share.screens.len(), "window"),
     ] {
         if sources.is_empty() {
             continue;
@@ -215,7 +222,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
     }
     let dialog_index = share.screens.len() + share.windows.len();
     if share.dialog {
-        choices = choices.child(heading(look, tr("SCREEN"))).child(choice(
+        choices = choices.child(heading(look, tr("Screen"))).child(choice(
             w,
             "call/share-dialog".into(),
             (
@@ -227,7 +234,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
         ));
     }
     if !share.cameras.is_empty() {
-        choices = choices.child(heading(look, tr("CAMERAS")));
+        choices = choices.child(heading(look, tr("Cameras")));
         let first = dialog_index + usize::from(share.dialog);
         for (index, title) in share.cameras.iter().enumerate() {
             let at = first + index;
@@ -447,6 +454,21 @@ pub fn side_choices(w: &Window, share: &Share) -> Option<El> {
                     Some(move |w: &mut Window| event(w, Event::Fps(fps))),
                 ));
             }
+            let typed = !StreamQuality::FRAME_RATES.contains(&share.quality.fps);
+            rows = rows.child(
+                row()
+                    .w_full()
+                    .min_h(w.tap(32.0))
+                    .px(8.0)
+                    .gap(8.0)
+                    .items_center()
+                    .child(tick(look, typed))
+                    .child(frame_rate::field(w, "call/share-fps/typed", |w, _| {
+                        if let Some(fps) = frame_rate::typed(w) {
+                            event(w, Event::Fps(fps));
+                        }
+                    })),
+            );
         }
         Setting::Bitrate => {
             for (at, ceiling_of) in Ceiling::ALL.into_iter().enumerate() {

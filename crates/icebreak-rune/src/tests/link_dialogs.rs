@@ -46,7 +46,7 @@ fn the_authorization_adds_the_app_to_a_chosen_server_and_closes() {
         runtime
             .elements()
             .iter()
-            .any(|e| e.text.as_deref() == Some("ADD TO SERVER")),
+            .any(|e| e.text.as_deref() == Some("Add to server")),
         "the picker says what it is for"
     );
     press(&mut runtime, "link/oauth/guild");

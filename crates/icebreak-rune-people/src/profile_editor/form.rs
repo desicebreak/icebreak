@@ -69,19 +69,20 @@ pub(super) fn picture_buttons(
     };
     let mut buttons = row().gap(8.0).items_center();
     let enabled = may && ready && core.reading.is_none();
-    let mut change = row()
-        .key(format!("profile-editor/{name}-change"))
-        .role("button")
-        .label(change)
-        .focusable(enabled)
-        .h(32.0)
-        .px(14.0)
-        .center()
-        .radius(6.0)
-        .fill(look.accent.alpha(if enabled { 1.0 } else { 0.5 }))
-        .child(text(change).font(type_::ROW).color(look.on_accent));
-    if enabled {
-        change = change.on_press(move |w: &mut Window| w.pick_profile_picture(kind));
+    let mut change = small_button(
+        look,
+        format!("profile-editor/{name}-change"),
+        change,
+        Kind::Primary,
+        move |w: &mut Window| {
+            if enabled {
+                w.pick_profile_picture(kind);
+            }
+        },
+    );
+    if !enabled {
+        let faded = look.accent.alpha(0.5);
+        change = change.focusable(false).fill(faded).hover(faded);
     }
     buttons = buttons.child(change);
     if may && core.resettable(kind) {

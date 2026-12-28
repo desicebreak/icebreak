@@ -32,21 +32,21 @@ static SIGN_IN: SignInFlow = SignInFlow {
         fields: &[
             SignInField {
                 key: "homeserver",
-                label: later("HOMESERVER"),
+                label: later("Homeserver"),
                 kind: FieldKind::Url,
                 placeholder: "",
                 initial: "https://matrix.org",
             },
             SignInField {
                 key: "username",
-                label: later("MATRIX ID"),
+                label: later("Matrix ID"),
                 kind: FieldKind::Login,
                 placeholder: later("@you:matrix.org"),
                 initial: "",
             },
             SignInField {
                 key: "password",
-                label: later("PASSWORD"),
+                label: later("Password"),
                 kind: FieldKind::Password,
                 placeholder: "",
                 initial: "",

@@ -3,7 +3,7 @@
 
 use crate::picker::WindowPicker;
 use icebreak_app_state::{Action, AppState, GifPicture, GifView, PickerAction};
-use icebreak_model::chat::{GIF_CARD, GIF_TILE};
+use icebreak_model::chat::GIF_CARD;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, Tx, WakeKey, col, el, row, text, text_input};
@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use super::{
     gif_cache::{self, GifItem},
-    gif_pic, grid, rows,
+    gif_pic, grid,
+    masonry::{self, BAND},
+    rows,
     width::tiles,
 };
 use icebreak_rune_kit::{
@@ -21,33 +23,36 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-/// A term's card and a GIF at the least they're drawn: they grow with the
-/// picker, by less than half with three across.
+/// A term's card at the least it's drawn: it grows with the picker.
 const WIDTH: f32 = 230.;
 const HEIGHT: f32 = 110.;
-const TILE_W: f32 = 152.0;
-const TILE_H: f32 = 104.0;
-/// Between tiles.
-const GAP: f32 = 8.0;
 /// How many of the results a card was rested on for load before the click.
 const RESULTS_AHEAD: usize = 24;
-/// How near the last row counts as near the end.
-const END_ROWS: usize = 4;
+/// How near the last band counts as near the end.
+const END_BANDS: usize = 4;
 /// How long the pointer rests on a term's card before it's searched for:
 /// longer than for a room, as each is a search of Discord's.
 const REST: Duration = Duration::from_millis(120);
 const REST_WAKE: WakeKey = WakeKey::new(0x0067_6966_7201);
 
-/// A tile's sides in a picker as wide as it is now.
-fn card_size(w: &Window) -> (f32, f32) {
-    let (_, side) = tiles(super::panel_width(w) - 26., WIDTH, 12.);
-    (side, HEIGHT)
+/// What the list shows, which another scroll position goes with.
+pub(super) fn list_key(w: &Window) -> String {
+    let gifs = &w.client.state().gifs;
+    match gifs.view {
+        GifView::Search => format!("picker/gif/search/{}", gifs.searched().unwrap_or_default()),
+        view => format!("picker/gif/{view:?}"),
+    }
 }
 
-/// How many GIFs go in a row, and a tile's sides.
-fn tile_size(w: &Window) -> (usize, (f32, f32)) {
-    let (columns, side) = tiles(super::panel_width(w) - 26., TILE_W, GAP);
-    (columns, (side, (side * TILE_H / TILE_W).round()))
+/// The width the tab's content has.
+pub(super) fn room(w: &Window) -> f32 {
+    super::panel_width(w) - 26.
+}
+
+/// A card's sides in a picker as wide as it is now.
+fn card_size(w: &Window) -> (f32, f32) {
+    let (_, side) = tiles(room(w), WIDTH, 12.);
+    (side, HEIGHT)
 }
 
 /// Pictures by address, each with the size to decode it at.
@@ -58,7 +63,7 @@ type Wanted = Vec<(String, u32, u32)>;
 /// list is at.
 pub(super) fn near(w: &mut Window) -> Option<(Wanted, bool)> {
     let plan = gif_cache::get_or_build(w);
-    let (columns, _) = tile_size(w);
+    let (columns, side) = masonry::columns(room(w));
     if !rows::to_ask(w, plan.stamp, columns) {
         return None;
     }
@@ -74,14 +79,19 @@ pub(super) fn near(w: &mut Window) -> Option<(Wanted, bool)> {
             .chain(gifs.home());
         wanted.extend(cards.map(|src| (src, GIF_CARD)));
         let results = gifs.results.iter().take(RESULTS_AHEAD);
-        wanted.extend(results.map(|gif| (gif.src.as_str(), GIF_TILE)));
+        wanted.extend(results.map(|gif| {
+            let size = masonry::pixels((gif.width, gif.height), side);
+            (gif.src.as_str(), size)
+        }));
     } else {
-        let count = plan.items.len().div_ceil(columns);
-        for row in rows::around(&w.picker.rows, count) {
-            let items = plan.items.iter().skip(row * columns).take(columns);
-            wanted.extend(items.map(|item| (item.src.as_str(), GIF_TILE)));
+        let bands = &plan.masonry.bands;
+        for band in rows::around(&w.picker.rows, bands.len()) {
+            wanted.extend(bands[band].iter().map(|&index| {
+                let item = &plan.items[index];
+                (item.src.as_str(), masonry::pixels(item.size, side))
+            }));
         }
-        near_end = w.picker.rows.end + END_ROWS >= count;
+        near_end = w.picker.rows.end + END_BANDS >= bands.len();
     }
     let mut seen = std::collections::HashSet::new();
     let wanted = wanted
@@ -266,27 +276,26 @@ fn favorites_view(w: &Window) -> El {
     tiles_view(w)
 }
 
-/// The GIFs listed, a row at a time: those on screen move.
+/// The GIFs listed, a band at a time: those on screen move.
 fn tiles_view(w: &Window) -> El {
     let plan = gif_cache::get_or_build(w);
-    let (columns, size) = tile_size(w);
     col()
         .key("picker/gif/rows")
         .w_full()
         .growth(rune::GrowthSpec::default())
         .virtual_rows(
-            plan.items.len().div_ceil(columns),
-            size.1 + GAP,
+            plan.masonry.bands.len(),
+            BAND,
             |_: &Window, index| format!("picker/gif/row/{index}").into(),
             move |w: &Window, index| {
-                let moves = w.picker.rows.contains(&index);
-                let first = index * columns;
-                let items = plan.items.iter().enumerate().skip(first).take(columns);
-                row()
-                    .w_full()
-                    .h(size.1 + GAP)
-                    .gap(GAP)
-                    .children(items.map(|(idx, item)| gif_tile(w, size, idx, item, moves)))
+                let top = index as f32 * BAND;
+                let starting = plan.masonry.bands[index].iter();
+                el().w_full().h(BAND).children(starting.map(|&at| {
+                    let moves = plan.masonry.in_bands(at, &w.picker.rows);
+                    let place = plan.masonry.places[at];
+                    gif_tile(w, (place.width, place.height), at, &plan.items[at], moves)
+                        .absolute(place.x, place.y - top)
+                }))
             },
         )
         .on_visible_rows(rows::scrolled)
@@ -354,7 +363,14 @@ fn gif_tile(
     let fav_url = item.url.clone();
     let asked = w.client.state().gifs.pictures.get(&item.src);
     let picture = asked.and_then(|asked| match &asked.picture {
-        GifPicture::Shown(picture) => pictures::image_or_still(picture, pictures::Kind::Gif, moves),
+        GifPicture::Shown(picture) => {
+            let fit = rune::SurfaceFit::Fill;
+            if moves {
+                pictures::image_kind(picture, fit, pictures::Kind::Gif)
+            } else {
+                pictures::still(picture, fit)
+            }
+        }
         _ => None,
     });
     let preview = match picture {
@@ -366,15 +382,12 @@ fn gif_tile(
         .key(format!("picker/gif/item/{idx}"))
         .size(width, height)
         .hover_group()
-        .radius(6.0)
-        .fill(look.raised)
         .child(
             col()
                 .role("button")
                 .label(tr("Send GIF"))
                 .focusable(true)
                 .size(width, height)
-                .hover(look.hover)
                 .radius(6.0)
                 .on_press(move |w: &mut Window, tx: &mut Tx| {
                     w.dispatch(Action::Picker(PickerAction::PickGif {
@@ -392,6 +405,8 @@ fn gif_tile(
                 item.favorite,
                 move |w| w.dispatch(Action::Picker(PickerAction::FavoriteGif(fav_url.clone()))),
             )
+            // Only under the pointer, where there is one.
+            .group_opacity(if w.touch() { 1.0 } else { 0.0 }, 1.0)
             .absolute(width - 24., 6.),
         )
 }

@@ -153,9 +153,7 @@ impl CallSession<'_> {
                 {
                     (resolution, state.quality.fps)
                 }
-                Command::StreamFps(fps) if StreamQuality::FRAME_RATES.contains(&fps) => {
-                    (sharing.resolution, fps)
-                }
+                Command::StreamFps(fps) if StreamQuality::takes(fps) => (sharing.resolution, fps),
                 _ => return false,
             };
             if (resolution, fps) != (sharing.resolution, state.quality.fps) {

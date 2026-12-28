@@ -1,9 +1,16 @@
 //! Where apps' commands are used, as Discord's client decides it, and the
 //! apps' icons, read from the snapshot.
 
-use icebreak_model::{commands::Place, directory::Apps, ids};
+use icebreak_model::{
+    commands::{CommandApp, Place},
+    directory::Apps,
+    ids,
+};
 
-use crate::{ready::application_icon, snapshot::Snapshot};
+use crate::{
+    ready::{application_icon, avatar},
+    snapshot::Snapshot,
+};
 
 impl Apps for Snapshot {
     fn command_place<'a>(&'a self, room: &'a str) -> Option<Place<'a>> {
@@ -45,7 +52,11 @@ impl Apps for Snapshot {
         })
     }
 
-    fn app_icon(&self, app: &str, icon: &str) -> Option<String> {
-        Some(application_icon(app, icon))
+    fn app_icon(&self, app: &CommandApp) -> Option<String> {
+        if let Some(icon) = app.icon.as_deref() {
+            return Some(application_icon(&app.id, icon));
+        }
+        let hash = app.bot.as_ref()?.avatar.as_deref()?;
+        Some(avatar(app.bot_id.as_deref()?, Some(hash)))
     }
 }

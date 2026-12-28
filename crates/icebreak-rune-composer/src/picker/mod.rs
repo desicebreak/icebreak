@@ -7,6 +7,7 @@ mod emoji_cache;
 mod gif_cache;
 mod gifs;
 mod grid;
+mod masonry;
 mod rows;
 mod sticker_cache;
 mod stickers;
@@ -308,18 +309,26 @@ pub fn modal(w: &Window) -> El {
                 .child(body.0),
         )
         .child(if tab == PickerTab::Gifs {
+            // Each view, and each search, starts at its top.
             col()
-                .key("picker/gif/scroll")
+                .key(gifs::list_key(w))
                 .grow(1.)
                 .min_h(0.)
                 .w_full()
-                .px(12.)
-                .pt(11.)
-                .fill(look.chat)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(body.1)
+                .child(
+                    col()
+                        .key("picker/gif/scroll")
+                        .grow(1.)
+                        .min_h(0.)
+                        .w_full()
+                        .px(12.)
+                        .pt(11.)
+                        .fill(look.chat)
+                        .scroll(ScrollSpec {
+                            stick_bottom: false,
+                        })
+                        .child(body.1),
+                )
         } else {
             body.1
         })

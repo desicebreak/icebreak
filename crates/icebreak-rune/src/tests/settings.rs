@@ -204,8 +204,22 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
         runtime.state.prefs.sounds.sound_set,
         icebreak_audio::sounds::SoundSet::Felt
     );
-    super::settings_catalog::tap(&mut runtime, "settings/sound-volume/down");
-    assert_eq!(runtime.state.prefs.sounds.sound_volume, Some(90));
+    // The middle of its slider is 100%, and an arrow key takes 5% off.
+    super::settings_catalog::tap(&mut runtime, "settings/sound-volume/slider");
+    assert_eq!(runtime.state.prefs.sounds.sound_volume, Some(100));
+    let mut key = |key| {
+        runtime.key(rune::KeyEvent {
+            key,
+            mods: rune::Mods::default(),
+        });
+        runtime.frame(1.0 / 60.0);
+        let slider = Some("settings/sound-volume/slider");
+        let mut elements = runtime.elements().into_iter();
+        elements.any(|e| e.focused && e.key.as_deref() == slider)
+    };
+    assert!((0..200).any(|_| key(rune::Key::Tab)), "Tab reaches it");
+    key(rune::Key::Left);
+    assert_eq!(runtime.state.prefs.sounds.sound_volume, Some(95));
     super::settings_catalog::tap(&mut runtime, "settings/custom-sound-set");
     assert!(runtime.state.prefs.sounds.custom_sound_set);
     super::settings_catalog::tap(&mut runtime, "settings/adjust-each-sound");
@@ -242,7 +256,7 @@ fn sounds_and_streamer_mode_settings_persist_and_preserve_unknown_keys() {
     assert_eq!(raw.get("sound_set").and_then(|v| v.as_str()), Some("felt"));
     assert_eq!(
         raw.get("sound_volume").and_then(|v| v.as_integer()),
-        Some(90)
+        Some(95)
     );
     assert_eq!(
         raw.get("custom_sound_set").and_then(|v| v.as_bool()),

@@ -143,7 +143,7 @@ fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
                 .is_some_and(|key| key.starts_with("picker/gif/item/"))
         })
         .count();
-    assert!((9..150).contains(&mounted), "{mounted} of 500 are mounted");
+    assert!((4..60).contains(&mounted), "{mounted} of 500 are mounted");
     let last = asked_before_shown(&mut rt, "picker/gif/scroll", "picker/gif/item/", |w, at| {
         w.client.state().gifs.pictures.contains_key(&src(at))
     });
@@ -169,17 +169,96 @@ fn only_the_gifs_on_screen_are_drawn_moving() {
     for id in 0..60 {
         let picture = Arc::new(super::animate_kinds::two_frames());
         gifs.pictures
-            .insert(src(id), AskedPicture::held(picture, (206, 141)));
+            .insert(src(id), AskedPicture::held(picture, (240, 480)));
     }
     rt.invalidate();
     frames(&mut rt, 4);
-    let rows = rt.state.picker.rows.clone();
-    assert!(!rows.is_empty() && rows.len() < 6, "{rows:?} on screen");
+    let bands = rt.state.picker.rows.clone();
+    assert!(!bands.is_empty() && bands.len() < 8, "{bands:?} on screen");
+    // Two columns of squares, 230 px wide.
     let moving = icebreak_rune_kit::pictures::moving();
-    assert!(
-        (1..=rows.len() * 3).contains(&moving),
-        "{moving} move of {rows:?}"
-    );
+    assert!((2..=8).contains(&moving), "{moving} move of {bands:?}");
+}
+
+#[test]
+fn a_gif_fills_a_tile_of_its_own_shape() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/gifs");
+    let gifs = &mut rt.state.client.app.state.gifs;
+    gifs.view = GifView::Trending;
+    gifs.results_for = Some(None);
+    let sizes = [(400, 200), (200, 400), (498, 498), (320, 240), (100, 100)];
+    gifs.results = (0..30)
+        .map(|id| Gif {
+            url: format!("https://klipy.com/gifs/{id}"),
+            src: format!("https://example.invalid/{id}.webp"),
+            width: sizes[id % sizes.len()].0,
+            height: sizes[id % sizes.len()].1,
+            ..Default::default()
+        })
+        .collect();
+    rt.invalidate();
+    frames(&mut rt, 4);
+    let tile = |rt: &Runtime<Window>, at: usize| {
+        let key = format!("picker/gif/item/{at}");
+        let elements = rt.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(&key));
+        found.expect("the tile").rect
+    };
+    let [x, y, width, height] = tile(&rt, 0);
+    assert_eq!((width, height), (230.0, 115.0));
+    assert_eq!(tile(&rt, 1), [x + 242.0, y, 230.0, 460.0]);
+    assert_eq!(tile(&rt, 2), [x, y + 127.0, 230.0, 230.0]);
+    let asked = |rt: &Runtime<Window>, at: usize| {
+        let src = format!("https://example.invalid/{at}.webp");
+        rt.state.client.state().gifs.pictures[&src].size
+    };
+    assert_eq!(asked(&rt, 1), (230, 460));
+    // The tall one takes a click far under the band it starts in.
+    rt.wheel(x + 20.0, y + 20.0, -300.0);
+    frames(&mut rt, 30);
+    let [x, y, width, height] = tile(&rt, 1);
+    let view = rt.find("picker/gif/scroll").expect("the list").1;
+    assert!(y + height > view - 150.0, "part of it is still on screen");
+    let at = (x + width / 2.0, y + height - 10.0);
+    rt.pointer_move(at.0, at.1);
+    rt.pointer_down(at.0, at.1);
+    rt.pointer_up(at.0, at.1);
+    frames(&mut rt, 2);
+    assert!(!rt.state.picker.open, "it was sent");
+}
+
+#[test]
+fn the_terms_are_back_at_their_top() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/gifs");
+    let gifs = &mut rt.state.client.app.state.gifs;
+    gifs.view = GifView::Trending;
+    gifs.results_for = Some(None);
+    gifs.results = (0..60)
+        .map(|id| Gif {
+            url: format!("https://klipy.com/gifs/{id}"),
+            src: format!("https://example.invalid/{id}.webp"),
+            ..Default::default()
+        })
+        .collect();
+    gifs.categories = (0..30)
+        .map(|id| GifCategory {
+            name: format!("term {id}"),
+            src: format!("https://example.invalid/term{id}.png"),
+        })
+        .collect();
+    rt.invalidate();
+    frames(&mut rt, 3);
+    let (x, y) = rt.find("picker/gif/scroll").expect("the list");
+    rt.wheel(x, y, -900.0);
+    frames(&mut rt, 30);
+    press(&mut rt, "picker/gif/back");
+    frames(&mut rt, 3);
+    let (_, top) = rt.find("picker/gif/favorites").expect("the first card");
+    assert!((top - y).abs() < 200.0, "{top} beside {y}");
 }
 
 #[test]

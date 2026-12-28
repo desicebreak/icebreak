@@ -29,8 +29,9 @@ mod run;
 #[cfg(test)]
 mod tests;
 
-/// The largest preview the window draws of a share, as Discord's.
-const PREVIEW: (u32, u32) = (1280, 720);
+/// The largest preview the window draws of a share: the largest share's own
+/// size.
+const PREVIEW: (u32, u32) = icebreak_model::voice::Resolution::Source.bounds();
 
 /// Where a share's frames go: the call's published screen share.
 pub trait Destination: Send + 'static {

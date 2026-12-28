@@ -76,10 +76,6 @@ catalog! {
         later("Screen sharing uses the graphics card's video encoder."),
         later("It takes almost no processor time and looks better at low bitrates. Off, or without one, Icebreak encodes on the processor."),
         "hardware acceleration nvenc vaapi amf go live screen share";
-    LivePreview in Video: later("Enhanced live preview quality"),
-        later("Shows your own stream's preview at its resolution and frame rate."),
-        later("Uses more resources and applies to the next stream."),
-        "go live screen share";
     HideShareCursor in Video: later("Hide cursor when sharing"),
         later("Keeps your mouse pointer out of shared screens and windows. Applies to your next stream."),
         "", "go live screen share screenshare";

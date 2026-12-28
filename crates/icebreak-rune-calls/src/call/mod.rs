@@ -17,6 +17,7 @@ pub mod corner;
 pub mod details;
 pub mod dm;
 pub mod dock;
+mod ping_graph;
 pub mod popout;
 pub mod popout_window;
 pub mod popups;

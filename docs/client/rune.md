@@ -347,7 +347,7 @@ Saved by Settings and not read by the Rune window yet, with why:
 - The sidebar's server extras (`crates/icebreak-rune-server-admin/src/area/server_admin.rs`, `sidebar_rows.rs`,
   `crates/icebreak-rune-nav/src/sidebar_top.rs`, `crates/icebreak-rune-server-admin/src/boosts.rs`): a server's pinned channels, its
   Voice and Text headings where its network has no categories, the voice
-  channels this account doesn't follow under ACTIVE NOW (Show All / Hide
+  channels this account doesn't follow under Active now (Show All / Hide
   Voice Channels), the boost goal, the Events and Server Boosts rows with
   the boosts dialog, the DM filter, the empty-list notes, and Wave,
   OFFICIAL and Create invite on rows. The member list's Activity panel is

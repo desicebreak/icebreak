@@ -5,11 +5,11 @@ use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, PlaceActio
 use icebreak_model::chat::ChannelKind;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{later, tr};
-use rune::{Align, El, col, row, text};
+use rune::{El, col, row, text};
 
-use icebreak_rune_kit::{form, look::type_, window::Window};
+use icebreak_rune_kit::{form, look::type_, ui::server_settings::Drop, window::Window};
 
-/// Slowmode's steps as Overview names them, as [`SLOWMODES`] lists them.
+/// Slowmode's choices as Overview names them, as [`SLOWMODES`] lists them.
 const SLOWMODE_NAMES: [&str; 14] = [
     later("Off"),
     "5s",
@@ -33,31 +33,26 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
         return col()
             .w_full()
             .gap(12.0)
-            .child(form::title(look, tr("Overview")))
             .child(form::note(look, tr("Loading...")));
     };
     let ready = !core.saving;
     let category = core.kind == ChannelKind::Category;
     let heading = if category {
-        tr("CATEGORY NAME")
+        tr("Category name")
     } else {
-        tr("CHANNEL NAME")
+        tr("Channel name")
     };
-    let mut body = col()
-        .w_full()
-        .gap(20.0)
-        .child(form::title(look, tr("Overview")))
-        .child(form::group([
-            form::heading(look, heading),
-            form::field(
-                look,
-                &w.channel_settings_ui.name,
-                "channel-settings/name",
-                heading,
-                "",
-                |w| &mut w.channel_settings_ui.name,
-            ),
-        ]));
+    let mut body = col().w_full().gap(20.0).child(form::group([
+        form::heading(look, heading),
+        form::field(
+            look,
+            &w.channel_settings_ui.name,
+            "channel-settings/name",
+            heading,
+            "",
+            |w| &mut w.channel_settings_ui.name,
+        ),
+    ]));
 
     if core.region_override {
         body = body.child(region(w, core, draft, ready));
@@ -68,36 +63,39 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
             .iter()
             .position(|&s| s == draft.slowmode)
             .unwrap_or(0);
-        let prev = SLOWMODES[at.saturating_sub(1)];
-        let next = SLOWMODES[(at + 1).min(SLOWMODES.len() - 1)];
-        let shown = tr(SLOWMODE_NAMES[at.min(SLOWMODE_NAMES.len() - 1)]);
+        let slowmode = form::dropdown(
+            w,
+            Drop::Slowmode,
+            SLOWMODE_NAMES
+                .iter()
+                .map(|name| tr(name).to_owned())
+                .collect(),
+            at,
+            SLOWMODES
+                .iter()
+                .map(|&seconds| {
+                    form::act(ChannelInput::Slowmode(seconds), |value| {
+                        Action::Place(PlaceAction::ChannelSettings(value))
+                    })
+                })
+                .collect(),
+            ready,
+        );
         body = body
             .child(form::group([
-                form::heading(look, tr("CHANNEL TOPIC")),
+                form::heading(look, tr("Channel topic")),
                 form::field(
                     look,
                     &w.channel_settings_ui.topic,
                     "channel-settings/topic",
-                    tr("CHANNEL TOPIC"),
+                    tr("Channel topic"),
                     tr("Let everyone know how to use this channel!"),
                     |w| &mut w.channel_settings_ui.topic,
                 ),
             ]))
             .child(form::group([
-                form::heading(look, tr("SLOWMODE")),
-                row()
-                    .w_full()
-                    .gap(8.0)
-                    .items_center()
-                    .child(step(look, "channel-settings/slowmode-prev", &icons::CHEVRON_LEFT, tr("Shorter slowmode"), prev))
-                    .child(
-                        text(shown)
-                            .font(type_::NAME)
-                            .color(look.text)
-                            .w(48.0)
-                            .align(Align::Center),
-                    )
-                    .child(step(look, "channel-settings/slowmode-next", &icons::CHEVRON_RIGHT, tr("Longer slowmode"), next)),
+                form::heading(look, tr("Slowmode")),
+                slowmode,
                 form::note(
                     look,
                     tr("Members will be restricted to sending one message and creating one thread per this interval, unless they have Bypass Slowmode, Manage Channel or Manage Messages permissions."),
@@ -234,7 +232,7 @@ fn region(
         picker = picker.child(list);
     }
     let mut group = vec![
-        form::heading(look, tr("REGION OVERRIDE")),
+        form::heading(look, tr("Region override")),
         picker,
         form::note(
             look,
@@ -250,29 +248,4 @@ fn region(
         ));
     }
     form::group(group)
-}
-
-/// A slowmode step's button, named for what it does.
-fn step(
-    look: &icebreak_rune_kit::look::Look,
-    key: &str,
-    icon: &'static rune::Icon,
-    label: &str,
-    to: u32,
-) -> El {
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .size(32.0, 32.0)
-        .center()
-        .radius(6.0)
-        .hover(look.hover)
-        .on_press(move |w: &mut Window| {
-            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
-                ChannelInput::Slowmode(to),
-            )));
-        })
-        .child(icons::draw(icon, 20.0, look.text))
 }

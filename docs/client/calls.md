@@ -87,10 +87,13 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
 - The device menus (`popups/`): the device to use (one chosen that
   went away shows as not connected), its volume, which plays while it's
   dragged and is kept in `layout.toml` when let go, and on the input side
-  the microphone's level, measured only while the menu shows and read
-  as it's drawn, and the noise suppression kind. Right-clicking deafen
+  the microphone's level right under it, measured only while the menu shows
+  and read as it's drawn, and the noise suppression kind, one card split
+  into segments. Right-clicking deafen
   opens the output menu, as Discord's does, and right-clicking the
   soundboard button opens Discord's Soundboard volume slider on its own.
+- The soundboard lists each server's sounds under its name, with a search
+  field over them once there are twelve or more.
 - Go Live's menu lists what to share: screen and
   window previews two to a row, the system dialog where supported and the
   available cameras, which scroll past two rows of previews, or sooner in a
@@ -112,7 +115,9 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   Presets above its height are disabled. A saved preset above that height
   falls back to Source for the current stream. To share text, choose
   Source and set Frame rate to 5 fps. This keeps the original resolution
-  up to 4K while sending fewer frames.
+  up to 4K while sending fewer frames. Under the presets a field takes any
+  other frame rate from 1 to 120, as it's typed; in a live stream's Stream
+  Quality, with Enter (`frame_rate.rs` of the kit).
   Bitrate (Lean, Balanced or Sharp) is the most a Discord stream may take
   ([Go Live](../discord/go-live.md)); a stream already live keeps its own.
   "Higher quality" is x264's: the menu shows it off Linux with "Encode
@@ -192,10 +197,17 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
 - The connection's details (`details.rs`): once the call measures
   its connection, the dock's signal shows the last ping as its tooltip. A
   click on the signal or the dock's status opens the details above the dock.
-  Connection shows a ping graph for the last five minutes, the average and
-  last ping, the Discord voice server’s name and packet loss. Privacy, while the call is end-to-end
+  Under the pointer, this account's live stream and the first stream watched
+  have a chart button (Stream stats) that opens them on the Stream tab, in
+  full screen too.
+  Connection shows a graph of the pings of the last five minutes, a line
+  across its whole width in the signal's colour with its scale at the left
+  (`ping_graph.rs`), the average and
+  last ping, the Discord voice server’s name and packet loss, with a note on what
+  they do to the sound once the ping reaches 250 ms or the loss passes 10%. Privacy, while the call is end-to-end
   encrypted with someone else in it, the voice privacy code in groups of
-  five with Copy; Stream (below); and how the call is secured. What they
+  five with Copy; Stream (below); and, while it is, that the call is end-to-end
+  encrypted. What they
   show is copied out of the call only while they or the tooltip show, again
   each second. Their words and graph are the core's `call_details`.
 - The Stream tab says what a bug report needs about a share or a watched
@@ -347,7 +359,9 @@ previews, the connection card's stats, the input meter) and `overlays`.
   More Options (grid view, own camera, non-video people, the region) and
   someone's volume, opened by a right click on their row or tile, and
   where a phone's call is heard (`route.rs`).
-- `slider.rs` is the volume track (a drag; 0–400 %, the middle at 100 %).
+- `slider.rs` is the volume track (a drag, or the arrow keys once it has the
+  focus; 0–400 %, the middle at 100 %). `Slider::line` is the same track with
+  its value beside it, for a settings row.
 - `details.rs` is the connection card (Connection, Privacy, Stream tabs).
 - `dm.rs` shows a DM's call over its messages, the incoming card (a ring
   that pulses while the tone plays) and the switch modal.

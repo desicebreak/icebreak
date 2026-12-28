@@ -86,8 +86,8 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
             .gap(12.0)
             .items_center()
             .child(title.grow(1.0))
-            .child(search.w(240.0))
-            .child(col().w(240.0).child(sort))
+            .child(search.w(220.0))
+            .child(col().w(276.0).child(sort))
     };
     let mut parts = col().w_full().gap(14.0).child(top.w_full());
     if page.indexing {
@@ -127,7 +127,7 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
 
 /// The signals column's width, and the room of the row's More Options.
 const SIGNALS_WIDTH: f32 = 64.0;
-const MORE_WIDTH: f32 = 36.0;
+const MORE_WIDTH: f32 = 30.0;
 
 /// Members' column headings, in the shares of the rows under them.
 fn member_headings(look: &icebreak_rune_kit::look::Look, join_method: bool) -> El {
@@ -150,15 +150,15 @@ fn member_headings(look: &icebreak_rune_kit::look::Look, join_method: bool) -> E
                 .w(0.0)
                 .gap(10.0)
                 .child(el().w(32.0))
-                .child(text(tr("NAME")).font(type_::SMALL).color(look.secondary)),
+                .child(text(tr("Name")).font(type_::SMALL).color(look.secondary)),
         )
-        .child(name(tr("MEMBER SINCE"), 1.5))
-        .child(name(tr("JOINED DISCORD"), 1.5));
+        .child(name(tr("Member since"), 1.5))
+        .child(name(tr("Joined Discord"), 1.5));
     if join_method {
-        cells = cells.child(name(tr("JOIN METHOD"), 1.5));
+        cells = cells.child(name(tr("Join method"), 1.5));
     }
-    cells = cells.child(name(tr("ROLES"), 1.5)).child(
-        text(tr("SIGNALS"))
+    cells = cells.child(name(tr("Roles"), 1.5)).child(
+        text(tr("Signals"))
             .font(type_::SMALL)
             .color(look.secondary)
             .w(SIGNALS_WIDTH)

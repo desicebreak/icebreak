@@ -15,6 +15,8 @@ pub enum Drop {
     AuditAction,
     PauseHours,
     WebhookChannel,
+    /// Channel Settings'.
+    Slowmode,
 }
 
 impl Drop {
@@ -29,6 +31,7 @@ impl Drop {
             Self::AuditAction => "audit-action",
             Self::PauseHours => "pause-hours",
             Self::WebhookChannel => "webhook-channel",
+            Self::Slowmode => "slowmode",
         }
     }
 }

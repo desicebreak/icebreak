@@ -125,8 +125,20 @@ fn the_info_button_opens_the_rest_and_reset_puts_a_card_back() {
 fn voice_keeps_its_volumes_and_input_mode() {
     let mut runtime = preview();
     open(&mut runtime, "voice");
-    tap(&mut runtime, "settings/mic-volume/up");
-    assert_eq!(runtime.state.prefs.voice.microphone_volume, Some(110));
+    // Pressed a quarter along, the slider gives half the volume.
+    tap(&mut runtime, "settings/mic-volume/slider");
+    assert_eq!(runtime.state.prefs.voice.microphone_volume, Some(100));
+    let (x, y) = runtime.find("settings/mic-volume/slider").unwrap();
+    runtime.pointer_down(x, y);
+    runtime.frame(1.0 / 60.0);
+    runtime.pointer_move(x - 51.0, y);
+    runtime.frame(1.0 / 60.0);
+    runtime.pointer_up(x - 51.0, y);
+    runtime.frame(1.0 / 60.0);
+    let quieter = runtime.state.prefs.voice.microphone_volume.unwrap();
+    assert!((45..=55).contains(&quieter), "{quieter}");
+    let kept = Prefs::load(runtime.state.client.root());
+    assert_eq!(kept.voice.microphone_volume, Some(quieter));
     tap(&mut runtime, "settings/reset/devices");
     assert_eq!(runtime.state.prefs.voice.microphone_volume, Some(100));
     tap(&mut runtime, "settings/input-mode/1");

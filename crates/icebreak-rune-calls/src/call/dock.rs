@@ -189,7 +189,6 @@ pub fn view(w: &Window) -> Option<El> {
         // The room's line and the call's time, under the status.
         let mut meta = row()
             .w_full()
-            .pl(26.0)
             .gap(6.0)
             .items_center()
             .child(detail_line(w).grow(1.0).min_w(0.0));
@@ -231,7 +230,7 @@ pub fn view(w: &Window) -> Option<El> {
     Some(col().w_full().child(line(look)).child(dock))
 }
 
-/// The call's channel and how it's secured; a click opens the call, as
+/// The call's channel, and that it's end-to-end encrypted while it is; a click opens the call, as
 /// Discord's link under "Voice Connected" does.
 fn detail_line(w: &Window) -> El {
     let look = &w.look;
@@ -242,7 +241,7 @@ fn detail_line(w: &Window) -> El {
     } else if voice.end_to_end {
         i18n::fill(tr("{} · End-to-end encrypted"), &[&voice.name])
     } else {
-        i18n::fill(tr("{} · Secure connection"), &[&voice.name])
+        voice.name.clone()
     };
     let line = text(detail)
         .font(type_::SMALL)
@@ -415,7 +414,7 @@ fn discord(w: &Window) -> bool {
 }
 
 /// The signal's bars and colour by the link's quality: grey while unknown.
-fn signal(look: &Look, quality: Quality) -> (&'static Icon, Color) {
+pub(super) fn signal(look: &Look, quality: Quality) -> (&'static Icon, Color) {
     match quality {
         Quality::Bad => (&icons::SIGNAL_LOW, look.danger),
         Quality::Average => (&icons::SIGNAL_MEDIUM, look.accent),

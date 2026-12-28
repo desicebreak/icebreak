@@ -335,38 +335,6 @@ fn nav_row(w: &Window, section: Section, active: bool) -> El {
     })
 }
 
-pub(super) fn toggle_row(
-    w: &Window,
-    key: &str,
-    label: &str,
-    on: bool,
-    on_toggle: impl Fn(&mut Window) + 'static,
-) -> El {
-    let look = &w.look;
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .w_full()
-        .px(12.0)
-        .py(10.0)
-        .gap(12.0)
-        .items_center()
-        .radius(8.0)
-        .fill(look.raised)
-        .hover(look.hover)
-        .on_press(on_toggle)
-        .child(
-            text(label)
-                .font(type_::ROW)
-                .color(look.text)
-                .grow(1.0)
-                .wrap(),
-        )
-        .child(icebreak_rune_kit::form::track(look, on))
-}
-
 /// The theme pages' work each frame: the editor's colours as typed, and a
 /// theme on trial counting down.
 pub fn themes_sync(w: &mut Window, tx: &mut Tx) -> bool {

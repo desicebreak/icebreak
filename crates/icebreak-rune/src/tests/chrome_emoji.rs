@@ -34,7 +34,7 @@ fn a_colon_word_suggests_emoji_under_its_heading() {
     assert!(
         elements
             .iter()
-            .any(|e| e.text.as_deref() == Some("EMOJI MATCHING :smil")),
+            .any(|e| e.text.as_deref() == Some("Emoji matching :smil")),
         "the heading names what's typed"
     );
 }

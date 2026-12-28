@@ -103,25 +103,25 @@ pub fn profile(w: &Window, core: &ServerSettings, page: &ProfilePage) -> El {
             ),
         ))
         .child(form::group([
-            form::heading(look, tr("NAME")),
+            form::heading(look, tr("Name")),
             form::field(
                 look,
                 &ui.name.edit,
                 "server-settings/name",
-                tr("NAME"),
+                tr("Name"),
                 "",
                 |w| &mut w.server_settings_ui.name.edit,
             ),
         ]))
         .child(form::group([
-            form::heading(look, tr("ICON")),
+            form::heading(look, tr("Icon")),
             row().gap(16.0).items_center().child(icon).child(buttons),
         ]))
         .child(form::group([
-            form::heading(look, tr("DESCRIPTION")),
+            form::heading(look, tr("Description")),
             text_input(&ui.description.edit, type_::BODY)
                 .key("server-settings/description")
-                .label(tr("DESCRIPTION"))
+                .label(tr("Description"))
                 .placeholder(tr("Tell people what your server is about."), look.faint)
                 .color(look.text)
                 .w_full()
@@ -201,7 +201,7 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
         .w_full()
         .gap(20.0)
         .child(form::group([
-            form::heading(look, tr("SYSTEM MESSAGES CHANNEL")),
+            form::heading(look, tr("System messages channel")),
             form::note(
                 look,
                 tr(
@@ -212,7 +212,7 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
             switches,
         ]))
         .child(form::group([
-            form::heading(look, tr("DEFAULT NOTIFICATION SETTINGS")),
+            form::heading(look, tr("Default notification settings")),
             form::note(
                 look,
                 tr(
@@ -230,7 +230,7 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
             ),
         ]))
         .child(form::group([
-            form::heading(look, tr("INACTIVE CHANNEL")),
+            form::heading(look, tr("Inactive channel")),
             form::note(
                 look,
                 tr(
@@ -278,7 +278,7 @@ pub fn boost(w: &Window, core: &ServerSettings, page: &BoostPage) -> El {
             page,
             ServerPicture::Banner,
             2,
-            tr("SERVER BANNER BACKGROUND"),
+            tr("Server banner background"),
             tr("The recommended minimum size is 960x540 and recommended aspect ratio is 16:9."),
             ready,
         ))
@@ -287,7 +287,7 @@ pub fn boost(w: &Window, core: &ServerSettings, page: &BoostPage) -> El {
             page,
             ServerPicture::Splash,
             1,
-            tr("SERVER INVITE BACKGROUND"),
+            tr("Server invite background"),
             tr(
                 "Servers who reach Boosting Level 1 and above get unique invite embeds with custom Server Invite Backgrounds. The recommended minimum size is 1920x1080 and recommended aspect ratio is 16:9.",
             ),

@@ -86,7 +86,7 @@ fn member_row(w: &Window, look: &Look, member: &RoleMember, can_remove: bool) ->
         .gap(10.0)
         .items_center()
         .radius(6.0)
-        .fill(look.rail)
+        .fill(look.raised)
         .child(avatar)
         .child(
             col()

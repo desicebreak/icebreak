@@ -42,14 +42,14 @@ pub(super) static SIGN_IN: SignInFlow = SignInFlow {
             fields: &[
                 SignInField {
                     key: "account",
-                    label: later("EMAIL OR PHONE NUMBER"),
+                    label: later("Email or phone number"),
                     kind: FieldKind::Login,
                     placeholder: later("you@example.com or +15551234567"),
                     initial: "",
                 },
                 SignInField {
                     key: "password",
-                    label: later("PASSWORD"),
+                    label: later("Password"),
                     kind: FieldKind::Password,
                     placeholder: "",
                     initial: "",

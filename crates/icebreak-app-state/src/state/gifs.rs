@@ -56,9 +56,9 @@ impl AskedPicture {
         matches!(self.picture, GifPicture::Shown(_))
     }
 
-    /// Its tile has grown past a tenth over the size it was asked for at, and
-    /// the picture filled that: a larger one would be sharper. A picture
-    /// smaller than its tile keeps its own size, larger or not.
+    /// To fit `width` by `height` it would be larger by more than a tenth, and
+    /// it filled the size it was asked for at: a larger one would be sharper.
+    /// A picture smaller than that keeps its own size, larger or not.
     pub fn outgrown(&self, width: u32, height: u32) -> bool {
         let GifPicture::Shown(picture) = &self.picture else {
             return false;
@@ -66,8 +66,8 @@ impl AskedPicture {
         let (asked_width, asked_height) = self.size;
         let filled = picture.width + 1 >= asked_width || picture.height + 1 >= asked_height;
         filled
-            && u64::from(width) * 10 > u64::from(asked_width) * 11
-            && u64::from(height) * 10 > u64::from(asked_height) * 11
+            && u64::from(width) * 10 > u64::from(picture.width) * 11
+            && u64::from(height) * 10 > u64::from(picture.height) * 11
     }
 }
 

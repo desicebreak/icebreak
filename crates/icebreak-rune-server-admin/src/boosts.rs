@@ -235,7 +235,7 @@ fn level_card(look: &Look, level: &'static Level, unlocked: bool) -> El {
     el().w_full()
         .padding(12.0)
         .radius(8.0)
-        .fill(look.rail)
+        .fill(look.raised)
         .child(lines)
 }
 

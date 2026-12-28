@@ -134,7 +134,7 @@ pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> E
                 panel = panel.child(line(look));
             }
             panel = panel
-                .child(text(tr("TOKEN")).font(type_::HEADING).color(look.muted))
+                .child(text(tr("Token")).font(type_::HEAD).color(look.text))
                 .child(
                     signin::token_field(w, network, key, label)
                         .w_full()

@@ -101,7 +101,7 @@ pub fn soundboard(w: &Window, core: &ServerSettings, page: &SoundboardPage) -> E
                 .gap(10.0)
                 .items_center()
                 .radius(6.0)
-                .fill(look.rail)
+                .fill(look.raised)
                 .child(row().size(28.0, 28.0).center().child(emoji_el))
                 .child(
                     col()
@@ -212,7 +212,7 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
     card = card
         .child(labelled(
             look,
-            tr("SOUND NAME"),
+            tr("Sound name"),
             form::field(
                 look,
                 &w.server_settings_ui.sound_name.edit,
@@ -224,7 +224,7 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
         ))
         .child(labelled(
             look,
-            tr("RELATED EMOJI"),
+            tr("Related emoji"),
             form::field(
                 look,
                 &w.server_settings_ui.sound_emoji.edit,
@@ -234,7 +234,7 @@ pub fn sound_dialog(w: &Window, page: &SoundboardPage) -> El {
                 |w| &mut w.server_settings_ui.sound_emoji.edit,
             ),
         ))
-        .child(form::heading(look, tr("SOUND VOLUME")))
+        .child(form::heading(look, tr("Sound volume")))
         .child(
             row()
                 .w_full()

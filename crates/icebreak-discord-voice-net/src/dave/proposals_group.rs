@@ -18,6 +18,12 @@ impl Dave {
         &self.users
     }
 
+    /// Nobody else is connected, so there's no one to share a key with: the
+    /// voice server starts the group once someone joins.
+    pub fn alone(&self) -> bool {
+        self.users.iter().all(|&user| user == self.user_id)
+    }
+
     /// Someone the voice server says is in the stream: a stream server
     /// announces its streamer through video attributes rather than op 11.
     pub fn recognise(&mut self, user: u64) {

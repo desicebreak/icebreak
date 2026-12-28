@@ -49,9 +49,9 @@ impl Roster {
                 .count();
             let label = member.group.clone().unwrap_or_else(|| {
                 let role = match member.role {
-                    Role::Admin => tr("ADMINS"),
-                    Role::Moderator => tr("MODERATORS"),
-                    Role::Member => tr("MEMBERS"),
+                    Role::Admin => tr("Admins"),
+                    Role::Moderator => tr("Moderators"),
+                    Role::Member => tr("Members"),
                 };
                 format!("{role} — {count}")
             });

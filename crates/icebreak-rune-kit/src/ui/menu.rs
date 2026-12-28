@@ -46,6 +46,8 @@ pub enum Act {
     StreamAudio,
     StreamResolution(Resolution),
     StreamFps(u32),
+    /// The row to type its frame rate in.
+    TypeFps,
     /// Close every open folder on the rail, as Discord's folder menu does.
     CloseFolders,
     /// Fold the menu's category, or every one its server lists.

@@ -1,5 +1,5 @@
 //! The call's connection in words and lines, as the voice details popout
-//! shows it: the pings, the loss, the graph's steps, the privacy code's
+//! shows it: the pings, the loss, the graph's levels, the privacy code's
 //! groups, how a shared screen goes out and how a watched one comes in,
 //! and all of it as text to paste into a bug report. No toolkit in it.
 
@@ -8,10 +8,8 @@ pub use stream::{Words, diagnostics, engine_words, english, rate, sharing_rows, 
 
 use crate::voice::LinkStats;
 
-/// The graph's box, and the pings it spans: five minutes of them, as the
-/// call keeps.
-pub const GRAPH: (f32, f32) = (300.0, 100.0);
-pub const SPAN: usize = 60;
+/// The most pings the graph shows: five minutes of them, as the call keeps.
+const SPAN: usize = 60;
 
 /// A ping as people read it: "42 ms".
 pub fn milliseconds(ping: u32) -> String {
@@ -33,18 +31,10 @@ pub fn average(pings: &[u16]) -> Option<u32> {
     (!pings.is_empty()).then(|| sum / pings.len() as u32)
 }
 
-/// One step of the graph in [`GRAPH`]'s box: from `x0` to `x1` at `y`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Step {
-    pub x0: f32,
-    pub x1: f32,
-    pub y: f32,
-}
-
-/// The pings as steps, the newest at the right edge, and the ping at the
-/// top: the smallest 1, 2 or 5 times a power of ten above them all. Each
-/// ping holds for the step before it, so even one shows.
-pub fn graph(pings: &[u16]) -> (Vec<Step>, u32) {
+/// The last pings as parts of the ping at the graph's top, oldest first, and
+/// that ping: the smallest 1, 2 or 5 times a power of ten above them all.
+pub fn graph(pings: &[u16]) -> (Vec<f32>, u32) {
+    let pings = &pings[pings.len().saturating_sub(SPAN)..];
     let highest = pings.iter().copied().max().map_or(0, u32::from);
     let top = [1, 2, 5]
         .into_iter()
@@ -52,25 +42,11 @@ pub fn graph(pings: &[u16]) -> (Vec<Step>, u32) {
         .filter(|&top| top >= highest)
         .min()
         .unwrap_or(highest);
-    let step = GRAPH.0 / SPAN as f32;
-    let y = |ping: u16| GRAPH.1 - f32::from(ping) / top as f32 * GRAPH.1;
-    let first = SPAN.saturating_sub(pings.len());
-    let steps = pings
+    let levels = pings
         .iter()
-        .rev()
-        .take(SPAN)
-        .rev()
-        .enumerate()
-        .map(|(index, &ping)| {
-            let x1 = (first + index + 1) as f32 * step;
-            Step {
-                x0: x1 - step,
-                x1,
-                y: y(ping),
-            }
-        })
+        .map(|&ping| f32::from(ping) / top as f32)
         .collect();
-    (steps, top)
+    (levels, top)
 }
 
 /// A privacy code in the groups of five digits it's read in.
@@ -88,13 +64,8 @@ mod tests {
     #[test]
     fn graphs_the_pings_up_to_a_round_top() {
         assert_eq!(graph(&[]), (Vec::new(), 10));
-        let (steps, top) = graph(&[40, 80]);
-        assert_eq!(top, 100);
-        let rounded: Vec<_> = steps
-            .iter()
-            .map(|step| (step.x0.round(), step.x1.round(), step.y.round()))
-            .collect();
-        assert_eq!(rounded, [(290.0, 295.0, 60.0), (295.0, 300.0, 20.0)]);
+        assert_eq!(graph(&[25, 75]), (vec![0.25, 0.75], 100));
+        assert_eq!(graph(&[10; SPAN + 5]).0.len(), SPAN);
         assert_eq!(graph(&[260]).1, 500);
         assert_eq!(graph(&[1500]).1, 2000);
     }

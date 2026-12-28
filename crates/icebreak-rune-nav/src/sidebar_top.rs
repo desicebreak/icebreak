@@ -195,7 +195,8 @@ pub fn server_top(w: &Window) -> Option<El> {
 /// The scheduled events a server has, under its Events row.
 fn events_list(w: &Window, server: &ChatServer) -> El {
     let look = &w.look;
-    let mut list = col().w_full().px(8.0).gap(2.0);
+    // Under the row's words, past its icon.
+    let mut list = col().w_full().pl(34.0).pr(8.0).pt(2.0).pb(6.0).gap(4.0);
     if server.events.is_empty() {
         list = list.child(
             text(tr("No upcoming events"))

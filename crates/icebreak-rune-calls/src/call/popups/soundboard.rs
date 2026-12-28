@@ -6,7 +6,7 @@ use icebreak_app_state::Action;
 use icebreak_model::voice::Command;
 use icebreak_model::voice::{SoundChoice, SoundGroup};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, ScrollSpec, col, el, row, text};
+use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -17,6 +17,36 @@ const TALLEST: f32 = 440.0;
 /// A soundboard row, and a sound's button in it.
 const SOUND_ROW: f32 = 42.0;
 const SOUND: f32 = 36.0;
+
+/// The fewest sounds a board has a search for.
+const SEARCHED: usize = 12;
+
+/// The search over a board's sounds.
+fn search(w: &Window) -> El {
+    let look = &w.look;
+    text_input(&w.areas.calls.sound_search, type_::SMALL)
+        .key("call/sound-search")
+        .label(tr("Search"))
+        .placeholder(tr("Search"), look.faint)
+        .align_y(Align::Center)
+        .color(look.text)
+        .w_full()
+        .h(w.tap(32.0))
+        .px(10.0)
+        .radius(6.0)
+        .fill(look.field)
+        .border(1.0, look.line)
+        .on_edit(|w: &mut Window| &mut w.areas.calls.sound_search)
+}
+
+/// The sounds of `group` whose names have `wanted` in them, any for "".
+fn found<'a>(group: &'a SoundGroup, wanted: &str) -> Vec<&'a SoundChoice> {
+    group
+        .sounds
+        .iter()
+        .filter(|sound| wanted.is_empty() || sound.name.to_lowercase().contains(wanted))
+        .collect()
+}
 
 /// A board of sounds: `title`, a note (while there is one, no sound can be
 /// chosen), the groups' sounds three to a row under their names, `chosen`'s
@@ -48,6 +78,10 @@ pub fn sound_board(
                 .color(look.muted),
         );
     }
+    if groups.iter().map(|group| group.sounds.len()).sum::<usize>() >= SEARCHED {
+        top = top.child(search(w).mt(6.0));
+    }
+    let wanted = w.areas.calls.sound_search.text.trim().to_lowercase();
     // A phone takes a sound a line, its two buttons finger wide.
     let (height, across) = if w.compact() {
         (w.tap(SOUND_ROW) + 4.0, 1)
@@ -57,16 +91,20 @@ pub fn sound_board(
     let mut rows = col().w_full().px(10.0);
     let mut count = 0;
     for group in groups {
+        let sounds = found(group, &wanted);
+        if sounds.is_empty() && !wanted.is_empty() {
+            continue;
+        }
         rows = rows.child(
             row().w_full().h(height).items_end().pb(8.0).child(
-                text(group.name.to_uppercase())
-                    .font(type_::HEADING)
+                text(&group.name)
+                    .font(type_::SMALL)
                     .color(look.muted)
                     .truncate(),
             ),
         );
         count += 1;
-        for chunk in group.sounds.chunks(across) {
+        for chunk in sounds.chunks(across) {
             let mut line = row().w_full().h(height).gap(6.0).items_center();
             for sound in chunk {
                 let press = note.is_none();
@@ -79,6 +117,15 @@ pub fn sound_board(
             rows = rows.child(line);
             count += 1;
         }
+    }
+    if count == 0 && !wanted.is_empty() {
+        rows = rows.child(
+            row()
+                .w_full()
+                .h(height)
+                .center()
+                .child(text(tr("No results")).font(type_::SMALL).color(look.muted)),
+        );
     }
     let listed = (count.max(1) as f32) * height + 10.0;
     let room = (TALLEST - 80.0).max(height);

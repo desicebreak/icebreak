@@ -30,12 +30,12 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
                 look,
                 tr("Paste an invite link or code to join a server you were invited to."),
             ),
-            form::heading(look, tr("INVITE LINK")),
+            form::heading(look, tr("Invite link")),
             typed_first(
                 w,
                 text_input(&w.servers_ui.join_input, type_::ROW)
                     .key("server/join-input")
-                    .label(tr("INVITE LINK"))
+                    .label(tr("Invite link"))
                     .placeholder("https://discord.gg/icebreak", look.faint)
                     .align_y(Align::Center)
                     .color(look.text)

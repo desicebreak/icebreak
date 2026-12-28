@@ -146,7 +146,7 @@ fn display_tab(
     let mut body = col().w_full().gap(16.0);
 
     body = body.child(form::group([
-        form::heading(look, tr("ROLE NAME")),
+        form::heading(look, tr("Role name")),
         if editable {
             form::field(
                 look,
@@ -177,7 +177,7 @@ fn display_tab(
         }),
     );
     body = body.child(form::group([
-        form::heading(look, tr("ROLE COLOR")),
+        form::heading(look, tr("Role color")),
         form::note(
             look,
             tr("Members use the color of the highest role they have on the roles list."),
@@ -260,7 +260,7 @@ fn display_tab(
                 )),
         );
         body = body.child(form::group([
-            form::heading(look, tr("ROLE ICON")),
+            form::heading(look, tr("Role icon")),
             form::note(
                 look,
                 tr(
@@ -368,7 +368,7 @@ fn permissions_tab(
         let mut section = col()
             .w_full()
             .gap(6.0)
-            .child(form::heading(look, &tr(group.heading).to_uppercase()));
+            .child(form::heading(look, tr(group.heading)));
         for perm in matches {
             let bit = 1u64 << perm.bit;
             let on = draft.permissions & bit != 0;

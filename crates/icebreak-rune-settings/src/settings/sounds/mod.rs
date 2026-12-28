@@ -21,6 +21,7 @@ use super::{
     catalog::{Card, Key},
     form,
 };
+use icebreak_rune_calls::call::slider::Slider;
 use icebreak_rune_kit::{custom_sounds::Choice, look::type_, widgets::Kind, window::Window};
 
 const SOUND_SETS: [&str; 6] = [
@@ -172,20 +173,21 @@ pub(super) fn sounds_page(w: &Window) -> El {
             "settings/sound-volume",
             Key::SoundVolume,
             Some(
-                form::stepper(
-                    w,
-                    "settings/sound-volume",
-                    format!("{volume}%"),
-                    move |w| {
-                        w.prefs.set_sound_volume(volume.saturating_sub(10));
+                Slider {
+                    key: "settings/sound-volume/slider".into(),
+                    label: tr("Event volume").into(),
+                    value: u32::from(volume),
+                    end: 200,
+                    shown: format!("{volume}%"),
+                }
+                .line(w, |w, value, done| {
+                    let value = value.min(200) as u8;
+                    w.prefs.sounds.sound_volume = Some(value);
+                    if done {
+                        w.prefs.set_sound_volume(value);
                         w.play(Sound::Message, 1.0);
-                    },
-                    move |w| {
-                        w.prefs.set_sound_volume(volume.saturating_add(10));
-                        w.play(Sound::Message, 1.0);
-                    },
-                )
-                .label(tr("Event volume")),
+                    }
+                }),
             ),
         ),
         form::switch(

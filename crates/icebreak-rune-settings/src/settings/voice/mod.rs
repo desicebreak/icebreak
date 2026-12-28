@@ -28,6 +28,7 @@ use super::{
     keybinds::keys_row,
 };
 use crate::keybinds::Target;
+use icebreak_rune_calls::call::{popups::device, slider};
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, small_button},
@@ -97,16 +98,18 @@ fn device_row(w: &Window, input: bool) -> El {
 
 fn volume_row(w: &Window, input: bool) -> El {
     let voice = &w.prefs.voice;
-    let (key, id, now) = if input {
+    let (key, id, label, now) = if input {
         (
             Key::MicrophoneVolume,
             "settings/mic-volume",
+            tr("Microphone volume"),
             voice.microphone_volume,
         )
     } else {
         (
             Key::SpeakerVolume,
             "settings/speaker-volume",
+            tr("Speaker volume"),
             voice.speaker_volume,
         )
     };
@@ -116,18 +119,12 @@ fn volume_row(w: &Window, input: bool) -> El {
         id,
         key,
         Some(
-            form::stepper(
+            slider::volume(format!("{id}/slider"), label.into(), u32::from(now)).line(
                 w,
-                id,
-                format!("{now}%"),
-                move |w| w.prefs.set_device_volume(input, now.saturating_sub(10)),
-                move |w| w.prefs.set_device_volume(input, now.saturating_add(10)),
-            )
-            .label(if input {
-                tr("Microphone volume")
-            } else {
-                tr("Speaker volume")
-            }),
+                move |w, position, done| {
+                    device::device_volume(w, input, slider::percent(position), done);
+                },
+            ),
         ),
     )
 }

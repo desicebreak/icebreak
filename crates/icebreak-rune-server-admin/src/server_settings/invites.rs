@@ -30,6 +30,9 @@ const PAUSES: [&str; 6] = [
     later("24 hours"),
 ];
 
+/// The room Revoke has at a row's end, which the headings leave free.
+const REVOKE_WIDTH: f32 = 96.0;
+
 /// Invites: Pause or Enable Invites and Create Invite Link, then the
 /// invites, each counting down to when it expires, with Revoke; dimmed
 /// while invites are paused.
@@ -43,15 +46,9 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
         .gap(8.0)
         .items_center()
         .child(
-            form::heading(
-                look,
-                if page.invites.is_empty() {
-                    tr("NO ACTIVE INVITE LINKS")
-                } else {
-                    tr("ACTIVE INVITE LINKS")
-                },
-            )
-            .grow(1.0),
+            form::heading(look, tr("Active invite links"))
+                .grow(1.0)
+                .min_w(0.0),
         )
         .child(small_button(
             look,
@@ -90,13 +87,17 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
         ))
         .child(buttons);
     if page.invites.is_empty() {
-        return parts;
+        return parts.child(super::moderation::empty(
+            look,
+            tr("No active invite links"),
+            tr("Links you create show up here."),
+        ));
     }
     let heads = [
-        (tr("INVITER"), 3.0),
-        (tr("INVITE CODE"), 2.0),
-        (tr("USES"), 1.0),
-        (tr("EXPIRES"), 1.5),
+        (tr("Inviter"), 3.0),
+        (tr("Invite code"), 2.0),
+        (tr("Uses"), 1.0),
+        (tr("Expires"), 1.5),
     ];
     let mut head = row().w_full().gap(10.0).px(8.0);
     for (words, share) in heads {
@@ -110,7 +111,7 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
         );
     }
     if !w.compact() {
-        parts = parts.child(head.child(el().w(70.0)));
+        parts = parts.child(head.child(el().w(REVOKE_WIDTH)));
     }
     let mut list = col().key("server-settings/invites").w_full().gap(2.0);
     for invite in &page.invites {
@@ -199,7 +200,7 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
                 ),
         )
         .children(cells)
-        .child(small_button(
+        .child(row().min_w(REVOKE_WIDTH).justify_end().child(small_button(
             look,
             format!("server-settings/invite/{}/revoke", invite.code),
             tr("Revoke"),
@@ -209,7 +210,7 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
                     InviteInput::Revoke(code.clone()),
                 )));
             },
-        ))
+        )))
 }
 
 /// Security Actions: how long, and whether invites and DMs pause.

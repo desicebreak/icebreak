@@ -18,9 +18,6 @@ use crate::screen_pick;
 /// none while nothing on it changes.
 const STILL_EVERY: Duration = Duration::from_secs(1);
 
-/// The preview at most 30 times a second, as Discord's.
-const PREVIEW_EVERY: Duration = Duration::from_nanos(1_000_000_000 / 30);
-
 /// A screen or window being captured, and the portal session that keeps it
 /// shared, which tests do without.
 struct Casting {
@@ -74,7 +71,6 @@ pub(super) struct Share {
     encoder: Option<Encoder>,
     last: Option<Last>,
     sent: Option<Instant>,
-    previewed: Option<Instant>,
     /// Each frame's bytes, kept between frames.
     data: Vec<u8>,
 }
@@ -93,7 +89,6 @@ impl Share {
             encoder: None,
             last: None,
             sent: None,
-            previewed: None,
             data: Vec::new(),
         }
     }
@@ -181,7 +176,7 @@ impl Share {
             if let Some(ended) = capture.ended() {
                 bail!(ended);
             }
-            let picture = capture.take(Duration::ZERO);
+            let picture = capture.take(crate::stream_worker::picture_wait(quality.fps));
             let fresh = picture.is_some();
             if let Some(picture) = picture {
                 self.keep(picture);
@@ -226,18 +221,9 @@ impl Share {
         Ok(())
     }
 
-    /// Whether the window's preview is due: shown, and not drawn in the
-    /// last thirtieth of a second.
-    fn preview_due(&mut self) -> bool {
-        if self.writer.preview_paused() || self.writer.unseen() {
-            return false;
-        }
-        let now = Instant::now();
-        if self.previewed.is_some_and(|at| now < at + PREVIEW_EVERY) {
-            return false;
-        }
-        self.previewed = Some(now);
-        true
+    /// The window shows the preview and takes its pictures.
+    fn preview_wanted(&self) -> bool {
+        !(self.writer.preview_paused() || self.writer.unseen())
     }
 
     /// The size the window draws a `width` by `height` preview at.
@@ -268,7 +254,8 @@ impl Share {
             return;
         }
         let held = self.preview.as_mut().map_or(0, |(sender, _)| sender.held());
-        if held >= SHOWN || !self.preview_due() {
+        // At the stream's own rate: a buffer lent costs no copy.
+        if held >= SHOWN || !self.preview_wanted() {
             return;
         }
         let Some((sender, _)) = &mut self.preview else {
@@ -301,7 +288,7 @@ impl Share {
             return;
         };
         let buffer = buffer.clone();
-        if self.encoder.is_none() || !self.preview_due() {
+        if self.encoder.is_none() || !self.preview_wanted() {
             return;
         }
         let size = self.preview_size((buffer.width, buffer.height));
@@ -321,7 +308,7 @@ impl Share {
             return;
         };
         let size = self.preview_size((frame.width, frame.height));
-        if self.encoder.is_none() || !self.preview_due() {
+        if self.encoder.is_none() || !self.preview_wanted() {
             return;
         }
         let (encoder, ..) = self.encoder.as_mut().expect("checked above");

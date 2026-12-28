@@ -14,7 +14,8 @@ pub mod person;
 pub mod place;
 mod voice;
 
-use icebreak_app_state::MenuChoice;
+use icebreak_app_state::{Action, MenuChoice};
+use icebreak_model::voice::Command;
 use icebreak_rune_kit::icons;
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
@@ -24,7 +25,7 @@ pub use icebreak_rune_kit::ui::menu::Act;
 pub use icebreak_rune_kit::ui::menu::Check;
 pub use icebreak_rune_kit::ui::menu::Menu;
 pub use icebreak_rune_kit::ui::menu::Row;
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{look::type_, ui::frame_rate, window::Window};
 
 /// What a menu draws over its rows.
 type Head = fn(&Window) -> El;
@@ -297,6 +298,23 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         Check::Box(ticked) => Some(icons::checkbox(look, ticked)),
         Check::Radio(on) => Some(icons::radio(look, on)),
     };
+    if entry.act == Act::TypeFps {
+        let field = frame_rate::field(w, "menu/fps", |w, _| {
+            if let Some(fps) = frame_rate::typed(w) {
+                w.areas.menus.menu = None;
+                w.dispatch(Action::Voice(Command::StreamFps(fps)));
+            }
+        });
+        return row()
+            .key(key)
+            .w_full()
+            .min_h(w.tap(34.0))
+            .px(8.0)
+            .gap(8.0)
+            .items_center()
+            .child(field)
+            .children(mark);
+    }
     let lead = lead(entry).map(|icon| {
         let plain = !entry.disabled && !entry.danger;
         icons::draw(icon, 20.0, if plain { look.secondary } else { ink })

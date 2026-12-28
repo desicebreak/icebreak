@@ -261,7 +261,7 @@ when needed. The stream connection announces the new size, frame rate and
 bitrate cap with its next frame in that format.
 
 The quality presets are 720p, 1080p, 1440p or the screen's own size
-(Source, up to 4K), at 5, 15, 30 or 60 fps. It adds 480p, which Discord's
+(Source, up to 4K), at 5, 15, 30 or 60 fps, or any rate typed from 1 to 120. It adds 480p, which Discord's
 client keeps for its mobile performance preset. A plugin's `voice.go_live` takes any
 frame rate from 1 to 120, and the worker shares at the one asked. A resolution
 taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
@@ -298,8 +298,7 @@ Off the graphics card's path
 captured frames to I420 with libyuv, scales them with libyuv's filtering
 scaler, and encodes those; the preview is the same
 picture scaled down to the size the
-window draws it, at most 720p and 30 fps, or up to the stream's size and frame
-rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
+window draws it, up to the stream's own size, at its frame rate. The worker
 starts with the preview paused (`Frames::set_preview_paused`), and the window
 un-pauses it only while it shows: while its view draws the stream's picture,
 in its tile or in the corner (`CallVideoUi::own_drawn`), Rune reports that
@@ -311,7 +310,7 @@ leaves the view or a page covers the window, and while the window isn't focused,
 by default (`pauseSelfStreamPreviewWhenUnfocused`). Once a frame has waited
 untaken for a quarter of a second the worker also makes no more until it's
 taken. A window that draws on the GPU takes the share's own buffers, as it
-does a watched stream's (`take_stream`). Paused, the tile keeps its last
+does a watched stream's (`take_stream`), at the stream's full rate. Paused, the tile keeps its last
 picture under Discord's "Your stream is still running!" and "We’ve paused
 this preview to save your resources." Discord's thumbnails go on being made.
 
@@ -464,6 +463,11 @@ proposals or commits name another group, Icebreak moves to it. The vendored
 davey's `set_channel_id` keeps the key package already sent, so the streamer's
 welcome still opens. Icebreak accepts the people op 11 names into the group, and
 also those named in video attributes (op 12) or in the stream key.
+
+Discord starts the group once someone watches: with nobody there, there's no
+one to share a key with, and frames reach Discord's server with the transport's
+encryption only. The log's `sending stream frames` gives both, `end_to_end` and
+`watched`, and comes again when either changes.
 
 Only debug logging builds the RTCP descriptions. NACK summaries count every
 requested packet and list up to twelve sequence numbers.

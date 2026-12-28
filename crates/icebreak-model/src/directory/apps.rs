@@ -1,6 +1,6 @@
 //! Where apps' commands are used, and the apps' pictures.
 
-use crate::commands::Place;
+use crate::commands::{CommandApp, Place};
 
 /// What an account knows of the apps its commands come from.
 pub trait Apps {
@@ -10,9 +10,9 @@ pub trait Apps {
         None
     }
 
-    /// The address of an app's icon.
-    fn app_icon(&self, app: &str, icon: &str) -> Option<String> {
-        let _ = (app, icon);
+    /// The address of an app's icon, or of its bot's picture when it has none.
+    fn app_icon(&self, app: &CommandApp) -> Option<String> {
+        let _ = app;
         None
     }
 }

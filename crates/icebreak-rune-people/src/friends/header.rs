@@ -32,7 +32,7 @@ pub(super) fn view(w: &Window) -> El {
     let state = w.client.state();
     let adding = state.add_friend.is_some();
     let requests = !adding && w.friends.tab == FriendTab::Pending;
-    let compact = w.compact() || w.mobile.layout().width < 850.;
+    let compact = w.compact() || super::page_window(w) < 850.;
     let tab = |key: &str, label: &str, which: FriendTab| {
         let active = !adding && w.friends.tab == which;
         row()
@@ -180,7 +180,7 @@ pub(super) fn view(w: &Window) -> El {
                 .fill(if requests { look.active } else { look.chat }),
             );
     }
-    if !state.preview && (compact || w.mobile.layout().width > 900.) {
+    if !state.preview && (compact || super::page_window(w) > 900.) {
         bar = bar.child(icon(icons::ghost_button(
             look,
             "friends/new-group-dm",
@@ -199,7 +199,7 @@ fn pending(w: &mut Window) {
 }
 
 pub(super) fn menu(w: &Window) -> Option<El> {
-    if !w.friends.menu_open || w.compact() || w.mobile.layout().width < 850. {
+    if !w.friends.menu_open || w.compact() || super::page_window(w) < 850. {
         return None;
     }
     let look = &w.look;

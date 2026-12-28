@@ -159,7 +159,7 @@ fn fits_frames_with_even_sizes() {
 
 #[test]
 fn switches_to_the_last_source_asked_for() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (controls, received) = channel::channel();
     let mut sink = Sink {
         writer: Writer::open(&frames.path().unwrap()).unwrap(),
@@ -175,8 +175,6 @@ fn switches_to_the_last_source_asked_for() {
         effort: Effort::Light,
         #[cfg(not(target_os = "linux"))]
         hardware: false,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -202,7 +200,7 @@ fn switches_to_the_last_source_asked_for() {
 #[test]
 fn offers_the_gpus_codecs_first() {
     use super::super::cpu_share::InMemory;
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
         writer: Writer::open(&frames.path().unwrap()).unwrap(),
@@ -216,8 +214,6 @@ fn offers_the_gpus_codecs_first() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: true,
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,

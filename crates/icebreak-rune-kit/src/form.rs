@@ -31,10 +31,11 @@ pub fn title(look: &Look, words: &str) -> El {
         .child(text(words.to_owned()).font(type_::CARD).color(look.text))
 }
 
+/// A field's label, or the title of a list in a page or dialog.
 pub fn heading(look: &Look, words: &str) -> El {
     text(words.to_owned())
-        .font(type_::HEADING)
-        .color(look.secondary)
+        .font(type_::HEAD)
+        .color(look.text)
         .w_full()
         .wrap()
 }

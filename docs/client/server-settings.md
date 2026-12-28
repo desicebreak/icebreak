@@ -114,11 +114,10 @@ Delete as they were while Discord was last online (the core names no page
 while it's away, and the sidebar stays as it was), takes the keys from the
 composer as it opens and gives them back when it closes. The unsaved-changes bar saves the page's draft, and leaving the page or the
 settings with changes shakes it. Escape closes Add, then the question,
-then the settings.
+then an open list, then the settings.
 
-- Overview: the name, and for a text channel the topic, slowmode stepped
-  through Discord's intervals with the arrows either side of it, and the
-  Age-Restricted Channel switch.
+- Overview: the name, and for a text channel the topic, slowmode in a
+  list of Discord's intervals, and the Age-Restricted Channel switch.
 - Permissions (the page fills the frame and scrolls its own list): the
   notice of whether a channel's permissions follow its category, with
   Sync Now when they don't; Private Channel (or Category), which takes

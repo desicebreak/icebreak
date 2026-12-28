@@ -69,11 +69,7 @@ pub(crate) fn form_fields(
             input = keyboard_key(input, at + 1 == fields.len());
         }
         form = form
-            .child(
-                text(tr(field.label))
-                    .font(type_::HEADING)
-                    .color(look.secondary),
-            )
+            .child(text(tr(field.label)).font(type_::HEAD).color(look.text))
             .child(input);
     }
     form = form.child(finger(

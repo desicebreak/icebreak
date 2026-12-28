@@ -25,18 +25,15 @@ pub struct GifCategory {
 /// has less memory, and reads them from the disk as they come near.
 pub const HOLDS_EXPRESSIONS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
-/// The size the GIF picker decodes a GIF at, the largest its tiles stretch to.
-pub const GIF_TILE: (u32, u32) = if HOLDS_EXPRESSIONS {
-    (206, 141)
-} else {
-    (152, 104)
-};
+/// The size the GIF picker holds a favourite at, to fill a column. The ones
+/// near the screen are decoded again where their tiles take more pixels.
+pub const GIF_TILE: (u32, u32) = (240, 480);
 
-/// The same for a trending term's card.
+/// The size a trending term's picture is decoded at, which its card crops.
 pub const GIF_CARD: (u32, u32) = if HOLDS_EXPRESSIONS {
-    (352, 168)
+    (460, 460)
 } else {
-    (230, 110)
+    (230, 230)
 };
 
 /// The size the sticker picker's tiles download a sticker's picture at.

@@ -23,6 +23,10 @@ pub struct Ui {
     pub listing: bool,
     /// The soundboard slider's position while it is being adjusted.
     pub soundboard_volume: Option<u32>,
+    /// What the soundboard is searched for.
+    pub sound_search: rune::TextEdit,
+    /// The frame rate typed in place of a preset.
+    pub fps_typed: rune::TextEdit,
     /// The microphone's level while the input menu shows it.
     pub meter: Option<InputMeter>,
     /// The share menu's choices, once its sources are listed.

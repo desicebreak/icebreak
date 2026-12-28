@@ -14,6 +14,7 @@ use super::super::{
     dropdown, form,
     picking::{self, Purpose},
 };
+use icebreak_rune_calls::call::slider::Slider;
 use icebreak_rune_kit::{
     look::type_,
     widgets::{Kind, small_button},
@@ -452,20 +453,25 @@ fn see_through_rows(w: &Window, below: El) -> El {
     form::card(w, Card::SeeThrough, vec![row])
 }
 
-/// A percentage in steps of ten, named `label`.
+/// A percentage on a slider, named `label`.
 fn percent(w: &Window, id: &str, label: &str, now: u8, set: fn(&mut See, u8)) -> El {
     row()
         .w_full()
         .gap(10.0)
         .items_center()
         .child(text(label).font(type_::ROW).color(w.look.text).grow(1.0))
-        .child(form::stepper(
-            w,
-            id,
-            format!("{now}%"),
-            move |w| change(w, |see| set(see, now.saturating_sub(10))),
-            move |w| change(w, |see| set(see, now.saturating_add(10).min(100))),
-        ))
+        .child(
+            Slider {
+                key: format!("{id}/slider"),
+                label: label.into(),
+                value: u32::from(now),
+                end: 100,
+                shown: format!("{now}%"),
+            }
+            .line(w, move |w, value, _| {
+                change(w, |see| set(see, value.min(100) as u8));
+            }),
+        )
 }
 
 fn glass_switch(w: &Window, id: &str, label: &str, hint: &str, on: bool, flip: fn(&mut See)) -> El {

@@ -280,8 +280,9 @@ loss. While the call is end-to-end encrypted with someone else in it, a
 Privacy tab shows the voice privacy code in six groups of five digits,
 with a button that copies it. Discord's client shows its graph only in developer
 mode; Icebreak shows it to everyone. A notice at the bottom says "End-to-end
-encrypted" while DAVE encrypts the call's frames, and "Secure connection"
-otherwise, as Discord's does; the dock's detail line says the same.
+encrypted" while DAVE encrypts the call's frames, and so does the dock's
+detail line. Otherwise neither says anything, where Discord's says "Secure
+connection", which every call has.
 
 The ping is the voice gateway's heartbeat round trip, from op 3's nonce,
 the time it was sent, until op 6 echoes it, as Discord's web client

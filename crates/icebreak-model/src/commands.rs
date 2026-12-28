@@ -92,6 +92,14 @@ pub struct CommandIndex {
     pub installed_here: Vec<String>,
 }
 
+/// An app's bot, as a command index has it.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct AppBot {
+    /// Its picture's hash.
+    #[serde(default)]
+    pub avatar: Option<String>,
+}
+
 /// An app a command index lists.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct CommandApp {
@@ -105,6 +113,9 @@ pub struct CommandApp {
     /// Its bot's user id: a DM with that user is the app's [`Context::BotDm`].
     #[serde(default)]
     pub bot_id: Option<String>,
+    /// That user, as the index has it.
+    #[serde(default)]
+    pub bot: Option<AppBot>,
     /// Who may use its commands in the server, unless a command says
     /// otherwise.
     #[serde(default)]

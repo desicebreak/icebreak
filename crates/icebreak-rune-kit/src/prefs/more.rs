@@ -186,6 +186,15 @@ impl Prefs {
         self.set_value(key, value);
     }
 
+    /// `key` as a drag has it: shown at once, and written by the
+    /// [`Self::put`] that ends the drag.
+    pub fn hold(&mut self, key: &str, value: &impl Serialize) {
+        if let Ok(value) = Value::try_from(value) {
+            self.raw.insert(key.into(), value);
+            self.revision += 1;
+        }
+    }
+
     /// Takes `key` out, back to its default.
     pub fn unset(&mut self, key: &str) {
         if self.raw.remove(key).is_some() {

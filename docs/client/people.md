@@ -187,7 +187,8 @@ offline a ring, and mobile-only a phone.
 - The friends list (`crates/icebreak-rune-people/src/friends.rs`, Pending in
   `crates/icebreak-rune-people/src/pending.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
-  header spans the list and Active Now. Online and All filter the roster.
+  header spans the list and Active Now, which makes way for the inbox in a
+  window with no room for both. Online and All filter the roster.
   Add Friend replaces the list and hides Active Now. While friend requests
   wait, a Pending tab counts the incoming ones; without it, Pending is in
   the menu on the Friends title, beside Blocked. Pending lists the friend

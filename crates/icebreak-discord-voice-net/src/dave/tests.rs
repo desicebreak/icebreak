@@ -354,6 +354,15 @@ fn follows_the_group_a_commit_names() {
 }
 
 #[test]
+fn is_alone_until_someone_else_connects() {
+    let mut dave = Dave::new(1, 2);
+    dave.recognise(1);
+    assert!(dave.alone());
+    dave.recognise(3);
+    assert!(!dave.alone());
+}
+
+#[test]
 fn answers_transitions() {
     let mut dave = Dave::new(1, 2);
     dave.start(1);

@@ -303,11 +303,7 @@ fn oauth(w: &Window) -> Option<El> {
         );
     }
     if prompt.guild_picker || !prompt.guild_name.is_empty() {
-        body.push(
-            text(tr("ADD TO SERVER"))
-                .font(type_::HEADING)
-                .color(look.secondary),
-        );
+        body.push(text(tr("Add to server")).font(type_::HEAD).color(look.text));
     }
     if prompt.guild_picker {
         body.push(guilds(w, &prompt));

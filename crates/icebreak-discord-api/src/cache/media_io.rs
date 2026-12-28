@@ -68,20 +68,36 @@ pub(in crate::cache) fn write_bytes(file: &Path, data: &[u8]) -> anyhow::Result<
     write_with(file, |writer| Ok(writer.write_all(data)?))
 }
 
+/// Writes `file` whole or not at all: `fill` writes a file of its own beside
+/// it, which then takes its name. Two writers of the same picture at once
+/// each have theirs, and the later one's stays.
 pub(super) fn write_with(
     file: &Path,
     fill: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
-    let partial = file.with_extension("partial");
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut writer = std::io::BufWriter::new(open_in_folder(&options, &partial)?);
+    let folder = file
+        .parent()
+        .ok_or_else(|| std::io::Error::other("a kept file has no folder"))?;
+    let mut builder = tempfile::Builder::new();
+    // Pruning while writing leaves files that end this way.
+    builder.suffix(".partial");
+    let partial = match builder.tempfile_in(folder) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            private_folder(folder)?;
+            builder.tempfile_in(folder)
+        }
+        made => made,
+    }?;
+    let (partial, path) = partial.into_parts();
+    let mut writer = std::io::BufWriter::new(partial);
     fill(&mut writer)?;
     writer.flush()?;
     drop(writer);
-    std::fs::rename(&partial, file)?;
+    let path = path.keep()?;
+    if let Err(error) = std::fs::rename(&path, file) {
+        let _ = std::fs::remove_file(path);
+        return Err(error.into());
+    }
     Ok(())
 }
 

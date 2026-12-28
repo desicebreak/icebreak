@@ -43,7 +43,6 @@ pub struct VoicePrefs {
     pub muted_streams: BTreeSet<String>,
     pub soundboard_muted_people: BTreeSet<String>,
     pub gpu_encoding: Option<bool>,
-    pub enhanced_live_preview: bool,
     pub hide_share_cursor: bool,
     /// The Keybinds page's keybinds.
     pub keybinds: Vec<Binding>,
@@ -84,7 +83,6 @@ impl VoicePrefs {
             muted_streams,
             soundboard_muted_people,
             gpu_encoding,
-            enhanced_live_preview,
             hide_share_cursor,
             keybinds,
         );
@@ -136,7 +134,6 @@ impl VoicePrefs {
             volume::mute_soundboard(person, true);
         }
         icebreak_media::stream_worker::set_hardware_encoding(self.gpu_encoding.unwrap_or(true));
-        icebreak_media::stream_worker::set_enhanced_preview(self.enhanced_live_preview);
         icebreak_media::stream_worker::set_hide_cursor(self.hide_share_cursor);
     }
 

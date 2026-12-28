@@ -62,11 +62,14 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
             row()
                 .w_full()
                 .px(10.0)
-                .child(el().grow(1.0).child(form::heading(
+                .gap(10.0)
+                .items_center()
+                .child(el().grow(1.0).min_w(0.0).child(form::heading(
                     look,
-                    &fill(tr("ROLES – {}"), &[&listed.len()]),
+                    &fill(tr("Roles – {}"), &[&listed.len()]),
                 )))
-                .child(members_heading(w)),
+                .child(members_heading(w))
+                .child(el().w(actions_width(w))),
         )
         .child(line(look));
     if listed.is_empty() {
@@ -109,13 +112,23 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
     body
 }
 
-/// The heading over the roles' member counts, which a phone's row keeps to
-/// its own words.
+/// The width of a role's member count.
+const COUNT_WIDTH: f32 = 72.0;
+
+/// The room a role's buttons have at its row's end, which the headings leave
+/// free.
+fn actions_width(w: &Window) -> f32 {
+    if w.compact() { 88.0 } else { 128.0 }
+}
+
+/// The heading over the roles' member counts.
 fn members_heading(w: &Window) -> El {
     let look = &w.look;
-    text(tr("MEMBERS"))
-        .font(type_::HEADING)
+    text(tr("Members"))
+        .font(type_::SMALL)
         .color(look.secondary)
+        .w(COUNT_WIDTH)
+        .truncate()
 }
 
 /// @everyone's card, which opens its permissions.
@@ -221,22 +234,27 @@ fn role_row(
     let edit_id = role.id.clone();
     let row_id = role.id.clone();
     let more_id = role.id.clone();
-    let mut r = row()
+    let r = row()
         .key(format!("server-settings/role/{}", role.id))
         .w_full()
         .padding(10.0)
         .gap(10.0)
         .items_center()
         .radius(6.0)
-        .fill(look.rail)
+        .fill(look.raised)
         .child(mark(w, look, role))
         .child(name)
         .child(
             text(role.members.to_string())
                 .font(type_::ROW)
                 .color(look.secondary)
-                .w(48.0),
-        )
+                .w(COUNT_WIDTH),
+        );
+    let mut actions = row()
+        .min_w(actions_width(w))
+        .gap(10.0)
+        .items_center()
+        .justify_end()
         .child(small_button(
             look,
             format!("server-settings/role/{row_id}/edit"),
@@ -254,7 +272,7 @@ fn role_row(
             },
         ));
     if can_copy || open {
-        r = r.child(icons::icon_button(
+        actions = actions.child(icons::icon_button(
             look,
             format!("server-settings/role/{}/more", role.id),
             &icons::ELLIPSIS,
@@ -266,7 +284,7 @@ fn role_row(
             },
         ));
     }
-    r
+    r.child(actions)
 }
 
 /// A role's More menu, open under its row: Move Up, Move Down,

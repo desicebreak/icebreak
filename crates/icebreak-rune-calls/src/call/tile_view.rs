@@ -1,5 +1,5 @@
 //! A tile of the call's stage: its picture or avatar, name chip, marks, and
-//! the buttons over it (Watch stream, Stop watching, zoom, full screen), as
+//! the buttons over it (Watch stream, Stop watching, stats, zoom, full screen), as
 //! icons on a tile too narrow for their labels.
 
 use icebreak_app_state::Action;
@@ -462,6 +462,11 @@ pub fn tile(
         }
     }
     tile = tile.child(bottom);
+    // The call measures its own stream and the first one watched.
+    let first = voice.watching.first().map(|watching| &watching.user);
+    let stats = width >= 160.0
+        && super::details::measured(w)
+        && (own_stream && live || stop.is_some() && stop.as_ref() == first);
     let alongside = watch.is_some() && !voice.watching.is_empty();
     // A phone has no second window to pop one out into.
     let pop_out = (width >= 160.0 && !w.compact()).then(|| stage.tile_of(slot));
@@ -477,6 +482,7 @@ pub fn tile(
         .map(|label| label_width(label) + 6.0)
         .sum::<f32>()
         + if alongside { 32.0 } else { 0.0 }
+        + if stats { 32.0 } else { 0.0 }
         + if pop_out.is_some() { 32.0 } else { 0.0 };
     let compact = wanted > width - 16.0;
     let mut top = row()
@@ -537,6 +543,10 @@ pub fn tile(
         top = top.child(w.tapped(button).on_press(move |w: &mut Window| {
             w.dispatch(Action::Voice(Command::StopWatching(user.clone())));
         }));
+    }
+    if stats {
+        any = true;
+        top = top.child(super::details::stream_button(w, own_stream));
     }
     if large && zooms {
         any = true;

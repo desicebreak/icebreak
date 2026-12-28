@@ -56,6 +56,8 @@ fn navigation(w: &Window) -> El {
     if !account::shared(w) {
         return panes;
     }
+    // The sidebar's line before the conversation goes on down past the card.
+    let edge = if w.compact() { 0.0 } else { 1.0 };
     col()
         .key("navigation")
         .on_layout(|w: &mut Window, bounds| w.areas.profile.card.sidebar = Some(bounds))
@@ -65,11 +67,14 @@ fn navigation(w: &Window) -> El {
         .child(panes.grow(1.0))
         // Pinned, so a long status can't widen the panes over it.
         .child(
-            el().w_full().h(66.0).child(
-                row()
-                    .pin(Some(8.0), Some(0.0), Some(8.0), None)
-                    .child(account::bar(w)),
-            ),
+            el().w_full()
+                .h(66.0)
+                .border_sides([0.0, edge, 0.0, 0.0], w.look.line)
+                .child(
+                    row()
+                        .pin(Some(8.0), Some(0.0), Some(8.0), None)
+                        .child(account::bar(w)),
+                ),
         )
 }
 

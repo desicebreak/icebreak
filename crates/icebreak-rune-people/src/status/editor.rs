@@ -127,7 +127,7 @@ pub fn dialog(w: &Window) -> Option<El> {
     let labels = CLEAR.map(tr);
     let mut parts = vec![
         field,
-        text(tr("CLEAR AFTER"))
+        text(tr("Clear after"))
             .font(type_::HEADING)
             .color(look.muted),
         choices(look, "status/clear", &labels, draft.clear, |w, index| {

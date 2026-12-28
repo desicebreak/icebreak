@@ -294,8 +294,8 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
             .any(|e| e.text.as_deref().is_some_and(|text| text.contains(part)))
     };
     assert!(
-        said("Voice connected") && said("Secure connection"),
-        "the state and the room's line: {words:?}"
+        said("Voice connected") && !said("Secure connection"),
+        "the state, and nothing that's always so: {words:?}"
     );
     for word in words {
         assert!(

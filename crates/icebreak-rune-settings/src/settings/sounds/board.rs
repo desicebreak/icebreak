@@ -3,7 +3,7 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, AppState};
-use icebreak_audio::volume;
+use icebreak_rune_calls::call::popups::device;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
@@ -19,27 +19,14 @@ use icebreak_rune_kit::{
 
 pub(super) fn card(w: &Window) -> El {
     let state = w.client.state();
-    let now = volume::to_slider(state.discord().soundboard_volume / 100.0)
-        .round()
-        .clamp(0.0, 100.0) as u32;
-    let step = move |w: &mut Window, by: i32| {
-        let next = (now as i32 + by).clamp(0, 100);
-        w.dispatch(Action::SoundboardVolume(next as f32));
-    };
     let rows = vec![
         form::setting(
             w,
             "settings/soundboard-volume",
             Key::SoundboardVolume,
             Some(
-                form::stepper(
-                    w,
-                    "settings/soundboard-volume",
-                    format!("{now}%"),
-                    move |w| step(w, -10),
-                    move |w| step(w, 10),
-                )
-                .label(tr("Soundboard volume")),
+                device::soundboard_volume(w, "settings/soundboard-volume/slider")
+                    .line(w, device::set_soundboard_volume),
             ),
         ),
         entrance_sound(w, state),

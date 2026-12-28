@@ -30,13 +30,13 @@ impl Casting {
 
 impl GpuShare {
     /// The picture uploaded last, scaled to the size the window draws it
-    /// and read back, once it's due.
+    /// and read back, while the window shows it.
     pub(super) fn show_uploaded(&mut self) {
         let (Some((encoder, _, _)), Some(Last::Memory(frame))) = (&mut self.encoder, &self.last)
         else {
             return;
         };
-        if !self.sink.local_preview_due(Instant::now()) {
+        if !self.sink.preview_wanted() {
             return;
         }
         let size = self.sink.preview_size(frame.width, frame.height);

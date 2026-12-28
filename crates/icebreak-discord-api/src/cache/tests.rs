@@ -365,6 +365,30 @@ fn prunes_the_least_lately_used_files() {
     assert!(left().is_empty());
 }
 
+/// The same picture downloaded twice at once is kept twice at once.
+#[test]
+fn writers_of_the_same_file_at_once_leave_one_whole() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("made").join("picture");
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|scope| {
+        for writer in 0..8u8 {
+            let (file, start) = (&file, &start);
+            scope.spawn(move || {
+                start.wait();
+                for _ in 0..50 {
+                    write_bytes(file, &vec![writer; 100_000]).unwrap();
+                }
+            });
+        }
+    });
+    let kept = std::fs::read(&file).unwrap();
+    assert_eq!(kept.len(), 100_000);
+    assert!(kept.iter().all(|&byte| byte == kept[0]), "one writer's");
+    let left = std::fs::read_dir(file.parent().unwrap()).unwrap().count();
+    assert_eq!(left, 1, "nothing half-written stays");
+}
+
 #[test]
 #[cfg(unix)]
 fn media_folders_are_readable_only_by_their_owner() {

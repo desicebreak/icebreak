@@ -102,7 +102,7 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
     }
     if matches!(asked.ask, ChannelAsk::Create { .. }) && !category {
         body.extend([
-            form::heading(look, tr("CHANNEL TYPE")),
+            form::heading(look, tr("Channel type")),
             kinds(w, asked.community, w.servers_ui.channel_kind),
         ]);
     }
@@ -158,11 +158,11 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
         ChannelAsk::Create { .. } | ChannelAsk::Duplicate(_) | ChannelAsk::EditThread(_)
     ) {
         let (field, placeholder) = if thread {
-            (tr("TITLE"), tr("Title"))
+            (tr("Title"), tr("Title"))
         } else if category {
-            (tr("CATEGORY NAME"), tr("New Category"))
+            (tr("Category name"), tr("New Category"))
         } else {
-            (tr("CHANNEL NAME"), "new-channel")
+            (tr("Channel name"), "new-channel")
         };
         body.extend([
             form::heading(look, field),

@@ -309,7 +309,7 @@ fn bio(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
             &if main {
                 tr("Bio").to_owned()
             } else {
-                tr("ABOUT ME").to_owned()
+                tr("About me").to_owned()
             },
         ))
         .child(field)

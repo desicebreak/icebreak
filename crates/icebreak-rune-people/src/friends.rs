@@ -69,9 +69,15 @@ fn discover_stub(w: &Window) -> El {
         .child(line(look))
 }
 
+/// The window's width without the inbox, which takes its room from the page.
+pub(crate) fn page_window(w: &Window) -> f32 {
+    let inbox = w.inbox_ui.open && !w.compact();
+    w.mobile.layout().width - if inbox { w.side(360.0) } else { 0.0 }
+}
+
 /// A list with Active Now beside it, where there's room.
 fn beside(w: &Window, main: El) -> El {
-    crate::chrome::active_now::beside(w, main, w.mobile.layout().width)
+    crate::chrome::active_now::beside(w, main, page_window(w))
 }
 
 /// A screen in place of a conversation: its header over its content.
@@ -215,7 +221,7 @@ fn friends_list(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let query = &w.friends.filter.text;
-    let columns = columns(w.mobile.layout().width);
+    let columns = columns(page_window(w));
     let (heading, body) = if w.friends.tab == FriendTab::Blocked {
         let list = matching_blocked(state, query);
         let count = list.len();

@@ -274,6 +274,15 @@ pub(super) fn next_frame(due: &mut Instant, fps: u32, stop: &AtomicBool) -> bool
     !stop.load(Ordering::Relaxed)
 }
 
+/// How long a share waits at each of its `fps` frames for the capture's next
+/// picture. A compositor's clock and the share's drift apart, so a share that
+/// only looked would find none at one frame and two at the next, and lose
+/// one. Short, so that a still screen's controls don't wait on it.
+#[cfg(target_os = "linux")]
+pub(crate) fn picture_wait(fps: u32) -> Duration {
+    (Duration::from_secs(1) / fps.max(1)).min(Duration::from_millis(50))
+}
+
 /// The test pattern's red, green and blue at (`x`, `y`) in picture `frame`
 /// of a pattern `size` large: eight bars that move left, darker below.
 pub(super) fn bars(x: u32, y: u32, frame: u64, (width, height): (u32, u32)) -> [u8; 3] {

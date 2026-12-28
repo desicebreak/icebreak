@@ -93,6 +93,11 @@ pub(super) fn titled(w: &Window, title: &str, rows: Vec<El>) -> El {
     group().child(title_row(w, title)).child(rows_box(rows))
 }
 
+/// Rows with no title over them, a page's only ones.
+pub(super) fn untitled(rows: Vec<El>) -> El {
+    group().child(rows_box(rows))
+}
+
 /// What a card's rows are inset by, which the card is wider than the column
 /// by on each side, so that their words line up with it.
 const INSET: f32 = 12.0;
@@ -296,6 +301,23 @@ pub(super) fn switch_with(
         .on_press(turn)
 }
 
+/// A [`line_row`] with a switch: the row turns it.
+pub(super) fn toggle_row(
+    w: &Window,
+    id: &str,
+    label: &str,
+    hint: &str,
+    on: bool,
+    turn: impl Fn(&mut Window) + 'static,
+) -> El {
+    line_row(w, id, label, hint, Some(pill(w, on)))
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .hover(w.look.hover)
+        .on_press(turn)
+}
+
 /// A switch's track and knob.
 pub(super) fn pill(w: &Window, on: bool) -> El {
     icebreak_rune_kit::form::track(&w.look, on)
@@ -322,12 +344,12 @@ pub(super) fn stepper(
             down,
         ))
         .child(
-            text(value)
-                .key(format!("{id}/value"))
-                .font(type_::ROW)
-                .color(look.secondary)
-                .min_w(48.0)
-                .center(),
+            row().min_w(48.0).center().child(
+                text(value)
+                    .key(format!("{id}/value"))
+                    .font(type_::ROW)
+                    .color(look.secondary),
+            ),
         )
         .child(icons::icon_button(
             look,

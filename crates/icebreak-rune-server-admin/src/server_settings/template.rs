@@ -31,7 +31,7 @@ pub fn template(w: &Window, page: &TemplatePage) -> El {
             .padding(16.0)
             .gap(10.0)
             .radius(8.0)
-            .fill(look.rail)
+            .fill(look.raised)
             .child(
                 text(existing.name.clone())
                     .font(type_::NAME)

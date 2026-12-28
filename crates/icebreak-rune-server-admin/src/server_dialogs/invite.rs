@@ -86,7 +86,7 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
         &i18n::fill(tr("They'll land in {}."), &[&place]),
     )];
     body.extend(invite_friends::list(w, dialog));
-    body.extend([form::heading(look, tr("INVITE LINK")), link_box]);
+    body.extend([form::heading(look, tr("Invite link")), link_box]);
     let editing = ui.invite_edit;
     if dialog.link.is_some() {
         let says = i18n::fill(
@@ -124,11 +124,11 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
         let ages = AGES.map(tr);
         let uses = USES.map(tr);
         body.extend([
-            form::heading(look, tr("EXPIRE AFTER")),
+            form::heading(look, tr("Expire after")),
             choices(look, "invite/age", &ages, ui.invite_age, |w, index| {
                 w.areas.servers.invite_age = index;
             }),
-            form::heading(look, tr("MAX NUMBER OF USES")),
+            form::heading(look, tr("Max number of uses")),
             choices(look, "invite/uses", &uses, ui.invite_uses, |w, index| {
                 w.areas.servers.invite_uses = index;
             }),

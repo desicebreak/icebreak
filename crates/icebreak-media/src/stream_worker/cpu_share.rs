@@ -329,7 +329,7 @@ impl Sink {
     /// original frame to Discord once the stream has a server.
     pub(super) fn frame(&mut self, picture: &I420Buffer) -> Result<()> {
         let (width, height) = (picture.width(), picture.height());
-        if self.local_preview_due(Instant::now()) {
+        if self.preview_wanted() {
             let (w, h) = self.preview_size(width, height);
             self.writer.write(w, h, |pixels| {
                 i420(picture).to_rgba(&mut self.preview_scratch, pixels, w, h);

@@ -137,3 +137,24 @@ fn channel_settings_permissions_renders_and_escape_closes_add_dialog_first() {
     assert!(runtime.find("channel-settings/add-dialog").is_none());
     assert!(runtime.find("channel-settings").is_some());
 }
+
+#[test]
+fn slowmode_is_chosen_from_a_list_which_escape_closes_first() {
+    let mut runtime = preview();
+    open(&mut runtime, ChannelSection::Overview);
+    let slowmode = |runtime: &Runtime<Window>| {
+        let settings = runtime.state.client.state().channel_settings.as_ref();
+        settings.map(|core| core.overview.as_ref().expect("the draft").1.slowmode)
+    };
+    press(&mut runtime, "server-settings/slowmode");
+    settle(&mut runtime);
+    press(&mut runtime, "server-settings/slowmode/4");
+    settle(&mut runtime);
+    assert_eq!(slowmode(&runtime), Some(30));
+    assert!(runtime.find("server-settings/slowmode/4").is_none());
+    press(&mut runtime, "server-settings/slowmode");
+    settle(&mut runtime);
+    escape(&mut runtime);
+    assert!(runtime.find("server-settings/slowmode/4").is_none());
+    assert_eq!(slowmode(&runtime), Some(30), "the settings stay open");
+}

@@ -66,13 +66,13 @@ pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
             .padding(12.0)
             .gap(8.0)
             .radius(8.0)
-            .fill(look.rail)
+            .fill(look.raised)
             .child(head);
         for sticker in card.stickers {
             group = group.child(sticker_row(w, look, sticker, &rules));
         }
         if card.next && may_upload {
-            group = group.child(small_button(
+            group = group.child(row().child(small_button(
                 look,
                 "server-settings/stickers/upload",
                 tr("Upload Sticker"),
@@ -82,7 +82,7 @@ pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
                         StickerInput::Upload,
                     )));
                 },
-            ));
+            )));
         }
         body = body.child(group);
     }
@@ -241,7 +241,7 @@ pub fn sticker_dialog(w: &Window, page: &StickersPage) -> El {
     card = card
         .child(labelled(
             look,
-            tr("RELATED EMOJI"),
+            tr("Related emoji"),
             form::field(
                 look,
                 &w.server_settings_ui.sticker_tags.edit,
@@ -253,7 +253,7 @@ pub fn sticker_dialog(w: &Window, page: &StickersPage) -> El {
         ))
         .child(labelled(
             look,
-            tr("STICKER NAME"),
+            tr("Sticker name"),
             form::field(
                 look,
                 &w.server_settings_ui.sticker_name.edit,
@@ -266,7 +266,7 @@ pub fn sticker_dialog(w: &Window, page: &StickersPage) -> El {
         .child(
             labelled(
                 look,
-                tr("DESCRIPTION"),
+                tr("Description"),
                 form::field(
                     look,
                     &w.server_settings_ui.sticker_desc.edit,

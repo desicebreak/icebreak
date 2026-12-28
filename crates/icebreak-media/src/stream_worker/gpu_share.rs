@@ -267,7 +267,7 @@ impl GpuShare {
             if capture.retakes() {
                 self.last = None;
             }
-            let picture = capture.take()?;
+            let picture = capture.take(picture_wait(self.sink.fps))?;
             let fresh = picture.is_some();
             if let Some(picture) = picture {
                 self.keep(picture);
@@ -334,7 +334,8 @@ impl GpuShare {
             self.read_back();
             return;
         };
-        if sender.held() >= SHOWN || !self.sink.local_preview_due(Instant::now()) {
+        // At the stream's own rate: a buffer lent costs no copy.
+        if sender.held() >= SHOWN || !self.sink.preview_wanted() {
             return;
         }
         let hold = hold.clone();
@@ -366,7 +367,7 @@ impl GpuShare {
         else {
             return;
         };
-        if !self.sink.local_preview_due(Instant::now()) {
+        if !self.sink.preview_wanted() {
             return;
         }
         let size = self.sink.preview_size(buffer.width, buffer.height);

@@ -11,7 +11,7 @@ use icebreak_protocol::keybinds::{Action, Binding};
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
-use super::{form, toggle_row};
+use super::form;
 use crate::keybinds::Target;
 use icebreak_rune_kit::{
     look::{Look, type_},
@@ -255,10 +255,11 @@ fn binding_card(w: &Window, binding: &Binding) -> El {
             Target::Binding(id),
             binding.keys.as_ref().map(|keys| keys.name()),
         ))
-        .child(toggle_row(
+        .child(form::toggle_row(
             w,
             &format!("settings/keybind/{id}/enabled"),
             tr("Enabled"),
+            "",
             binding.enabled,
             move |w: &mut Window| {
                 w.prefs

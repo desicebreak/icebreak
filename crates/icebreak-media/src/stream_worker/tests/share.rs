@@ -14,9 +14,7 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
             frames,
             path,
             writer,
-        } = transport_here
-            .pictures(PREVIEW_WIDTH, PREVIEW_HEIGHT)
-            .unwrap();
+        } = transport_here.pictures(PREVIEW.0, PREVIEW.1).unwrap();
         let job = Job::Share {
             audio: StreamAudio::All,
             source: Source::TestPattern,
@@ -28,7 +26,6 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
             ceiling: Default::default(),
             effort: Effort::Light,
             hardware: false,
-            enhanced_preview: false,
             gpu: None,
             engines: None,
         };
@@ -103,19 +100,18 @@ fn shares_a_camera_until_stopped() {
         .iter()
         .find(|listed| listed.title == "Test pattern")
         .expect("the test pattern camera is listed");
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let job = Job::Share {
         audio: StreamAudio::All,
         source: camera.source.clone(),
         hide_cursor: true,
         frames: frames.path().unwrap(),
-        width: PREVIEW_WIDTH,
-        height: PREVIEW_HEIGHT,
+        width: 1280,
+        height: 720,
         fps: 30,
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
         gpu: None,
         engines: None,
     };
@@ -322,19 +318,18 @@ fn shares_a_listed_screen_and_window() {
         first(true).expect("no window"),
     ];
     for source in sources.clone() {
-        let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+        let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
         let job = Job::Share {
             audio: StreamAudio::All,
             source: source.clone(),
             hide_cursor: false,
             frames: frames.path().unwrap(),
-            width: PREVIEW_WIDTH,
-            height: PREVIEW_HEIGHT,
+            width: 1280,
+            height: 720,
             fps: 30,
             ceiling: Default::default(),
             effort: Effort::Light,
             hardware: false,
-            enhanced_preview: false,
             gpu: None,
             engines: None,
         };
@@ -363,19 +358,18 @@ fn shares_a_listed_screen_and_window() {
     }
     // Switching to the window while the screen is shared.
     let [screen, window] = sources;
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let job = Job::Share {
         audio: StreamAudio::All,
         source: screen,
         hide_cursor: true,
         frames: frames.path().unwrap(),
-        width: PREVIEW_WIDTH,
-        height: PREVIEW_HEIGHT,
+        width: 1280,
+        height: 720,
         fps: 30,
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
         gpu: None,
         engines: None,
     };
@@ -419,7 +413,6 @@ fn shares_a_listed_screen_and_window() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: false,
-        enhanced_preview: false,
         gpu: None,
         engines: None,
     };

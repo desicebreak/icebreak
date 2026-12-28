@@ -253,7 +253,7 @@ fn server_card(w: &Window, server: &ProfileServer, at: (f32, f32)) -> El {
             col()
                 .gap(4.0)
                 .child(
-                    text(tr("THEIR NICKNAME"))
+                    text(tr("Their nickname"))
                         .font(type_::HEADING)
                         .color(look.muted),
                 )

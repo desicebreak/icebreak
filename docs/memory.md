@@ -75,8 +75,8 @@ Four things keep the app small without memory being short:
   70 µs for a GIF's tile (`crates/icebreak-rune-kit/src/pictures/shared.rs`),
   and lets go of the unpacked pixels once nothing draws them, but for the last
   4 MB, which scrolling back finds. On an account with 4,800 emoji, 1,100
-  stickers and 1,100 GIFs, 200 MB of pixels take 75 MB. A phone holds none, and
-  packs none.
+  stickers and 1,100 GIFs, they take 136 MB of the files below and next to no
+  memory. A phone holds none, and packs none.
 - **Packed pictures wait in a file.** On Linux and macOS they're written to
   nameless files in the data folder and read through a mapping
   (`crates/icebreak-media/src/decoders/shelf.rs`), so the system can drop them

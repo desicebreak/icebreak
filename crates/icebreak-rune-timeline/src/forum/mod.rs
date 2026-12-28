@@ -406,7 +406,7 @@ fn sort_menu(look: &Look, by_creation: bool, gallery: bool, media: bool) -> El {
         .radius(8.0)
         .fill(look.raised)
         .absolute(16.0, 110.0)
-        .child(heading(tr("SORT BY")))
+        .child(heading(tr("Sort by")))
         .child(option("active", tr("Recently Active"), !by_creation, |w| {
             w.forum_ui.sort_menu = false;
             w.dispatch(Action::Picker(PickerAction::SetForumSort(false)));
@@ -418,7 +418,7 @@ fn sort_menu(look: &Look, by_creation: bool, gallery: bool, media: bool) -> El {
     if !media {
         menu = menu
             .child(line(look))
-            .child(heading(tr("VIEW AS")))
+            .child(heading(tr("View as")))
             .child(option("list", tr("List View"), !gallery, |w| {
                 w.forum_ui.sort_menu = false;
                 w.dispatch(Action::Picker(PickerAction::SetForumGallery(false)));

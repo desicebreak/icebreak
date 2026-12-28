@@ -22,8 +22,6 @@ pub(super) struct Sink {
     /// Encoding on the GPU's encoder, where it has one.
     #[cfg(not(target_os = "linux"))]
     pub(super) hardware: bool,
-    pub(super) enhanced_preview: bool,
-    pub(super) next_local_preview: Option<Instant>,
     pub(super) preview_scratch: Vec<u8>,
     pub(super) started: Instant,
     pub(super) streaming: bool,
@@ -73,6 +71,8 @@ pub(super) struct Video {
     pub(super) measured: (Instant, u64),
     /// The pictures not encoded, the sender being backed up.
     pub(super) skipped: u64,
+    /// The pictures sent since the stream last reported.
+    pub(super) pictures: u32,
 }
 
 impl Video {
@@ -106,6 +106,7 @@ impl Video {
         let bits = sent.video_bytes.saturating_sub(before) * 8;
         let milliseconds = since.elapsed().as_millis().max(1) as u64;
         self.measured = (Instant::now(), sent.video_bytes);
+        let pictures = u64::from(std::mem::take(&mut self.pictures)) * 1000;
         let (width, height) = encoding.size;
         StreamStats {
             engine: encoding.engine,
@@ -119,6 +120,7 @@ impl Video {
             fps,
             target_kbps: encoding.kbps,
             sent_kbps: (bits / milliseconds) as u32,
+            sent_fps: ((pictures + milliseconds / 2) / milliseconds) as u32,
             keyframe_requests: sent.keyframe_requests,
             packets: sent.video_packets,
             resent: sent.resent,
@@ -155,43 +157,24 @@ impl Sink {
             .ok()
     }
 
-    /// Standard previews need at most 30 frames a second, even on 60 fps streams.
-    pub(super) fn local_preview_due(&mut self, now: Instant) -> bool {
-        if self.writer.preview_paused() || self.writer.unseen() {
+    /// The window shows the preview and takes its pictures.
+    pub(super) fn preview_wanted(&mut self) -> bool {
+        let wanted = !(self.writer.preview_paused() || self.writer.unseen());
+        if !wanted {
             self.preview_scratch = Vec::new();
-            return false;
         }
-        if self.enhanced_preview || self.fps <= 30 {
-            return true;
-        }
-        if self.next_local_preview.is_some_and(|next| now < next) {
-            return false;
-        }
-        let period = Duration::from_secs(1) / 30;
-        let next = self.next_local_preview.unwrap_or(now) + period;
-        self.next_local_preview = Some(if next > now { next } else { now + period });
-        true
+        wanted
     }
 
-    /// The size a `width` by `height` picture's local preview is drawn at:
-    /// at most 720p, or the stream's own size for the enhanced preview.
+    /// The size a `width` by `height` picture's copied preview is made at:
+    /// the one the window draws it at, up to the stream's own.
     pub(super) fn preview_size(&self, width: u32, height: u32) -> (u32, u32) {
-        match self.writer.wanted() {
-            Some(wanted) if self.enhanced_preview => fit(width, height, wanted),
-            None if self.enhanced_preview => (width, height),
-            wanted => {
-                let (wanted_width, wanted_height) =
-                    wanted.unwrap_or((PREVIEW_WIDTH, PREVIEW_HEIGHT));
-                fit(
-                    width,
-                    height,
-                    (
-                        wanted_width.min(PREVIEW_WIDTH),
-                        wanted_height.min(PREVIEW_HEIGHT),
-                    ),
-                )
-            }
-        }
+        let wanted = self.writer.wanted().unwrap_or(PREVIEW);
+        fit(
+            width,
+            height,
+            (wanted.0.min(PREVIEW.0), wanted.1.min(PREVIEW.1)),
+        )
     }
 
     /// Takes Icebreak's controls, reports the stream starting, and fails once

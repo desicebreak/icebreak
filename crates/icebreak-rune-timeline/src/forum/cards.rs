@@ -57,7 +57,7 @@ pub(super) fn list(
             let mut cards: Vec<Card> = posts.active.iter().map(card).collect();
             for (index, mut older) in posts.older.iter().map(card).enumerate() {
                 if index == 0 {
-                    older.heading = Some(tr("OLDER POSTS"));
+                    older.heading = Some(tr("Older posts"));
                 }
                 cards.push(older);
             }

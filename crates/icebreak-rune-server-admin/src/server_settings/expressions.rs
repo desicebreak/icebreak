@@ -48,13 +48,13 @@ pub fn emoji(w: &Window, core: &ServerSettings, page: &EmojiPage) -> El {
             ),
         ));
     if can_upload {
-        body = body.child(small_button(
+        body = body.child(row().child(small_button(
             look,
             "server-settings/emoji/upload",
             tr("Upload Emoji"),
             Kind::Primary,
             |w| w.pick_server_picture(ServerPicture::Emoji),
-        ));
+        )));
     }
     if page.emojis.is_empty() {
         return body.child(super::moderation::empty(
@@ -119,9 +119,9 @@ fn emoji_group(
                 .w_full()
                 .gap(10.0)
                 .px(8.0)
-                .child(el().w(32.0).child(column_name(look, tr("IMAGE"))))
-                .child(el().grow(1.0).child(column_name(look, tr("NAME"))))
-                .child(el().grow(1.0).child(column_name(look, tr("UPLOADED BY")))),
+                .child(el().w(32.0).child(column_name(look, tr("Image"))))
+                .child(el().grow(1.0).child(column_name(look, tr("Name"))))
+                .child(el().grow(1.0).child(column_name(look, tr("Uploaded by")))),
         );
     for item in items {
         section = section.child(emoji_row(w, look, item, rules));
@@ -160,7 +160,7 @@ fn emoji_row(w: &Window, look: &Look, item: &ServerEmoji, rules: &ExpressionRule
         .gap(10.0)
         .items_center()
         .radius(6.0)
-        .fill(look.rail)
+        .fill(look.raised)
         .child(el().w(32.0).child(icon));
     let name = text(format!(":{}:", item.name))
         .font(type_::ROW)

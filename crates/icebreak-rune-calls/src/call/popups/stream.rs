@@ -8,6 +8,7 @@ use icebreak_rune_kit::{
     icons,
     ui::{
         call::{Popup, RESOLUTIONS},
+        frame_rate,
         menu::{Act, Check, Menu, Row},
     },
     window::Window,
@@ -46,12 +47,14 @@ pub fn tile_menu(w: &mut Window, at: PointerPress) {
         quality_row(voice),
     ];
     super::close(w);
+    frame_rate::start(w, w.client.state().voice.quality.fps);
     w.areas.menus.menu = Some(Menu::new((at.x, at.y), "", rows));
 }
 
 fn show(w: &mut Window, control: &'static str, rows: Vec<Row>) {
     super::close(w);
     if !rows.is_empty() {
+        frame_rate::start(w, w.client.state().voice.quality.fps);
         w.areas.menus.menu = Some(Menu {
             above: Some(control),
             ..Menu::new((0.0, 0.0), "", rows)
@@ -91,8 +94,8 @@ fn quality_row(voice: &State) -> Row {
     }
 }
 
-/// A live stream's frame rates and resolutions, the ones in force marked;
-/// none before it's live.
+/// A live stream's frame rates, the last typed, and resolutions, the ones in
+/// force marked; none before it's live.
 fn quality_rows(voice: &State) -> Vec<Row> {
     let Some(sharing) = voice
         .sharing
@@ -117,13 +120,10 @@ fn quality_rows(voice: &State) -> Vec<Row> {
         StreamQuality::FRAME_RATES
             .map(|fps| choice(Act::StreamFps(fps), fps_label(fps), fps == current)),
     );
-    // A plugin can start a stream at a rate the menu doesn't offer.
-    if !StreamQuality::FRAME_RATES.contains(&current) {
-        rows.push(Row {
-            disabled: true,
-            ..choice(Act::Event, fps_label(current), true)
-        });
-    }
+    rows.push(Row {
+        check: Check::Radio(!StreamQuality::FRAME_RATES.contains(&current)),
+        ..Row::plain(Act::TypeFps, tr("Frame rate"))
+    });
     rows.push(heading(tr("Resolution"), true));
     for (resolution, label) in RESOLUTIONS {
         let supported = resolution == Resolution::Source

@@ -7,12 +7,14 @@ use std::{cell::RefCell, hash::BuildHasher, sync::Arc};
 use icebreak_app_state::GifView;
 use icebreak_rune_kit::window::Window;
 
-use super::rows;
+use super::{masonry::Masonry, rows};
 
 pub(super) struct GifItem {
     /// Its page, which a message holds.
     pub url: String,
     pub src: String,
+    /// The picture's own, or zeros when it isn't known.
+    pub size: (u32, u32),
     pub favorite: bool,
 }
 
@@ -20,9 +22,11 @@ pub(super) struct GifPlan {
     pub stamp: u64,
     /// The favourites the search leaves, or the results; none on the home.
     pub items: Vec<GifItem>,
+    /// Where each goes.
+    pub masonry: Masonry,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq)]
 struct CacheKey {
     window_ptr: usize,
     view: GifView,
@@ -33,6 +37,8 @@ struct CacheKey {
     listed: u64,
     /// Which GIFs have no picture to show.
     hidden: u32,
+    /// How wide the list is.
+    room: f32,
 }
 
 thread_local! {
@@ -59,6 +65,7 @@ fn build_key(w: &Window) -> CacheKey {
             state.favorite_gifs.as_ref().map(Vec::len),
         ),
         hidden: gifs.hidden_changed,
+        room: super::gifs::room(w),
         listed: match gifs.view {
             GifView::Favorites => 0,
             GifView::Home => hash.hash_one((
@@ -87,7 +94,17 @@ pub(super) fn get_or_build(w: &Window) -> Arc<GifPlan> {
         return plan;
     }
     let state = w.client.state();
-    let items = match state.gifs.view {
+    // One listed without a size has its picture's, where that's here.
+    let size = |width: u32, height: u32, src: &str| {
+        if width > 0 && height > 0 {
+            return (width, height);
+        }
+        let asked = state.gifs.pictures.get(src);
+        asked
+            .and_then(|asked| asked.decoded())
+            .map_or((0, 0), |picture| (picture.width, picture.height))
+    };
+    let items: Vec<GifItem> = match state.gifs.view {
         GifView::Home => Vec::new(),
         GifView::Favorites => state
             .shown_favorite_gifs()
@@ -95,6 +112,7 @@ pub(super) fn get_or_build(w: &Window) -> Arc<GifPlan> {
             .map(|favorite| GifItem {
                 url: favorite.url.clone(),
                 src: favorite.src.clone(),
+                size: size(favorite.width, favorite.height, &favorite.src),
                 favorite: true,
             })
             .collect(),
@@ -106,12 +124,14 @@ pub(super) fn get_or_build(w: &Window) -> Arc<GifPlan> {
             .map(|gif| GifItem {
                 url: gif.url.clone(),
                 src: gif.src.clone(),
+                size: size(gif.width, gif.height, &gif.src),
                 favorite: state.is_favorite_gif(&gif.url),
             })
             .collect(),
     };
     let plan = Arc::new(GifPlan {
         stamp: rows::stamp(),
+        masonry: Masonry::new(key.room, items.iter().map(|item| item.size)),
         items,
     });
     GIF_CACHE.with(|cache| *cache.borrow_mut() = Some((key, Arc::clone(&plan))));

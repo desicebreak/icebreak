@@ -11,7 +11,14 @@ use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{close, popup_row};
 use crate::call::slider;
-use icebreak_rune_kit::{look::type_, ui::settings::Section, widgets::line, window::Window};
+use icebreak_rune_kit::{
+    icons,
+    look::type_,
+    segments::{self, Segment},
+    ui::settings::Section,
+    widgets::line,
+    window::Window,
+};
 
 /// A device menu's rows before its list scrolls.
 const DEVICES_SHOWN: usize = 5;
@@ -53,9 +60,9 @@ pub fn device_rows(devices: &[Device], chosen: Option<&str>) -> (Vec<String>, Op
     (rows, index)
 }
 
-/// A device menu's volume: how loud calls send the microphone or play,
-/// kept as the drag lets go.
-fn device_volume(w: &mut Window, input: bool, value: u32, done: bool) {
+/// How loud calls send the microphone (`input`) or play, kept as the drag
+/// lets go.
+pub fn device_volume(w: &mut Window, input: bool, value: u32, done: bool) {
     let value = value.min(u32::from(MAX_PERCENT)) as u16;
     let voice = &mut w.prefs.voice;
     let key = if input {
@@ -116,14 +123,22 @@ pub fn menu(w: &Window, input: bool) -> El {
             .and_then(|current| rows.get(current).cloned())
             .unwrap_or_else(|| tr("System default").to_owned())
     };
-    let mut menu = col().w_full().padding(6.0).gap(4.0).child(popup_row(
-        w,
-        "call/device-list",
-        &i18n::fill(tr("{} Device"), &[&kind]),
-        Some(subtitle),
-        None,
-        Some(|w: &mut Window| w.areas.calls.listing ^= true),
-    ));
+    let chevron = if w.areas.calls.listing {
+        &icons::CHEVRON_UP
+    } else {
+        &icons::CHEVRON_DOWN
+    };
+    let mut menu = col().w_full().padding(6.0).gap(4.0).child(
+        popup_row(
+            w,
+            "call/device-list",
+            &i18n::fill(tr("{} Device"), &[&kind]),
+            Some(subtitle),
+            None,
+            Some(|w: &mut Window| w.areas.calls.listing ^= true),
+        )
+        .child(icons::draw(chevron, 16.0, look.secondary)),
+    );
     if w.areas.calls.listing {
         if rows.is_empty() {
             let empty = if input {
@@ -182,22 +197,25 @@ pub fn menu(w: &Window, input: bool) -> El {
         ),
     );
     if input {
-        menu = menu.child(line(look)).child(input_level(w));
+        menu = menu.child(input_level(w));
         if state.discord().user.is_some() {
             menu = menu.child(line(look)).child(noise_choices(w));
         }
     }
-    menu.child(line(look)).child(popup_row(
-        w,
-        "call/voice-settings-device",
-        tr("Voice Settings"),
-        None,
-        None,
-        Some(|w: &mut Window| {
-            close(w);
-            w.open_settings_on(Section::Voice);
-        }),
-    ))
+    menu.child(line(look)).child(
+        popup_row(
+            w,
+            "call/voice-settings-device",
+            tr("Voice Settings"),
+            None,
+            None,
+            Some(|w: &mut Window| {
+                close(w);
+                w.open_settings_on(Section::Voice);
+            }),
+        )
+        .child(icons::draw(&icons::SETTINGS, 16.0, look.secondary)),
+    )
 }
 
 /// A device chosen, the microphone's or the speakers', by its row.
@@ -227,8 +245,7 @@ fn choose_device(w: &mut Window, input: bool, index: usize) {
 fn noise_choices(w: &Window) -> El {
     let look = &w.look;
     let current = w.prefs.voice.noise_suppression;
-    let mut choices = row().w_full().gap(4.0);
-    for (key, label, kind) in [
+    let kinds = [
         (
             "call/noise-deepfilter",
             tr("DeepFilterNet"),
@@ -236,67 +253,58 @@ fn noise_choices(w: &Window) -> El {
         ),
         ("call/noise-rnnoise", tr("RNNoise"), Suppressor::RNNoise),
         ("call/noise-off", tr("Off"), Suppressor::Off),
-    ] {
-        choices = choices.child(
-            row()
-                .key(key)
-                .role("button")
-                .label(label)
-                .focusable(true)
-                .grow(1.0)
-                .h(w.tap(28.0))
-                .center()
-                .radius(6.0)
-                .fill(if current == kind {
-                    look.accent
-                } else {
-                    look.hover
-                })
-                .on_press(move |w: &mut Window| choose_suppressor(w, kind))
-                .child(text(label).font(type_::SMALL).color(if current == kind {
-                    look.on_accent
-                } else {
-                    look.text
-                })),
-        );
-    }
+    ];
+    let shown = kinds.map(|(key, label, kind)| Segment::new(key, label, current == kind));
     col()
         .w_full()
         .px(8.0)
         .py(4.0)
-        .gap(4.0)
+        .gap(6.0)
         .child(
-            text(tr("NOISE SUPPRESSION"))
-                .font(type_::HEADING)
-                .color(look.muted),
+            text(tr("Noise suppression"))
+                .font(type_::SMALL)
+                .color(look.secondary),
         )
-        .child(choices)
+        .child(segments::wide(w, shown, move |w, at| {
+            if let Some((.., kind)) = kinds.get(at) {
+                choose_suppressor(w, *kind);
+            }
+        }))
 }
 
-/// The soundboard's volume, from the soundboard button.
-pub fn soundboard_slider(w: &Window) -> El {
+/// The soundboard's volume, which Discord keeps, as the drag leaves it.
+pub fn soundboard_volume(w: &Window, key: &str) -> slider::Slider {
     let value = w.areas.calls.soundboard_volume.unwrap_or_else(|| {
         icebreak_audio::volume::to_slider(w.client.state().discord().soundboard_volume / 100.0)
             .round()
             .clamp(0.0, 100.0) as u32
     });
-    col().w_full().px(14.0).py(10.0).child(
-        slider::Slider {
-            key: "call/soundboard-volume".into(),
-            label: tr("Soundboard volume").into(),
-            value,
-            end: 100,
-            shown: format!("{value}%"),
-        }
-        .view(w, |w, value, done| {
-            if !done {
-                w.areas.calls.soundboard_volume = Some(value);
-                return;
-            }
-            let value = w.areas.calls.soundboard_volume.take().unwrap_or(value);
-            w.dispatch(Action::SoundboardVolume(value as f32));
-        }),
-    )
+    slider::Slider {
+        key: key.into(),
+        label: tr("Soundboard volume").into(),
+        value,
+        end: 100,
+        shown: format!("{value}%"),
+    }
+}
+
+/// The soundboard's volume dragged to `value`, and `done`.
+pub fn set_soundboard_volume(w: &mut Window, value: u32, done: bool) {
+    if done {
+        w.areas.calls.soundboard_volume = None;
+        w.dispatch(Action::SoundboardVolume(value as f32));
+    } else {
+        w.areas.calls.soundboard_volume = Some(value);
+    }
+}
+
+/// The soundboard's volume, from the soundboard button.
+pub fn soundboard_slider(w: &Window) -> El {
+    col()
+        .w_full()
+        .px(14.0)
+        .py(10.0)
+        .child(soundboard_volume(w, "call/soundboard-volume").view(w, set_soundboard_volume))
 }
 
 /// The microphone's level as a row of segments: muted, it still shows, in a
@@ -333,11 +341,6 @@ fn input_level(w: &Window) -> El {
         .px(8.0)
         .py(4.0)
         .gap(8.0)
-        .child(
-            text(tr("INPUT LEVEL"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        )
         .child(segments);
     if let Some(note) = note {
         level = level.child(text(note).font(type_::SMALL).color(look.muted).wrap());

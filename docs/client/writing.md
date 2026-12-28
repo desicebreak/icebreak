@@ -112,7 +112,7 @@ shows, `:thumbsup:` or `:piñata:`. A skin tone's name, such as
 Apps' commands (`commands.rs`):
 `/` in a Discord channel opens the list of the commands that fit it over
 the composer (or says they're coming, or that none match), each with its
-app's icon and name, eight rows in view and the rest a wheel away (only
+app's icon (or its bot's picture) and name, eight rows in view and the rest a wheel away (only
 the rows near the view are built; Up and Down scroll it to keep the lit
 one in view); one taken, or its whole name and a space typed, shows
 its options as pills over the text, which writes the focused one, and the
@@ -185,8 +185,14 @@ emoji or sticker that can't be had shows its name, and a GIF isn't listed. Only 
 first frame.
 
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
-cards at least 230 px wide and 110 high. Search results and favorites are
-virtual lists of tiles, with a star at the corner of the one pointed at.
+cards at least 230 px wide and 110 high. Search results and favorites go in
+columns at least 180 px wide and 12 px apart, each GIF as tall as its shape
+makes it (up to twice its width, past which it's cropped) and in the shortest
+column (`picker/masonry.rs`), with a star at the corner of the one pointed at.
+They're built in bands of 100 px, each with the GIFs that start in it.
+A favorite is held 240 px wide; near the screen a GIF is decoded at the pixels
+its tile takes, up to two to a point, and the smaller one shows until then.
+Each view and each search starts at its top.
 Resting 120 ms on a category's card, or on Trending GIFs, searches for it, and
 loads its first 24 pictures, before the click. Other terms to try show below
 the results. Back returns to the categories. Picking a GIF or an available sticker

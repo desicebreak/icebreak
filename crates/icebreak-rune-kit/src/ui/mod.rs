@@ -15,6 +15,7 @@ pub mod composer_tools;
 pub mod desktop;
 pub mod discover;
 pub mod forum;
+pub mod frame_rate;
 pub mod friends;
 pub mod inbox;
 pub mod interactions;

@@ -3,8 +3,10 @@
 //! average and last ping, the voice server's name and packet loss),
 //! Privacy (the voice privacy code, while the call is end-to-end encrypted
 //! with someone else in it) and Stream (how this account's screen goes out,
-//! while it's live), over how the call is secured. What they show is
-//! copied out of the call only while they show, again each second.
+//! while it's live), over a line saying so while the call is end-to-end
+//! encrypted. What they show is copied out of the call only while they
+//! show, again each second. A stream's own button on the stage opens Stream
+//! at once.
 use icebreak_model::capability::Capability;
 
 use std::time::{Duration, Instant};
@@ -16,17 +18,21 @@ use icebreak_model::{
     voice::{LinkStats, Phase},
 };
 use icebreak_text::i18n::{self, later, tr};
-use rune::{El, ScrollSpec, Tx, WakeKey, col, el, row, text};
+use rune::{El, ScrollSpec, Tx, WakeKey, col, row, text};
 
-use super::popups::Popup;
+use super::{
+    dock::signal,
+    ping_graph,
+    popups::{Popup, open_above},
+    tile_view::glass_icon,
+};
 pub use icebreak_rune_kit::ui::call::Tab;
 use icebreak_rune_kit::{
+    icons,
     look::{Look, type_},
     window::Window,
 };
 
-/// The card's width, and its graph's height.
-const GRAPH_HEIGHT: f32 = 80.0;
 /// What of the window's height the Stream tab's rows can't have: the dock
 /// below the card, and the card's tabs, button and security line.
 const AROUND_ROWS: f32 = 336.0;
@@ -35,9 +41,6 @@ const COPIED_FOR: Duration = Duration::from_secs(2);
 
 const SECOND: WakeKey = WakeKey::new(0x6c69_6e6b_7365);
 
-const STREAM_NOTE: &str = later(
-    "The bitrate follows what Discord estimates your connection carries. Fast motion at a low bitrate looks blocky to viewers.",
-);
 const PRIVACY_NOTE: &str = later(
     "A new code is generated when people join or leave this call. Compare it with the others in the call: everyone sees the same numbers.",
 );
@@ -45,25 +48,50 @@ const PRIVATE_NOTE: &str = later(
     "Only you and the others in this call can hear you. Nobody else, not even Discord, can listen in.",
 );
 
-/// The note under Connection, with the loss's when it's known.
-fn connection_note(loss_known: bool) -> String {
-    let loss = if loss_known {
+/// What the pings and the loss mean for the call, once either is bad enough
+/// to hear.
+fn connection_note(ping: Option<u32>, loss: Option<f32>) -> Option<String> {
+    let robotic = if loss.is_some_and(|loss| loss > 10.0) {
         tr(" You may sound robotic if your packet loss rate is over 10%.")
     } else {
         ""
     };
-    i18n::fill(
-        tr(
-            "You may notice delayed audio at 250 ms or higher. If the problem persists, disconnect and try again.{}",
-        ),
-        &[&loss],
-    )
+    if ping.is_some_and(|ping| ping >= 250) {
+        return Some(i18n::fill(
+            tr(
+                "You may notice delayed audio at 250 ms or higher. If the problem persists, disconnect and try again.{}",
+            ),
+            &[&robotic],
+        ));
+    }
+    (!robotic.is_empty()).then(|| robotic.trim().to_owned())
 }
 
 /// The call measures its connection: it has a link to read.
 pub fn measured(w: &Window) -> bool {
     let voice = &w.client.state().voice;
     voice.active() && voice.link.is_some() && super::ready(voice)
+}
+
+/// The button over a stream that opens the Stream tab beside itself: on this
+/// account's own while it's live, and on the first one watched, the two the
+/// call measures.
+pub(super) fn stream_button(w: &Window, own: bool) -> El {
+    let key = if own {
+        "stage/own-stats"
+    } else {
+        "stage/stats"
+    };
+    w.tapped(glass_icon(
+        &w.look,
+        key.into(),
+        &icons::CHART_BAR,
+        tr("Stream stats"),
+    ))
+    .on_press(move |w: &mut Window| {
+        open_above(w, Popup::Link, key);
+        w.areas.calls.details.tab = Tab::Stream;
+    })
 }
 
 const REFRESH_EVERY: Duration = Duration::from_secs(1);
@@ -209,73 +237,46 @@ pub fn card(w: &Window) -> El {
         (Tab::Stream, _) => stream_page(w, stats),
         _ => connection_page(w, stats),
     });
-    let voice = &w.client.state().voice;
-    let secured = if voice.end_to_end {
-        tr("End-to-end encrypted")
-    } else {
-        tr("Secure connection")
-    };
+    // Every call is encrypted on its way; only this one's end to end is news.
     let live = icebreak_rune_kit::look::rgb(0x43b581);
-    card.child(
+    card.children(w.client.state().voice.end_to_end.then(|| {
         row()
             .w_full()
             .padding(8.0)
             .radius(6.0)
             .fill(live.alpha(0.12))
-            .child(text(secured).font(type_::NAME).color(live)),
-    )
+            .child(
+                text(tr("End-to-end encrypted"))
+                    .font(type_::NAME)
+                    .color(live),
+            )
+    }))
 }
 
 fn connection_page(w: &Window, stats: &LinkStats) -> El {
     let look = &w.look;
-    let (steps, top) = words::graph(&stats.pings);
-    let mut graph = row()
+    let average = words::average(&stats.pings);
+    let (_, ink) = signal(look, w.client.state().voice.link_quality);
+    let mut page = col()
         .w_full()
-        .h(GRAPH_HEIGHT)
-        .items_end()
-        .radius(6.0)
-        .fill(look.field);
-    let blank = steps.first().map_or(words::SPAN, |first| {
-        (first.x0 / (words::GRAPH.0 / words::SPAN as f32)).round() as usize
-    });
-    if blank > 0 {
-        graph = graph.child(el().grow(blank as f32).h(1.0));
-    }
-    for step in &steps {
-        let level = (words::GRAPH.1 - step.y) / words::GRAPH.1;
-        graph = graph.child(
-            el().grow(1.0)
-                .h((level * GRAPH_HEIGHT).max(2.0))
-                .fill(look.accent),
-        );
-    }
-    let average = words::average(&stats.pings).map(words::milliseconds);
-    let mut page = col().w_full().gap(8.0).child(graph).child(
-        text(format!(
-            "{} · {}",
-            words::milliseconds(top),
-            words::milliseconds(top / 2)
-        ))
-        .font(type_::SMALL)
-        .color(look.muted),
-    );
+        .gap(8.0)
+        .child(ping_graph::view(look, &stats.pings, ink));
     if let Some(host) = w.client.state().voice.server_host.as_deref() {
-        page = page.child(text(host).font(type_::NAME).color(look.text));
+        page = page.child(detail_row(look, tr("Voice server:"), host.to_owned()));
     }
     page = page.child(detail_row(
         look,
         tr("Average ping:"),
-        average.unwrap_or_else(|| tr("Unknown").to_owned()),
+        average.map_or_else(|| tr("Unknown").to_owned(), words::milliseconds),
     ));
     if let Some(ping) = words::last_ping(stats) {
         page = page.child(detail_row(look, tr("Last ping:"), ping));
     }
     let loss = words::loss(stats);
-    let known = loss.is_some();
     if let Some(loss) = loss {
         page = page.child(detail_row(look, tr("Outbound packet loss rate:"), loss));
     }
-    page.child(note(look, connection_note(known), look.muted))
+    page.children(connection_note(average, stats.loss).map(|words| note(look, words, look.muted)))
 }
 
 /// The Stream tab: how the screen this account shares goes out, how the
@@ -319,9 +320,6 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
         for (label, value) in rows {
             list = list.child(detail_row(look, label, value));
         }
-    }
-    if stats.stream.is_some() {
-        list = list.child(note(look, tr(STREAM_NOTE).to_owned(), look.muted));
     }
     // Only once memory has been short: until then it says nothing new.
     let memory = icebreak_memory::status();
@@ -397,17 +395,18 @@ fn privacy_page(w: &Window, code: Vec<String>) -> El {
         .child(note(look, tr(PRIVATE_NOTE).to_owned(), look.secondary))
 }
 
-/// A label and its value in bold, as the card's rows are.
+/// A label, and its value in bold at the card's other side.
 fn detail_row(look: &Look, label: &str, value: String) -> El {
     row()
         .w_full()
-        .gap(4.0)
+        .gap(12.0)
         .child(text(label).font(type_::ROW).color(look.secondary))
         // A GPU's name is wider than the card.
         .child(
             text(value)
                 .font(type_::NAME)
                 .color(look.text)
+                .align(rune::Align::End)
                 .grow(1.0)
                 .min_w(0.0)
                 .wrap(),

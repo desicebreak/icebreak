@@ -26,8 +26,6 @@ use icebreak_rune_kit::{
 /// A theme tile's width and its small window's height.
 const TILE: f32 = 132.0;
 const SAMPLE: f32 = 64.0;
-/// The buttons beside the Theme card's title.
-const HEAD_BUTTON: f32 = 38.0;
 
 /// How the last import, export or copy went, in the danger's ink if it
 /// failed.
@@ -146,39 +144,30 @@ fn theme_card(w: &Window) -> El {
     let ui = &w.areas.themes;
     let mut actions = row()
         .gap(8.0)
-        .child(
-            small_button(
-                look,
-                "settings/theme/browse",
-                tr("Browse themes"),
-                Kind::Plain,
-                |w| {
-                    w.areas.themes.tab = Tab::Installed;
-                    w.show_section(Section::Themes);
-                },
-            )
-            .h(HEAD_BUTTON),
-        )
-        .child(
-            small_button(
-                look,
-                "settings/theme/import",
-                tr("Import"),
-                Kind::Plain,
-                |w| w.areas.themes.import_open = !w.areas.themes.import_open,
-            )
-            .h(HEAD_BUTTON),
-        );
-    actions = actions.child(
-        small_button(
+        .child(small_button(
             look,
-            "settings/theme/new",
-            tr("New theme"),
+            "settings/theme/browse",
+            tr("Browse themes"),
             Kind::Plain,
-            super::editor::new_theme,
-        )
-        .h(HEAD_BUTTON),
-    );
+            |w| {
+                w.areas.themes.tab = Tab::Installed;
+                w.show_section(Section::Themes);
+            },
+        ))
+        .child(small_button(
+            look,
+            "settings/theme/import",
+            tr("Import"),
+            Kind::Plain,
+            |w| w.areas.themes.import_open = !w.areas.themes.import_open,
+        ));
+    actions = actions.child(small_button(
+        look,
+        "settings/theme/new",
+        tr("New theme"),
+        Kind::Plain,
+        super::editor::new_theme,
+    ));
     let mut rows = Vec::new();
     if ui.import_open {
         rows.push(

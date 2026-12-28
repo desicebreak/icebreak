@@ -38,6 +38,7 @@ impl GpuShare {
                 sound,
                 measured: (Instant::now(), 0),
                 skipped: 0,
+                pictures: 0,
             });
         }
         let fps = self.sink.fps;
@@ -125,6 +126,7 @@ impl GpuShare {
         }
         self.sent = Some(Instant::now());
         let pts = self.sink.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
+        video.pictures += 1;
         video.sender.send_at(
             stream_connection::Frame {
                 data,

@@ -83,3 +83,62 @@ fn the_dock_toggles_noise_suppression_and_lists_people() {
     runtime.frame(1.0 / 60.0);
     assert!(runtime.find("voice/dock").is_some());
 }
+
+#[test]
+fn a_watched_stream_opens_its_stats_in_full_screen_too() {
+    use icebreak_model::voice::{Link, LinkStats, WatchStats, Watching};
+    let mut runtime = in_call();
+    let voice = &mut runtime.state.client.app.state.voice;
+    voice.phase = icebreak_model::voice::Phase::Connected;
+    let mut person = voice.participants[0].clone();
+    person.id = "friend".into();
+    person.user = "friend".into();
+    person.local = false;
+    person.streaming = true;
+    let (id, name) = (person.id.clone(), person.user.clone());
+    voice.participants.push(person);
+    voice.watching = vec![Watching {
+        user: id.clone(),
+        name,
+        opening: false,
+        undecodable: false,
+        frames: None,
+        viewers: vec![],
+    }];
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("stage/stats").is_none(), "nothing measured");
+
+    runtime.state.client.app.state.voice.link = Some(Link::new(|| LinkStats {
+        watching: Some(WatchStats::default()),
+        ..LinkStats::default()
+    }));
+    runtime.state.areas.calls.focus = Some(icebreak_rune_kit::ui::call::Focus::Stream(id));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    for full in [false, true] {
+        if full {
+            press(&mut runtime, "stage/full");
+            assert!(runtime.find("voice/full").is_some());
+        }
+        press(&mut runtime, "stage/stats");
+        assert!(runtime.find("call/link-rows").is_some(), "full: {full}");
+        // Pressed where it's drawn, so nothing lies over it.
+        press(&mut runtime, "call/link-connection");
+        assert!(runtime.find("call/link-rows").is_none(), "full: {full}");
+        escape(&mut runtime);
+        assert!(runtime.find("call/popup").is_none());
+    }
+}
+
+#[test]
+fn alone_in_a_voice_channel_the_stage_says_nothing() {
+    let mut runtime = in_call();
+    let voice = &mut runtime.state.client.app.state.voice;
+    voice.participants.truncate(1);
+    assert_eq!(voice.participants.len(), 1);
+    assert_eq!(
+        icebreak_rune_calls::call::stage::description(&runtime.state),
+        ""
+    );
+}

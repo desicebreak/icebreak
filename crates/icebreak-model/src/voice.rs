@@ -176,7 +176,7 @@ pub enum StreamAudio {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct StreamQuality {
     pub resolution: Resolution,
-    /// Frames a second. Plugins can choose rates outside the menu presets.
+    /// Frames a second. Any [`Self::takes`]; the menus list presets.
     pub fps: u32,
     /// A sharper picture from more of the CPU encoder's work, at about twice
     /// the CPU. A GPU's encoder has one setting.
@@ -218,6 +218,14 @@ impl Ceiling {
 impl StreamQuality {
     /// Rates offered before going live and when changing a running stream.
     pub const FRAME_RATES: [u32; 4] = [5, 15, 30, 60];
+    /// The most frames a second a share is made at, and so the most that can
+    /// be typed: the encoders take as many.
+    pub const MOST_FPS: u32 = 120;
+
+    /// Whether a stream can have `fps` frames a second.
+    pub fn takes(fps: u32) -> bool {
+        (1..=Self::MOST_FPS).contains(&fps)
+    }
 }
 
 impl Default for StreamQuality {

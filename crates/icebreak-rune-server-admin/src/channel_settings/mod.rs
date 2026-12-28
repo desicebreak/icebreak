@@ -55,6 +55,7 @@ impl WindowChannelSettings for Window {
                 room: Some(core.room.clone()),
                 ..ChannelSettingsUi::default()
             };
+            self.server_settings_ui.open = None;
         }
         let mut actions = Vec::new();
         let ui = &mut self.channel_settings_ui;
@@ -118,7 +119,7 @@ impl WindowChannelSettings for Window {
             )));
             return true;
         }
-        if self.mobile_detail_back() {
+        if self.server_settings_ui.open.take().is_some() || self.mobile_detail_back() {
             return true;
         }
         self.dispatch(Action::Place(PlaceAction::ChannelSettings(

@@ -51,7 +51,7 @@ impl Sink {
     /// own small sizes, when they're due.
     pub(super) fn card_preview(&mut self, converter: &mut Converter) -> Result<()> {
         let (width, height) = converter.size();
-        if self.local_preview_due(Instant::now()) {
+        if self.preview_wanted() {
             let size = self.preview_size(width, height);
             let mut read = Ok(());
             self.writer.write(size.0, size.1, |pixels| {

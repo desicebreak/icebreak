@@ -48,7 +48,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         col()
             .w_full()
             .gap(8.0)
-            .child(form::heading(look, tr("POST TITLE")))
+            .child(form::heading(look, tr("Post title")))
             .child(
                 text_input(&w.forum_ui.post_title, type_::ROW)
                     .key("forum/post-title")
@@ -90,9 +90,9 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         }
         chips = chips.child(add);
         let label = if info.require_tag {
-            tr("TAGS (REQUIRED)")
+            tr("Tags (required)")
         } else {
-            tr("TAGS")
+            tr("Tags")
         };
         let mut tags = col()
             .w_full()

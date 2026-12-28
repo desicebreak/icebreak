@@ -20,7 +20,7 @@ use icebreak_model::voice::{Ceiling, Command, PlaybackApp, Resolution, StreamAud
 use icebreak_text::i18n::tr;
 use rune::{Pixels, Tx, WakeKey};
 
-use icebreak_rune_kit::window::Window;
+use icebreak_rune_kit::{ui::frame_rate, window::Window};
 
 pub use super::share_view::{menu, side_list, width};
 pub use icebreak_rune_kit::ui::call::Listing;
@@ -67,6 +67,18 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         }
     }
     changed |= share.pending.settle(&mut share.side, tx);
+    // A rate being typed is the stream's as it's typed.
+    if share.side == Some(Setting::FrameRate)
+        && let Some(fps) = frame_rate::typed(w)
+        && let Some(share) = &mut w.areas.calls.share
+        && share.quality.fps != fps
+    {
+        share.quality.fps = fps;
+        changed = true;
+    }
+    let Some(share) = &mut w.areas.calls.share else {
+        return changed;
+    };
     if share.listing.is_some() || share.pictures.is_some() {
         tx.wake_after_key(POLL, Duration::from_millis(50));
     }
@@ -298,6 +310,7 @@ pub fn event(w: &mut Window, event: Event) {
         Event::Fps(fps) => {
             share.quality.fps = fps;
             share.side = None;
+            frame_rate::start(w, fps);
         }
         Event::Bitrate(ceiling) => {
             share.quality.ceiling = ceiling;

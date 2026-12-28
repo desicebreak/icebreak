@@ -33,8 +33,6 @@ fn sink(frames: &std::path::Path) -> (Sink, channel_sender::Sender<Control>) {
         bounds: (1920, 1080),
         fps: 30,
         ceiling: Default::default(),
-        enhanced_preview: false,
-        next_local_preview: None,
         preview_scratch: Vec::new(),
         started: Instant::now(),
         streaming: false,
@@ -76,7 +74,7 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
         formats: engine.formats.clone(),
         camera: None,
     };
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let (window, worker_end) = channel::pair().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
     let (reports, reported) = channel_sender::channel();
@@ -168,7 +166,7 @@ fn the_test_pattern_camera_switched_to_a_camera_goes_on() {
     let filming =
         test_screen::TestCamera::start(icebreak_media_hw::frame::DRM_FORMAT_YUYV, (WIDTH, HEIGHT))
             .unwrap();
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let job = Job::Share {
         audio: StreamAudio::Off,
         source: Source::Camera(crate::camera::TEST_PATTERN.into()),
@@ -180,7 +178,6 @@ fn the_test_pattern_camera_switched_to_a_camera_goes_on() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: true,
-        enhanced_preview: false,
         gpu: None,
         engines: None,
     };
@@ -239,7 +236,7 @@ fn shares_an_x11_screen_on_the_gpu() {
     let display = Some(xvfb.display.as_str());
     let _shown = show_window(&xvfb.display, "Shared");
     let screen = screens(display).unwrap()[0].id;
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
     let stop = Arc::new(AtomicBool::new(false));
     let (reports, reported) = channel_sender::channel();
     let casting = Casting {

@@ -110,10 +110,11 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     if let Some(card) = call::dm::incoming_card(w) {
         out.push(card);
     }
-    call::popups::overlay(w, out);
     call::roster::overlay(w, out);
     call::corner::overlay(w, out);
     if let Some(full) = call::stage_view::full_overlay(w) {
         out.push(full);
     }
+    // Over the full-screen stage too, whose stream opens its numbers.
+    call::popups::overlay(w, out);
 }

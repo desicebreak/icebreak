@@ -152,7 +152,7 @@ pub fn choose(w: &mut Window, row: &Row) {
             w.dispatch(Action::Voice(Command::StreamResolution(resolution)));
         }
         Act::StreamFps(fps) => w.dispatch(Action::Voice(Command::StreamFps(fps))),
-        Act::Event => {}
+        Act::Event | Act::TypeFps => {}
     }
 }
 

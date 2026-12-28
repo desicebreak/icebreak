@@ -4,7 +4,7 @@
 use crate::settings::desktop::WindowSettingsDesktop;
 use icebreak_core::logging::{self, LogLevel};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, ScrollSpec, Tx, col, row, text};
+use rune::{El, Family, ScrollSpec, Tx, col, row, text};
 
 use super::{
     catalog::{Card, Key},
@@ -199,7 +199,13 @@ fn log_card(w: &Window) -> El {
                     Some("DEBUG" | "TRACE") => look.muted,
                     _ => look.text,
                 };
-                lines = lines.child(text(line).font(type_::SMALL).color(ink).w_full().wrap());
+                lines = lines.child(
+                    text(line)
+                        .font(type_::SMALL.family(Family::Mono))
+                        .color(ink)
+                        .w_full()
+                        .wrap(),
+                );
             }
             col()
                 .key("settings/log")

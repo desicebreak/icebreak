@@ -13,7 +13,7 @@ use rune::{El, col, el, row, text};
 use icebreak_rune_kit::chrome::modal;
 use icebreak_rune_kit::{
     found,
-    look::type_,
+    look::{Look, type_},
     widgets::{Kind, count_pill, small_button},
     window::Window,
 };
@@ -293,6 +293,25 @@ fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
         .child(buttons)
 }
 
+/// A message's shape while a room's are fetched, its words `width` long.
+fn bones(look: &Look, width: f32) -> El {
+    let bone = |width: f32, height: f32, radius: f32| {
+        el().w(width).h(height).radius(radius).fill(look.raised)
+    };
+    row()
+        .w_full()
+        .padding(6.0)
+        .gap(10.0)
+        .child(bone(32.0, 32.0, 16.0))
+        .child(
+            col()
+                .gap(8.0)
+                .pt(3.0)
+                .child(bone(90.0, 10.0, 5.0))
+                .child(bone(width, 10.0, 5.0)),
+        )
+}
+
 /// A room's unread messages, or why they didn't come.
 fn messages(w: &Window, room: &ChatRoom) -> El {
     let look = &w.look;
@@ -351,7 +370,7 @@ fn messages(w: &Window, room: &ChatRoom) -> El {
             out
         }
         Some(Some(Err(err))) => out.child(icebreak_rune_kit::form::error(look, err)),
-        _ => out.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted)),
+        _ => out.children([150.0, 210.0].map(|width| bones(look, width))),
     }
 }
 

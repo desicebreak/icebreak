@@ -3,7 +3,6 @@ use super::{process::WindowGpu, *};
 /// Whether streams encode on the GPU where it has an encoder: Settings'
 /// choice, on until the UI says.
 pub(super) static HARDWARE: AtomicBool = AtomicBool::new(true);
-pub(super) static ENHANCED_PREVIEW: AtomicBool = AtomicBool::new(false);
 pub(super) static HIDE_CURSOR: AtomicBool = AtomicBool::new(false);
 
 /// How long a stopped worker may take to end.
@@ -17,10 +16,6 @@ pub fn set_hide_cursor(hide: bool) {
 /// Whether shares leave the pointer out, as Settings chose.
 pub fn hides_cursor() -> bool {
     HIDE_CURSOR.load(Ordering::Relaxed)
-}
-
-pub fn set_enhanced_preview(on: bool) {
-    ENHANCED_PREVIEW.store(on, Ordering::Relaxed);
 }
 
 /// Encodes streams started from now on with the GPU's encoder, or not.
@@ -102,19 +97,13 @@ impl Worker {
         audio: StreamAudio,
     ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
         let source = picked(source);
-        let enhanced_preview = ENHANCED_PREVIEW.load(Ordering::Relaxed);
         let (width, height) = quality.resolution.bounds();
-        let (preview_width, preview_height) = if enhanced_preview {
-            Resolution::Source.bounds()
-        } else {
-            (PREVIEW_WIDTH, PREVIEW_HEIGHT)
-        };
         let transport = Transport::here()?;
         let Pictures {
             frames,
             path,
             writer,
-        } = transport.pictures(preview_width, preview_height)?;
+        } = transport.pictures(PREVIEW.0, PREVIEW.1)?;
         frames.set_preview_paused(true);
         let hardware = HARDWARE.load(Ordering::Relaxed);
         // The window's GPU captures and encodes a screen where it can, and
@@ -140,7 +129,6 @@ impl Worker {
                 Effort::Light
             },
             hardware,
-            enhanced_preview,
             engines: engines::cached(gpu.as_ref().map(|(target, _)| target)),
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };

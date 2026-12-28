@@ -96,7 +96,7 @@ mod stand_in {
             fields: &[
                 SignInField {
                     key: "homeserver",
-                    label: "HOMESERVER",
+                    label: "Homeserver",
                     kind: FieldKind::Url,
                     placeholder: "",
                     initial: "https://example.org",
@@ -110,7 +110,7 @@ mod stand_in {
                 },
                 SignInField {
                     key: "password",
-                    label: "PASSWORD",
+                    label: "Password",
                     kind: FieldKind::Password,
                     placeholder: "",
                     initial: "",

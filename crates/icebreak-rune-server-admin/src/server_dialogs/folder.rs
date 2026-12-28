@@ -43,8 +43,8 @@ pub fn folder_modal(w: &Window, dialog: &FolderDialog) -> El {
         }),
     );
     let body = vec![
-        form::group([form::heading(look, tr("FOLDER NAME")), name]),
-        form::group([form::heading(look, tr("FOLDER COLOR")), colors]),
+        form::group([form::heading(look, tr("Folder name")), name]),
+        form::group([form::heading(look, tr("Folder color")), colors]),
     ];
     let buttons = vec![
         button(

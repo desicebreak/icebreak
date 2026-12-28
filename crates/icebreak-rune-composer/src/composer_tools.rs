@@ -228,9 +228,9 @@ pub fn mentions_bar(w: &Window) -> Option<El> {
             rows = rows.child(
                 row().px(10.0).child(
                     text(match (cand.group, cand.channel) {
-                        (false, _) => tr("MEMBERS"),
-                        (true, false) => tr("ROLES"),
-                        (true, true) => tr("CHANNELS"),
+                        (false, _) => tr("Members"),
+                        (true, false) => tr("Roles"),
+                        (true, true) => tr("Channels"),
                     })
                     .font(type_::SMALL)
                     .color(look.muted),
@@ -368,12 +368,12 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
     let mut body = col()
         .w_full()
         .gap(10.0)
-        .child(text(tr("QUESTION")).font(type_::HEADING).color(look.muted))
+        .child(text(tr("Question")).font(type_::HEAD).color(look.text))
         .child(typed_first(
             w,
             text_input(&w.composer_tools.poll_question, type_::ROW)
                 .key("poll-draft/question")
-                .label(tr("QUESTION"))
+                .label(tr("Question"))
                 .placeholder(tr("What question do you want to ask?"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)
@@ -384,9 +384,9 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 .fill(look.field)
                 .on_edit(|w: &mut Window| &mut w.composer_tools.poll_question),
         ))
-        .child(text(tr("ANSWERS")).font(type_::HEADING).color(look.muted))
+        .child(text(tr("Answers")).font(type_::HEAD).color(look.text))
         .child(answers_col)
-        .child(text(tr("DURATION")).font(type_::HEADING).color(look.muted))
+        .child(text(tr("Duration")).font(type_::HEAD).color(look.text))
         .child(durations)
         .child(icebreak_rune_kit::form::switch(
             look,

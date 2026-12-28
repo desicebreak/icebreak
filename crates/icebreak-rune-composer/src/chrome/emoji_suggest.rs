@@ -1,6 +1,6 @@
 //! The `:name` word the composer's caret is in, suggested as the emoji it
 //! may be: a bar over the composer like the mentions', its heading
-//! "EMOJI MATCHING :name", ten at most, a server's custom emoji first. Up
+//! "Emoji matching :name", ten at most, a server's custom emoji first. Up
 //! and Down light one, Tab and Enter take it, Escape closes the bar until
 //! the word changes, a click takes one.
 
@@ -130,7 +130,7 @@ pub fn bar(w: &Window) -> Option<El> {
     let look = &w.look;
     let mut rows = col().w_full().gap(2.0).child(
         row().px(10.0).child(
-            text(i18n::fill(tr("EMOJI MATCHING :{}"), &[name]))
+            text(i18n::fill(tr("Emoji matching :{}"), &[name]))
                 .font(type_::SMALL)
                 .color(look.muted),
         ),

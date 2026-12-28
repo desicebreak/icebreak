@@ -65,12 +65,12 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
             .items_center()
             .child(el().size(72.0, 72.0).child(icon))
             .child(icon_actions),
-        form::heading(look, tr("SERVER NAME")),
+        form::heading(look, tr("Server name")),
         typed_first(
             w,
             text_input(&w.servers_ui.create_name, type_::ROW)
                 .key("server/create-name")
-                .label(tr("SERVER NAME"))
+                .label(tr("Server name"))
                 .placeholder(tr("Server name"), look.faint)
                 .align_y(Align::Center)
                 .color(look.text)

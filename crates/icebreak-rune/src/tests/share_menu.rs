@@ -213,9 +213,57 @@ fn a_limit_past_what_the_window_has_now_stays_marked() {
     rt.state.client.app.state.voice.quality.fps = 24;
     press(&mut rt, "voice/share");
     let menu = rt.state.areas.menus.menu.as_ref().expect("a menu");
-    for label in ["720p", "24 fps"] {
-        let row = menu.rows[2].submenu.iter().find(|row| row.label == label);
-        let row = row.unwrap_or_else(|| panic!("{label}"));
-        assert!(row.disabled && row.check == Check::Radio(true), "{label}");
-    }
+    let marked = |label: &str| {
+        let row = menu.rows[2]
+            .submenu
+            .iter()
+            .find(|row| row.label == label && matches!(row.check, Check::Radio(true)));
+        row.unwrap_or_else(|| panic!("{label}")).disabled
+    };
+    assert!(marked("720p"), "it can't be chosen");
+    assert!(
+        !marked("Frame rate"),
+        "the rate no preset has is in the field"
+    );
+    assert_eq!(rt.state.areas.calls.fps_typed.text, "24");
+}
+
+#[test]
+fn a_frame_rate_is_typed_before_going_live_and_while_live() {
+    let mut rt = in_call();
+    listed(&mut rt, 2);
+    let fps = |rt: &Runtime<Window>| rt.state.areas.calls.share.as_ref().unwrap().quality.fps;
+    press(&mut rt, "call/share-fps");
+    let (sixty, field) = (
+        rect(&rt, "call/share-fps/60"),
+        rect(&rt, "call/share-fps/typed"),
+    );
+    assert!(field[1] >= sixty[1] + sixty[3], "after 60 fps");
+    press(&mut rt, "call/share-fps/typed");
+    rt.ime(rune::Ime::Commit("48".into()));
+    pass(&mut rt, 0.1);
+    assert_eq!(fps(&rt), 48, "the stream's as it's typed");
+    rt.ime(rune::Ime::Commit("0".into()));
+    pass(&mut rt, 0.1);
+    assert_eq!(fps(&rt), 48, "480 is no rate a stream can have");
+    press(&mut rt, "call/share-fps/30");
+    assert_eq!(fps(&rt), 30);
+    assert_eq!(rt.state.areas.calls.fps_typed.text, "");
+
+    let mut rt = in_call();
+    share_screen(&mut rt, (1280, 720));
+    press(&mut rt, "voice/share");
+    pass(&mut rt, 0.3);
+    press(&mut rt, "menu/row/2");
+    pass(&mut rt, 0.3);
+    press(&mut rt, "menu/fps");
+    rt.ime(rune::Ime::Commit("90".into()));
+    pass(&mut rt, 0.1);
+    assert!(rt.state.areas.menus.menu.is_some(), "typing leaves it open");
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Enter,
+        mods: rune::Mods::default(),
+    });
+    pass(&mut rt, 0.1);
+    assert!(rt.state.areas.menus.menu.is_none(), "Enter takes it");
 }

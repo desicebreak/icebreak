@@ -197,9 +197,7 @@ impl Sharing {
                 state.quality.resolution = resolution;
                 (resolution, state.quality.fps)
             }
-            Command::StreamFps(fps) if StreamQuality::FRAME_RATES.contains(&fps) => {
-                (shown.resolution, fps)
-            }
+            Command::StreamFps(fps) if StreamQuality::takes(fps) => (shown.resolution, fps),
             _ => return false,
         };
         shown.resolution = resolution;

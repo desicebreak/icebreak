@@ -16,6 +16,16 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
+/// What an integration is of, whose names aren't translated but Discord's own.
+fn integration_kind(kind: &str) -> &str {
+    match kind {
+        "discord" => tr("Application"),
+        "twitch" => "Twitch",
+        "youtube" => "YouTube",
+        other => other,
+    }
+}
+
 fn webhook_kind(kind: u8) -> &'static str {
     match kind {
         1 => tr("Incoming"),
@@ -85,10 +95,7 @@ fn webhooks_section(
         section = section.child(
             col()
                 .w_full()
-                .padding(12.0)
                 .gap(10.0)
-                .radius(8.0)
-                .fill(look.rail)
                 .child(form::heading(look, tr("New Webhook")))
                 .child(form::field(
                     look,
@@ -144,7 +151,7 @@ fn webhooks_section(
                     .gap(12.0)
                     .items_center()
                     .radius(8.0)
-                    .fill(look.rail)
+                    .fill(look.raised)
                     .child(
                         col()
                             .grow(1.0)
@@ -188,8 +195,10 @@ fn bots_section(look: &Look, list: &[icebreak_protocol::chat::ServerIntegration]
         return section.child(form::note(look, tr("No integrations connected.")));
     }
     for item in list {
-        let mut details = item.kind.clone();
-        if let Some(account) = &item.account_name {
+        let mut details = integration_kind(&item.kind).to_owned();
+        if let Some(account) = &item.account_name
+            && *account != item.name
+        {
             details.push_str(" · ");
             details.push_str(account);
         }
@@ -206,7 +215,7 @@ fn bots_section(look: &Look, list: &[icebreak_protocol::chat::ServerIntegration]
                 .padding(12.0)
                 .gap(2.0)
                 .radius(8.0)
-                .fill(look.rail)
+                .fill(look.raised)
                 .child(
                     text(item.name.clone())
                         .font(type_::NAME)

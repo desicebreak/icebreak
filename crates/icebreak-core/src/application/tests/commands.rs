@@ -27,7 +27,7 @@ fn index() -> Arc<CommandIndex> {
     );
     let own = CommandIndex::parse(
         &serde_json::json!({
-            "applications": [{"id": "8", "name": "Notes", "icon": null, "flags": "0"}],
+            "applications": [{"id": "8", "name": "Notes", "icon": null, "flags": "0", "bot_id": "8", "bot": {"id": "8", "avatar": "def"}}],
             "application_commands": [
                 {"id": "2", "type": 1, "application_id": "8", "name": "note", "description": "Keeps a note",
                  "default_member_permissions": null, "integration_types": [1], "contexts": [0, 1, 2],
@@ -124,4 +124,19 @@ fn a_commands_name_and_a_space_picks_it_and_a_slash_waits_for_the_commands() {
     // The start of a name keeps the picker.
     app.dispatch(Action::SetDraft("/no".into()));
     assert_eq!(app.state.slash_query(), Some("no"));
+}
+
+#[test]
+fn a_command_has_its_apps_icon_or_its_bots_picture() {
+    let mut app = super::discord_server();
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
+    app.dispatch(Action::SelectRoom(GENERAL.into()));
+    let directory = app.state.directory_of(GENERAL);
+    let index = index();
+    let icon = |id: &str| directory.app_icon(index.app(id).expect("the app"));
+    let has = |id: &str, path: &str| icon(id).is_some_and(|url| url.contains(path));
+    assert!(has("7", "/app-icons/7/abc.png"), "{:?}", icon("7"));
+    assert!(has("8", "/avatars/8/def.png"), "{:?}", icon("8"));
 }

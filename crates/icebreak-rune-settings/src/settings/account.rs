@@ -93,13 +93,13 @@ pub fn username_dialog(w: &Window) -> Option<El> {
         col()
             .w_full()
             .gap(8.0)
-            .child(form::heading(look, tr("USERNAME")))
+            .child(form::heading(look, tr("Username")))
             .child(
                 form::field(
                     look,
                     &ui.username_text,
                     "account/username",
-                    tr("USERNAME"),
+                    tr("Username"),
                     "",
                     |w| &mut w.areas.profile.username_text,
                 )
@@ -112,13 +112,13 @@ pub fn username_dialog(w: &Window) -> Option<El> {
         col()
             .w_full()
             .gap(8.0)
-            .child(form::heading(look, tr("CURRENT PASSWORD")))
+            .child(form::heading(look, tr("Current password")))
             .child(
                 form::field(
                     look,
                     &ui.password_text,
                     "account/password",
-                    tr("CURRENT PASSWORD"),
+                    tr("Current password"),
                     "",
                     |w| &mut w.areas.profile.password_text,
                 )
@@ -178,7 +178,7 @@ pub(super) fn page(w: &Window) -> El {
         .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
     let detail = state.primary().signed_in.as_deref().unwrap_or("");
-    let hidden = w.prefs.streamer.on;
+    let hidden = w.prefs.streamer.active(state.voice.sharing.is_some());
     let mut identity = row()
         .w_full()
         .gap(16.0)

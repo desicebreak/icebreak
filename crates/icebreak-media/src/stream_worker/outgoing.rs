@@ -121,17 +121,20 @@ impl Sink {
         let keyframe = video.sender.take_keyframe_request();
         let codec = encoder.codec();
         match picture.encode(encoder, pts, keyframe) {
-            Ok(Some(frame)) => video.sender.send_at(
-                stream_connection::Frame {
-                    data: frame.data,
-                    codec,
-                    timestamp: pts as u32,
-                    keyframe: frame.keyframe,
-                },
-                width,
-                height,
-                self.fps,
-            ),
+            Ok(Some(frame)) => {
+                video.pictures += 1;
+                video.sender.send_at(
+                    stream_connection::Frame {
+                        data: frame.data,
+                        codec,
+                        timestamp: pts as u32,
+                        keyframe: frame.keyframe,
+                    },
+                    width,
+                    height,
+                    self.fps,
+                );
+            }
             Ok(None) => {}
             // Only the GPU encodes AV1 and H265: Discord chooses another
             // codec instead, which the next frame encodes.
@@ -182,6 +185,7 @@ impl Sink {
             sound,
             measured: (Instant::now(), 0),
             skipped: 0,
+            pictures: 0,
         });
         Ok(())
     }

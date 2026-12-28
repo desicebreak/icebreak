@@ -156,7 +156,7 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
         let mut options = col()
             .w_full()
             .gap(2.0)
-            .child(text(prompt.heading).font(type_::HEADING).color(look.muted));
+            .child(text(prompt.heading).font(type_::HEAD).color(look.text));
         for (index, option) in prompt.options.into_iter().enumerate() {
             let chosen = index == dialog.choice;
             options = options.child(
@@ -403,9 +403,9 @@ fn prompt(state: &AppState, dialog: &PersonDialog) -> Prompt {
         ),
     };
     let (heading, options) = match dialog.ask {
-        PersonAsk::Timeout => (tr("DURATION"), TIMEOUT_TIMES.map(span).to_vec()),
+        PersonAsk::Timeout => (tr("Duration"), TIMEOUT_TIMES.map(span).to_vec()),
         PersonAsk::Ban => (
-            tr("DELETE THEIR MESSAGES FROM"),
+            tr("Delete their messages from"),
             // As Discord's: hours up to a day, then days.
             BAN_HISTORY
                 .map(|seconds| match seconds / 3600 {

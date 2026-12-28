@@ -33,28 +33,13 @@ recording. Each change is kept at once in
 
 ## Streamer mode
 
-Screen sharing turns streamer mode on by default. When detection of capture
-programs is enabled, the window checks the configured process names before
-its first frame and every three seconds after that. Separate program names
-with commas. The field keeps spaces and a trailing comma as you type.
-Detection uses the trimmed, nonempty names. To cover the time
-between checks, turn streamer mode on by hand before starting a recording.
-
-Messages, display names, avatars, statuses and servers stay visible by
-default. Each has its own switch. **Messages** covers both chat layouts,
-including quotes, the reply bar, edits, deletion confirmations, polls,
-embeds, files and media. It also covers copies in search, pins, the inbox,
-message requests, forums and thread previews. The input for a new draft
-stays visible. **Invite links** works even with Messages off. Where a
-preview or edit has only plain text, an invite covers the whole snippet
-or field. **Display names** covers the author separately from the message,
-as well as names in people lists and calls. Plain previews containing
-`@` are covered in full because they no longer distinguish mentions from
-other text.
-
-Resting the pointer on covered content reveals it by default, except at
-Redacted. For opaque covers that stay in place, choose Redacted and leave
-pointer reveal for Redacted off.
+Screen sharing turns streamer mode on by default, and it goes off again with
+the share; the page's switch, the dock's eye and a keybind turn it on by
+hand. While it's on, My Account hides the username, and a private call's
+card and stage leave out who is in it. Icebreak's sounds and its desktop
+notifications each go silent with it by a switch of their own, both off by
+default. Messages, names, avatars and servers stay visible: the window has
+no covers for them (see [the parity list](rune-parity.md)).
 
 ## Cards and rows
 
@@ -165,10 +150,8 @@ place leads to the page and no further.
   joining unmuted. Voice processing: noise suppression and its strength,
   evening out the voice and the room's echo, which rest, saying why, while
   the microphone goes out raw or in stereo. Video and streams: the camera
-  and its preview, filmed only while Test video is on, Encode streams with
-  the GPU and Enhanced live preview quality, which lifts the local
-  preview's 720p and 30 fps caps for the next stream, up to its own size
-  and frame rate. Hide cursor when sharing leaves the pointer out of
+  and its preview, filmed only while Test video is on, and Encode streams
+  with the GPU. Hide cursor when sharing leaves the pointer out of
   shared screens and windows from the next stream on. It's off by default.
   Advanced, folded: the voice modules (raw, stereo,
   bitrate, constant bitrate and boost; see

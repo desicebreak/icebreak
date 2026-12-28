@@ -24,8 +24,6 @@ pub enum Job {
         /// Encoding on the GPU's encoder, where it has one.
         #[serde(default)]
         hardware: bool,
-        #[serde(default)]
-        enhanced_preview: bool,
         /// The GPU the window draws on, which captures and encodes a screen
         /// the portal picks where it encodes H264, and the window previews
         /// its pictures over the socket it handed the worker.
