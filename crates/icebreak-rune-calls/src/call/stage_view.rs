@@ -10,8 +10,8 @@ use rune::{El, ScrollSpec, col, el, row, text};
 use super::{
     control, pressing,
     stage::{
-        self, CALL_HINT, MEMBERS, MEMBERS_BAND, Size, VOICE_HINT, call_stage, focus_tile,
-        full_shown, members_hidden, tiles, voice_here,
+        self, MEMBERS, MEMBERS_BAND, Size, call_stage, focus_tile, full_shown, members_hidden,
+        tiles, voice_here,
     },
     tile_view::tile,
 };
@@ -55,15 +55,8 @@ pub fn panel(w: &Window) -> El {
     let look = &w.look;
     let compact = w.compact();
     let description = stage::description(w);
-    let hint = [tr(CALL_HINT), tr(VOICE_HINT)].contains(&description.as_str());
-    let mut words = row()
-        .w_full()
-        .gap(4.0)
-        .justify_center()
-        .items_center()
-        .pt(12.0)
-        .px(16.0);
-    if !(description.is_empty() || hint && w.prefs.hide_voice_hint()) {
+    let mut words = row().w_full().justify_center().pt(12.0).px(16.0);
+    if !description.is_empty() {
         let mut said = text(description)
             .font(type_::ROW)
             .color(look.muted)
@@ -74,21 +67,6 @@ pub fn panel(w: &Window) -> El {
             said = said.shrink().min_w(0.0);
         }
         words = words.child(said);
-        if hint {
-            words = words.child(
-                row()
-                    .key("voice/hide-hint")
-                    .role("button")
-                    .label(tr("Don't show again"))
-                    .focusable(true)
-                    .size(w.tap(20.0), w.tap(20.0))
-                    .center()
-                    .radius(4.0)
-                    .hover(look.hover)
-                    .on_press(|w: &mut Window| w.prefs.set_value("hide_voice_hint", &true))
-                    .child(rune::icon(&icons::X, 16.0).color(look.muted)),
-            );
-        }
     }
     let (stage, strip) = if full_shown(w) {
         (el().grow(1.0), false)

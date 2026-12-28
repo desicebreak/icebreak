@@ -23,7 +23,6 @@ pub(super) struct Cached {
     pub name_styles: bool,
     pub peek_channels: bool,
     pub dm_search_switcher: bool,
-    pub hide_voice_hint: bool,
     pub dock_people: bool,
     pub boost_gems: bool,
     pub discord_bar: Option<bool>,
@@ -48,7 +47,6 @@ impl Cached {
             name_styles: flag("name_styles", true),
             peek_channels: flag("peek_channels", false),
             dm_search_switcher: flag("dm_search_switcher", true),
-            hide_voice_hint: flag("hide_voice_hint", false),
             dock_people: flag("dock_people", false),
             boost_gems: flag("boost_gems", true),
             discord_bar: raw.get("discord_bar").and_then(Value::as_bool),
@@ -147,10 +145,6 @@ impl Prefs {
 
     pub fn dm_search_switcher(&self) -> bool {
         self.cached.dm_search_switcher
-    }
-
-    pub fn hide_voice_hint(&self) -> bool {
-        self.cached.hide_voice_hint
     }
 
     pub fn dock_people(&self) -> bool {

@@ -10,13 +10,6 @@ pub use super::stage_layout::*;
 use icebreak_rune_kit::window::Window;
 use rune::Tx;
 
-/// The line over a DM's call, and a voice channel's, once others are in
-/// it; its close button hides it for good.
-pub const CALL_HINT: &str =
-    i18n::later("The call stays connected while you browse other conversations.");
-pub const VOICE_HINT: &str =
-    i18n::later("Voice stays connected while you browse other conversations.");
-
 /// The open room's call is the one this account is in.
 pub fn voice_here(w: &Window) -> bool {
     let state = w.client.state();
@@ -126,7 +119,7 @@ pub fn call_summary(people: &[VoicePerson], one: &str, many: &str) -> String {
 }
 
 /// What the line over the stage, or a channel's Join, says of the call:
-/// nothing while this account is alone in a voice channel.
+/// nothing in a voice channel, or once others are in a DM's call.
 pub fn description(w: &Window) -> String {
     let state = w.client.state();
     let voice = &state.voice;
@@ -149,15 +142,11 @@ pub fn description(w: &Window) -> String {
         } else if voice.participants.len() == 1 {
             tr("Nobody else is in the call yet.").into()
         } else {
-            tr(CALL_HINT).into()
+            String::new()
         };
     }
     if voice_here(w) {
-        return if voice.participants.len() == 1 {
-            String::new()
-        } else {
-            tr(VOICE_HINT).into()
-        };
+        return String::new();
     }
     let join = if joins_muted(w) {
         tr("Join muted and hang out.")

@@ -238,8 +238,8 @@ arrives, so no clock ticks for it.
 
 ## The call's channel line
 
-As in Discord's voice panel, the dock's line under the status ("gen ·
-End-to-end encrypted") is a link to the call: a server's voice channel opens
+As in Discord's voice panel, the dock's line under the status ("gen")
+is a link to the call: a server's voice channel opens
 on its server showing its call, and a DM's or group DM's call opens its DM,
 the friends list included. While the call's channel or DM already shows, its
 chat beside the call included, it does nothing rather than reopening it.
@@ -333,8 +333,7 @@ the receiving tally.
 Matrix calls don't have these yet. LiveKit's SDK measures its signal
 connection's round trip but doesn't expose it, and `Room::get_stats`
 serialises all of WebRTC's statistics to JSON and parses them back, too much
-to run every few seconds for a graph. A Matrix call's detail line says
-"End-to-end encrypted" while LiveKit encrypts its frames.
+to run every few seconds for a graph.
 
 ## How calls carry video
 

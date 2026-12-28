@@ -230,16 +230,13 @@ pub fn view(w: &Window) -> Option<El> {
     Some(col().w_full().child(line(look)).child(dock))
 }
 
-/// The call's channel, and that it's end-to-end encrypted while it is; a click opens the call, as
-/// Discord's link under "Voice Connected" does.
+/// The call's channel; a click opens the call, as Discord's link under "Voice Connected" does.
 fn detail_line(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let voice = &state.voice;
     let detail = if state.preview {
         i18n::fill(tr("{} · Sample"), &[&voice.name])
-    } else if voice.end_to_end {
-        i18n::fill(tr("{} · End-to-end encrypted"), &[&voice.name])
     } else {
         voice.name.clone()
     };
