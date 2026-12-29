@@ -9,6 +9,7 @@ impl Dave {
             version: 0,
             pending: HashMap::new(),
             users: HashSet::from([user_id]),
+            keyless: false,
             unreadable: None,
         }
     }
@@ -36,10 +37,26 @@ impl Dave {
         self.reinit()
     }
 
+    /// Whether frames wait for a key: a group that had one was made anew, as
+    /// when the last viewer leaves a stream. They're dropped, never sent in
+    /// the clear.
+    fn waits_for_key(&mut self) -> bool {
+        let keyless = self.version != 0
+            && self
+                .session
+                .as_ref()
+                .is_some_and(|session| session.is_ready() && !session.can_encrypt());
+        if keyless && !self.keyless {
+            tracing::info!("the new DAVE group has no key yet; holding frames until it does");
+        }
+        self.keyless = keyless;
+        keyless
+    }
+
     /// Encrypts a video frame once the group is ready. Until then frames go
     /// out as they are, as Discord's clients send audio, and receivers pass them
     /// through during the transition. None when a ready group couldn't
-    /// encrypt it: the frame is dropped rather than sent in the clear.
+    /// encrypt it, or has no key ([`Self::waits_for_key`]): the frame is dropped rather than sent in the clear.
     pub fn encrypt<'a>(&mut self, codec: rtp::Codec, frame: &'a [u8]) -> Option<Cow<'a, [u8]>> {
         let codec = match codec {
             rtp::Codec::Vp8 => Codec::VP8,
@@ -48,6 +65,9 @@ impl Dave {
             rtp::Codec::H265 => Codec::H265,
             rtp::Codec::Av1 => Codec::AV1,
         };
+        if self.waits_for_key() {
+            return None;
+        }
         if self.version != 0
             && let Some(session) = self.session.as_mut()
             && session.is_ready()
@@ -69,6 +89,9 @@ impl Dave {
     /// a frame every 20 ms, and most of the frames this is asked about have
     /// nothing to encrypt.
     pub fn encrypt_opus<'a>(&mut self, frame: &'a [u8]) -> Option<Cow<'a, [u8]>> {
+        if self.waits_for_key() {
+            return None;
+        }
         if self.version != 0
             && let Some(session) = self.session.as_mut()
             && session.is_ready()

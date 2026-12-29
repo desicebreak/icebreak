@@ -462,7 +462,9 @@ SDP, where 5 is playout delay: with only playout delay as id 5, Discord's
 server drops every packet, and viewers time out with error 2012.
 
 DAVE follows songbird's handshake (`dave.rs`) and encrypts each frame once the
-group is ready. A stream's MLS group isn't the voice channel's: its id is the
+group is ready. When the last viewer leaves, Discord makes the group anew, with
+no key until someone joins; frames are held till then, never sent in the clear.
+A stream's MLS group isn't the voice channel's: its id is the
 RTC server id minus one, which Discord-video-stream found too. If the server's
 proposals or commits name another group, Icebreak moves to it. The vendored
 davey's `set_channel_id` keeps the key package already sent, so the streamer's

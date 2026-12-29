@@ -1,4 +1,6 @@
-use serenity_voice_model::payload::{DaveExecuteTransition, DavePrepareTransition};
+use serenity_voice_model::payload::{
+    DaveExecuteTransition, DavePrepareEpoch, DavePrepareTransition,
+};
 
 use super::*;
 
@@ -312,6 +314,20 @@ fn waits_for_its_welcome_past_a_commit() {
         other.decrypt(me, MediaType::AUDIO, &sealed).unwrap(),
         b"my voice"
     );
+
+    // The friend leaves, and the voice server makes the group anew.
+    dave.handle(Event::from(DavePrepareEpoch {
+        protocol_version: 1,
+        epoch: 1,
+    }));
+    dave.handle(Event::from(DavePrepareTransition {
+        protocol_version: 1,
+        transition_id: 0,
+    }));
+    assert!(!dave.encrypting());
+    assert_eq!(dave.encrypt_opus(b"to nobody"), None, "nor in the clear");
+    assert_eq!(dave.encrypt(rtp::Codec::Vp8, b"to nobody"), None);
+    assert!(dave.keyless, "held, not failed");
 }
 
 #[test]

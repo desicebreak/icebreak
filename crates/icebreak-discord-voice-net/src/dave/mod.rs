@@ -42,6 +42,9 @@ pub struct Dave {
     pending: HashMap<u16, u16>,
     /// Who the voice server says is connected, which proposals must match.
     users: HashSet<u64>,
+    /// The group was made anew and has no key yet, as it stays while nobody
+    /// else is connected: frames are held, which the log says once.
+    keyless: bool,
     /// Why the last encrypted frame couldn't be read, for the stream's log.
     pub unreadable: Option<String>,
 }
