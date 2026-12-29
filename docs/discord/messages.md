@@ -275,8 +275,9 @@ unreachable, a newly opened channel waits for a connection before loading histor
   without an icon keeps its initials, and a person without
   an avatar gets Discord's default avatar for their account.
 - Who reacted comes as Discord's client asks for it: `GET
-  /channels/{c}/messages/{m}/reactions/{emoji}?limit=100&type=0`
-  with `after`, the last user id, for each page of the Reactions window. Users come by id; those not known in the
+  /channels/{c}/messages/{m}/reactions/{emoji}?limit=3&type=0` for a
+  reaction's tooltip, and `limit=100` with `after`, the last user id, for each
+  page of the Reactions window. Users come by id; those not known in the
   server are asked for over the gateway first, so the names are server
   nicknames, as Discord's client shows them. A moderator removes someone's
   reaction with `DELETE …/reactions/{emoji}/0/{user}?location=Message&burst=false`.
@@ -771,7 +772,7 @@ order and emoji are taken from it. `scripts/discord-emoji-names` writes it to
 embeds and indexes once by position (`emoji/table.rs`). Run it again to follow
 Discord.
 
-The first name is the one shown: in the picker, an
+The first name is the one shown: in the picker, a reaction's tooltip, an
 emoji's card and the `:name` suggestions. Every name finds the emoji. Names are
 compared as written, all lowercase; `piñata` and `pinata` are one emoji. A skin
 tone is `name_tone1` (light) to `name_tone5` (dark), or

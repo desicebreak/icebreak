@@ -369,7 +369,8 @@ Saved by Settings and not read by the Rune window yet, with why:
   NEW marker, Earlier/Newer messages edges and the welcome blocks of a
   channel or DM; a right-click menu on a message (and, on a picture or
   video, Copy Image/Save/Copy Link/Open Link) with Del and letter
-  shortcuts; who reacted in the Reactions window; invite and thread cards; delivery states (Sending, Not sent with
+  shortcuts; who reacted in a reaction chip's tooltip and in the Reactions
+  window; invite and thread cards; delivery states (Sending, Not sent with
   Retry/Cancel), ephemeral and forwarded lines, and the emoji picker's
   targets (composer, a reaction, a status).
 - The desktop composer picker focuses search when a tab opens. Escape or

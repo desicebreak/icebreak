@@ -12,6 +12,7 @@ pub(super) trait ActionsPickers {
 impl ActionsPickers for Application {
     fn actions_pickers(&mut self, action: PickerAction) -> Vec<Effect> {
         match action {
+            PickerAction::HoverReaction(hovered) => self.hover_reaction(hovered),
             PickerAction::OpenGifs => self.open_gifs(),
             PickerAction::OpenStickers => self.open_stickers(),
             PickerAction::CloseStickers => self.close_stickers(),

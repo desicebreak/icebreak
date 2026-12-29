@@ -1,5 +1,6 @@
-//! Who reacted to a message, as Discord's client shows them: a message's
-//! "View Reactions" opens a window listing everyone, one reaction at a time, a
+//! Who reacted to a message, as Discord's client shows them: hovering a
+//! reaction names the first few in its tooltip, and a message's "View
+//! Reactions" opens a window listing everyone, one reaction at a time, a
 //! page at a time. The window keeps no one once it closes. The same window
 //! lists who voted in a Discord poll, one answer at a time.
 
@@ -10,6 +11,8 @@ use icebreak_model::chat::{Permission, Reactor};
 
 #[doc(hidden)]
 pub trait ReactionsActions {
+    /// The pointer stayed over a reaction, or left the one it was over.
+    fn hover_reaction(&mut self, hovered: Option<(String, String)>) -> Vec<Effect>;
     /// Open a message's Reactions window, by item, on `key`, or on the
     /// reaction most reacted with.
     fn show_reactions(&mut self, item: String, key: Option<String>) -> Vec<Effect>;
@@ -24,7 +27,7 @@ pub trait ReactionsActions {
     /// Remove someone's reaction from the window: this account's, or as a
     /// moderator anyone's.
     fn remove_reactor(&mut self, user: String) -> Vec<Effect>;
-    /// A page of people came, for the window, or didn't.
+    /// A page of people came, for a tooltip or the window, or didn't.
     fn reactors_came(
         &mut self,
         item: String,
@@ -35,11 +38,64 @@ pub trait ReactionsActions {
     );
 }
 
+/// How many reactions' tooltips are kept, so hovering one again doesn't
+/// ask again until its count changes.
+const KEPT_TIPS: usize = 32;
 impl ReactionsActions for Application {
+    fn hover_reaction(&mut self, hovered: Option<(String, String)>) -> Vec<Effect> {
+        self.state.hovered_reaction.clone_from(&hovered);
+        let Some((item, key)) = hovered else {
+            return vec![];
+        };
+        let Some(room) = self.state.room_of(&item).cloned() else {
+            return vec![];
+        };
+        let Some(count) = self
+            .state
+            .reaction(&item, &key)
+            .map(|reaction| reaction.count)
+        else {
+            return vec![];
+        };
+        let tips = &mut self.state.reaction_tips;
+        if let Some(at) = tips
+            .iter()
+            .position(|tip| tip.item == item && tip.key == key)
+        {
+            let tip = tips.remove(at);
+            let fresh = tip.count == count;
+            tips.push(tip);
+            if fresh {
+                return vec![];
+            }
+        }
+        tips.retain(|tip| tip.item != item || tip.key != key);
+        if tips.len() >= KEPT_TIPS {
+            tips.remove(0);
+        }
+        tips.push(ReactionTip {
+            item: item.clone(),
+            key: key.clone(),
+            count,
+            names: None,
+        });
+        if self.state.preview {
+            return vec![];
+        }
+        vec![Effect::Backend(Command::Room(RoomCommand::Reactors {
+            room,
+            item,
+            key,
+            after: None,
+            limit: TIP_PEOPLE,
+        }))]
+    }
+
     fn show_reactions(&mut self, item: String, key: Option<String>) -> Vec<Effect> {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
+        self.state.hovered_reaction = None;
         self.state.reactions = Some(ReactionsWindow {
             can_remove: Network::of(&room)
                 .info()
@@ -77,6 +133,7 @@ impl ReactionsActions for Application {
         else {
             return vec![];
         };
+        self.state.hovered_reaction = None;
         self.state.reactions = Some(ReactionsWindow {
             room,
             item,
@@ -174,6 +231,22 @@ impl ReactionsActions for Application {
             window.ended = result
                 .as_ref()
                 .is_ok_and(|people| people.len() < REACTOR_PAGE as usize);
+        }
+        if limit == TIP_PEOPLE
+            && after.is_none()
+            && let Some(tip) = self
+                .state
+                .reaction_tips
+                .iter_mut()
+                .find(|tip| tip.item == item && tip.key == key)
+        {
+            tip.names = result.ok().map(|people| {
+                people
+                    .into_iter()
+                    .take(TIP_PEOPLE as usize)
+                    .map(|person| person.name)
+                    .collect()
+            });
         }
     }
 }

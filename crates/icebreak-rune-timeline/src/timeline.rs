@@ -418,7 +418,12 @@ fn message_row(
                     });
             }
             let chip = icebreak_rune_kit::motion::pop(w.plugin_emoji_chip(chip, &reaction.key));
-            chips = chips.child(chip);
+            chips = chips.child(super::reaction_tip::on_chip(
+                w,
+                chip,
+                &message.item,
+                &reaction.key,
+            ));
         }
         if !message.deleted && super::actions::can_add_reaction(w, message) {
             use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};

@@ -11389,7 +11389,7 @@ msgstr "Отдалить"
 msgid "Zoom out"
 msgstr "Отдалить"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
 msgid "{0} and {1}"
 msgstr "{0} и {1}"
 
@@ -11417,6 +11417,10 @@ msgstr "{0} из {1} мест доступно"
 msgid "{0} online, {1} members"
 msgstr "{0} онлайн, {1} участника"
 
+#: crates/icebreak-rune-timeline/src/reaction_tip.rs
+msgid "{0} reacted by {1}"
+msgstr "{1} добавляет реакцию {0}"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{0} since {1}"
 msgstr "{0} с {1}"
@@ -11425,9 +11429,13 @@ msgstr "{0} с {1}"
 msgid "{0} since {1} on {2}"
 msgstr "{0} с {1} ({2})"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
 msgid "{0}, {1}, and {2}"
 msgstr "{0}, {1} и {2}"
+
+#: crates/icebreak-rune-timeline/src/reaction_tip.rs
+msgid "{0}, {1}, {2}, and {3}"
+msgstr "{0}, {1}, {2} и {3}"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "{0}/{1} Boosts"
@@ -11571,7 +11579,7 @@ msgstr[0] "{n} общий сервер"
 msgstr[1] "{n} общих сервера"
 msgstr[2] "{n} общих серверов"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
 msgid "{n} other"
 msgid_plural "{n} others"
 msgstr[0] "ещё {n} человек"
@@ -11784,6 +11792,10 @@ msgstr "{} Только владелец сервера может измени�
 
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{} People"
+msgstr "{} человек"
+
+#: crates/icebreak-rune-timeline/src/reaction_tip.rs
+msgid "{} people"
 msgstr "{} человек"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs

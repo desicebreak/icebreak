@@ -1,11 +1,25 @@
-//! Who reacted to a message, as Discord's client shows them
+//! Who reacted to a message, as Discord's client shows them: hovering a
 //! (the behaviour is in the expressions area; this file holds the types)
 
 use super::*;
 use icebreak_model::chat::{PollAnswer, Reactor};
 
+/// How many people a reaction's tooltip asks for, and names.
+pub const TIP_PEOPLE: u32 = 3;
 /// How many people the Reactions window loads at a time.
 pub const REACTOR_PAGE: u32 = 100;
+
+/// Who a reaction's tooltip names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReactionTip {
+    pub item: String,
+    pub key: String,
+    /// How many had reacted when they were asked for: a new count asks
+    /// again.
+    pub count: usize,
+    /// Their names, or `None` while they're on their way or didn't come.
+    pub names: Option<Vec<String>>,
+}
 
 /// A message's Reactions window.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,6 +64,18 @@ impl ReactionsWindow {
 }
 
 impl AppState {
+    /// The tooltip of the reaction the pointer is over, once its names came.
+    pub fn reaction_tip(&self) -> Option<(&ReactionTip, &Reaction)> {
+        let (item, key) = self.hovered_reaction.as_ref()?;
+        let reaction = self.reaction(item, key)?;
+        let tip = self
+            .reaction_tips
+            .iter()
+            .find(|tip| &tip.item == item && &tip.key == key)?;
+        tip.names.as_ref().filter(|names| !names.is_empty())?;
+        Some((tip, reaction))
+    }
+
     /// The Reactions window's message's reactions, as its column lists
     /// them: the most first, ties as the message has them.
     pub fn window_reactions(&self) -> Vec<&Reaction> {

@@ -232,7 +232,6 @@ fn unicode_tile(
     let button = row()
         .key(format!("picker/emoji/{prefix}/{name}"))
         .label(shown.as_str())
-        .help(shown.as_str())
         .focusable(true)
         .on_press(move |w: &mut Window, tx: &mut Tx| w.pick_emoji(glyph, tx))
         .child(
@@ -282,7 +281,6 @@ fn custom_tile(
     let mut button = row()
         .key(format!("picker/emoji/{prefix}/{}", e.id))
         .label(&e.text)
-        .help(&e.text)
         .focusable(e.usable)
         .child(face);
     if e.usable {

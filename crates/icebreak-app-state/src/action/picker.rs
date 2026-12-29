@@ -6,6 +6,9 @@ use crate::state::prelude::*;
 /// What the window asks for reactions, GIFs, stickers, threads and forum
 /// posts, as [`Action::Picker`].
 pub enum PickerAction {
+    /// The pointer went over a message's reaction, by item and key, or left
+    /// it.
+    HoverReaction(Option<(String, String)>),
     /// Open the GIF picker, or close it.
     OpenGifs,
     CloseGifs,
