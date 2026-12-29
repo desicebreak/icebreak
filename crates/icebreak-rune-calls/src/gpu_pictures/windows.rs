@@ -65,6 +65,11 @@ pub fn show(picture: SharedPicture, stream: &mut GpuStream) -> bool {
         texture = texture.with_hdr_peak_nits(f32::from(peak));
     }
     let turned = described.orientation;
+    stream.size = if turned.turns % 2 == 1 {
+        (described.height, described.width)
+    } else {
+        (described.width, described.height)
+    };
     stream.pushed += 1;
     let shown = stream.surface.push_shared_oriented(
         texture,

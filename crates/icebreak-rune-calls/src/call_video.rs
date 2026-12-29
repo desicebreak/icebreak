@@ -159,6 +159,7 @@ impl WindowCallVideo for Window {
         drop(drawn);
         let in_sight = self.around.shown && !covered;
         let popped = &self.areas.calls.popped;
+        let focus = self.areas.calls.focus.as_ref();
         let visible = &self.call_video.cameras_visible;
         let filmed = &mut self.call_video.participant_frames;
         let before = filmed.len();
@@ -212,7 +213,8 @@ impl WindowCallVideo for Window {
             let seen = self.call_video.own_drawn.get() && self.call_video.own_visible;
             let shown = popped || (seen && self.around.focused && !covered);
             sharing.frames.set_preview_paused(!shown);
-            sharing.frames.want(640, 360);
+            let (width, height) = made_at(focus == Some(&Focus::OwnScreen));
+            sharing.frames.want(width, height);
             let preview = &mut self.call_video.share_frame;
             if let Some(first) = take_stream(&sharing.frames, preview.as_mut(), &mut changed) {
                 *preview = Some(first);
@@ -238,12 +240,20 @@ impl WindowCallVideo for Window {
         }
         for stream in &voice.watching {
             if let Some(frames) = &stream.frames {
-                frames.want(640, 360);
+                let large = matches!(focus, Some(Focus::Stream(id)) if *id == stream.user);
+                let (width, height) = made_at(large);
+                frames.want(width, height);
                 changed |= take_remote(watching, &stream.user, frames);
             }
         }
         changed
     }
+}
+
+/// The size a stream's pictures are made at where the CPU makes them: more
+/// for the one shown large. The GPU's are shown at their own.
+fn made_at(large: bool) -> (u32, u32) {
+    if large { (1920, 1080) } else { (640, 360) }
 }
 
 /// Copies a stream frame into a pooled `Arc<[u8]>` when one is exclusively owned,

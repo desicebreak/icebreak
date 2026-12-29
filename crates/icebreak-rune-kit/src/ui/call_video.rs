@@ -65,6 +65,15 @@ pub enum StreamPicture {
 }
 
 impl StreamPicture {
+    /// The picture's size, once one arrived.
+    pub fn size(&self) -> Option<(u32, u32)> {
+        let size = match self {
+            Self::Pixels(pixels) => pixels.size(),
+            Self::Gpu(gpu) => gpu.size,
+        };
+        (size.0 > 0 && size.1 > 0).then_some(size)
+    }
+
     /// `el` showing the picture, fitted as `fit` says.
     pub fn fill(&self, el: El, fit: SurfaceFit) -> El {
         match self {
@@ -79,6 +88,8 @@ impl StreamPicture {
 #[derive(Default)]
 pub struct GpuStream {
     pub surface: NativeSurface,
+    /// The last picture's size upright, where its buffer says it.
+    pub size: (u32, u32),
     /// The pictures pushed, which number each.
     pub pushed: u64,
     /// The last picture couldn't be shown, which the log has said.

@@ -238,13 +238,23 @@ impl<'a> Stage<'a> {
     }
 }
 
+/// The shape of the large tile for a picture of `size`: its own where it's
+/// wider than a tile, as an ultrawide screen's is, so it fills the tile.
+pub fn shape(size: Option<(u32, u32)>) -> f32 {
+    size.filter(|&(width, height)| width > 0 && height > 0)
+        .map_or(ASPECT, |(width, height)| {
+            (height as f32 / width as f32).clamp(ASPECT / 2.0, ASPECT)
+        })
+}
+
 /// Where each tile goes on a stage of `size`, by place, with `focused`
-/// large and the others in rows beneath it, and how tall the tiles are
+/// large, of the shape `large`, and the others in rows beneath it, and how tall the tiles are
 /// together. Full screen, or with `hide_members` while a tile is large,
 /// shows the large one alone and sets every other to [`Size::ZERO`].
 pub fn tiles(
     count: usize,
     focused: Option<usize>,
+    large: f32,
     size: Size,
     full: bool,
     hide_members: bool,
@@ -288,10 +298,12 @@ pub fn tiles(
         })
         .flatten();
     let others = count - 1;
+    // Smaller on a short stage, whose height the large tile needs more.
+    let most = (height * 0.18 / ASPECT).clamp(FITS, 192.0);
     let strip_width = if others == 0 {
         0.0
     } else {
-        ((span - (others as f32 - 1.0) * gap) / others as f32).clamp(120.0, 192.0)
+        ((span - (others as f32 - 1.0) * gap) / others as f32).clamp(FITS, most)
     };
     let strip_columns = ((span + gap) / (strip_width + gap))
         .floor()
@@ -317,9 +329,9 @@ pub fn tiles(
     let focus_width = if full {
         width
     } else {
-        span.min((height - 2.0 * inset - under_focus).max(160.0) / ASPECT)
+        span.min((height - 2.0 * inset - under_focus).max(160.0) / large)
     };
-    let focus_height = if full { height } else { focus_width * ASPECT };
+    let focus_height = if full { height } else { focus_width * large };
     let focus_top = if full {
         0.0
     } else {

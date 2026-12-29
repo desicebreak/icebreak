@@ -10,12 +10,14 @@ use rune::{El, ScrollSpec, col, el, row, text};
 use super::{
     control, pressing,
     stage::{
-        self, MEMBERS, MEMBERS_BAND, Size, call_stage, focus_tile, full_shown, members_hidden,
-        tiles, voice_here,
+        self, Focus, MEMBERS, MEMBERS_BAND, Size, call_stage, focus_tile, full_shown,
+        members_hidden, tiles, voice_here,
     },
     tile_view::tile,
 };
-use icebreak_rune_kit::{look::type_, widgets::line, window::Window};
+use icebreak_rune_kit::{
+    look::type_, ui::call_video::StreamPicture, widgets::line, window::Window,
+};
 
 /// A voice channel's view: its call's stage with the controls, or its Join
 /// while this account is elsewhere.
@@ -175,7 +177,14 @@ fn stage_el(w: &Window) -> (El, bool) {
         .as_ref()
         .and_then(|focus| stage.slot_in(&slots, focus));
     let strip = focused.is_some() && !full && slots.len() > 1;
-    let (rects, content) = tiles(slots.len(), focused, size, full, !full && members_hidden(w));
+    let (rects, content) = tiles(
+        slots.len(),
+        focused,
+        large_shape(w),
+        size,
+        full,
+        !full && members_hidden(w),
+    );
     let look = &w.look;
     let measured = |el: El| {
         el.on_layout(|w: &mut Window, [_, _, width, height]: [f32; 4]| {
@@ -236,6 +245,23 @@ fn stage_el(w: &Window) -> (El, bool) {
         .child(layer)
     };
     (el, strip)
+}
+
+/// The shape of the tile shown large, by the picture in it.
+pub fn large_shape(w: &Window) -> f32 {
+    let video = &w.call_video;
+    stage::shape(match &w.areas.calls.focus {
+        Some(Focus::OwnScreen) => {
+            let sharing = w.client.state().voice.sharing.as_ref();
+            sharing.and_then(|sharing| sharing.source_size)
+        }
+        Some(Focus::Stream(id)) => video.watching_frames.get(id).and_then(StreamPicture::size),
+        Some(Focus::Person(id)) => video
+            .participant_frames
+            .get(id)
+            .and_then(StreamPicture::size),
+        None => None,
+    })
 }
 
 /// The pill toggling the bottom participant strip under a large tile.

@@ -14,7 +14,8 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   call's place, and the header's button goes back to it.
 - The stage lays the tiles out in a grid, or one large with the rest in a row under
   it; a click on a tile makes it large, and a click beside it the grid
-  again. While a tile is large beside others, a pill in a band of its own
+  again. The large tile takes its picture's shape where that's wider than
+  16:9, as an ultrawide screen's is. While a tile is large beside others, a pill in a band of its own
   between it and the strip (Hide Members), clear of the tiles' buttons,
   hides the strip, so its cameras stop decoding and the large tile fills
   the stage's height; the pill then sits just over the controls, under
@@ -235,8 +236,9 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   The copied text ends with this computer's memory: whether it's short,
   and once it has been, how often and what was given back the last time.
   The tab lists the same rows from then on ([memory](../memory.md)).
-- A DM's call (`dm.rs`) shows above its messages, taking more room
-  while a tile is large: the stage and controls while in it, else who is
+- A DM's call (`dm.rs`) shows above its messages. While a tile is
+  large it takes the window's height but 360 px, no more than the tile
+  fills and at least 480 px: the stage and controls while in it, else who is
   in it with Join the call, or Accept and Decline while it rings. A call
   ringing in a DM that isn't open shows a card at the window's top, its
   ring round the caller pulsing once a second (drawn

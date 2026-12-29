@@ -12,6 +12,7 @@ mod animate_kinds;
 mod apply;
 mod arrange;
 mod banners;
+mod call_large;
 mod call_video;
 mod calls_pop;
 mod calls_popups;

@@ -98,6 +98,11 @@ fn push(frame: DmabufFrame, stream: &mut GpuStream) -> Result<(), String> {
             imported
         }
     };
+    stream.size = if frame.orientation.turns % 2 == 1 {
+        (source.height, source.width)
+    } else {
+        (source.width, source.height)
+    };
     let orient = orient(frame.orientation.turns, frame.orientation.flip);
     let hold = frame.hold;
     // The worker gets the buffer back once Rune has read it, or dropped

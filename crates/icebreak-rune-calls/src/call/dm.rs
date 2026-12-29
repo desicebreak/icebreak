@@ -20,9 +20,15 @@ use icebreak_rune_kit::{
 };
 
 /// A DM's call panel above its messages: its height while in the call,
-/// more while a tile shows large, and while offering to join.
+/// at least while a tile shows large, and while offering to join.
 const CALL_HEIGHT: f32 = 380.0;
 const CALL_FOCUSED: f32 = 480.0;
+/// What the panel leaves of the window's height while a tile shows large:
+/// the header, some messages and the composer.
+const BESIDES_CALL: f32 = 360.0;
+/// What's in the panel besides the large tile at its largest: the stage's
+/// edges, the strip with the pill's band, and the controls.
+const ROUND_LARGE: f32 = 320.0;
 const INVITE: f32 = 210.0;
 /// A phone's panel while in the call: this much of the room between the
 /// system's bars, so the messages keep the rest.
@@ -59,6 +65,16 @@ pub fn ringing(state: &icebreak_app_state::AppState) -> impl Iterator<Item = &Ch
         .filter(|room| room.incoming && !(voice.active() && voice.room.as_ref() == Some(&room.id)))
 }
 
+/// The panel's height while a tile shows large: what the window has beside
+/// the messages, but no more than the tile fills at the panel's width.
+fn focused_height(w: &Window) -> f32 {
+    let room = w.mobile.layout().height - BESIDES_CALL;
+    let filled = w.areas.calls.stage_seen.map_or(room, |stage| {
+        stage.width * super::stage_view::large_shape(w) + ROUND_LARGE
+    });
+    room.min(filled).max(CALL_FOCUSED)
+}
+
 /// The DM's call above its messages, while it shows.
 pub fn panel(w: &Window) -> Option<El> {
     let room = dm_call_shown(w)?;
@@ -67,7 +83,7 @@ pub fn panel(w: &Window) -> Option<El> {
         let height = if w.compact() {
             w.card_height(f32::MAX) * CALL_SHARE
         } else if w.areas.calls.focus.is_some() {
-            CALL_FOCUSED
+            focused_height(w)
         } else {
             CALL_HEIGHT
         };
