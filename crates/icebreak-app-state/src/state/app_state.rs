@@ -416,10 +416,7 @@ pub struct AppState {
     pub new_thread: Option<NewThread>,
     /// The form for a post in a Discord forum, kept while other rooms show.
     pub new_post: Option<NewPost>,
-    /// The reaction the pointer stayed over, by item and key, who the
-    /// latest reactions hovered were, and the Reactions window.
-    pub hovered_reaction: Option<(String, String)>,
-    pub reaction_tips: Vec<ReactionTip>,
+    /// The Reactions window.
     pub reactions: Option<ReactionsWindow>,
     /// The GIF picker, and the account's favourite GIFs once fetched,
     /// counting each change for the stars on messages' GIFs.

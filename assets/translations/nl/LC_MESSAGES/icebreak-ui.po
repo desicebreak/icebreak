@@ -11383,7 +11383,7 @@ msgstr "Uitzoomen"
 msgid "Zoom out"
 msgstr "Uitzoomen"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0} and {1}"
 msgstr "{0} en {1}"
 
@@ -11411,10 +11411,6 @@ msgstr "{0} van {1} slots beschikbaar"
 msgid "{0} online, {1} members"
 msgstr "{0} online, {1} leden"
 
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0} reacted by {1}"
-msgstr "{1} reageerde met {0}"
-
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{0} since {1}"
 msgstr "{0} sinds {1}"
@@ -11423,13 +11419,9 @@ msgstr "{0} sinds {1}"
 msgid "{0} since {1} on {2}"
 msgstr "{0} sinds {1} op {2}"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0}, {1}, and {2}"
 msgstr "{0}, {1}, en {2}"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0}, {1}, {2}, and {3}"
-msgstr "{0}, {1}, {2} en {3}"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "{0}/{1} Boosts"
@@ -11555,7 +11547,7 @@ msgid_plural "{n} Mutual Servers"
 msgstr[0] "{n} gemeenschappelijke server"
 msgstr[1] "{n} gemeenschappelijke servers"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{n} other"
 msgid_plural "{n} others"
 msgstr[0] "{n} andere persoon"
@@ -11759,10 +11751,6 @@ msgstr "{} Alleen de servereigenaar kan deze instelling wijzigen, mits 2FA is in
 
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{} People"
-msgstr "{} mensen"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{} people"
 msgstr "{} mensen"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs

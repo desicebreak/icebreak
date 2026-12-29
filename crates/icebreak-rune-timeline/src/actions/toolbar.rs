@@ -48,7 +48,6 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
             .key(format!("message/toolbar/{key}"))
             .role("button")
             .label(label)
-            .help(label)
             .focusable(true)
             .size(28., 28.)
             .center()
@@ -109,6 +108,7 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
             let id = item.to_owned();
             bar = bar.child(
                 button(key, label)
+                    .help(label)
                     .child(icons::draw(icon, 18., look.secondary))
                     .on_press(move |w: &mut Window, tx: &mut Tx| {
                         w.message_key_act(&id, shortcut, tx);

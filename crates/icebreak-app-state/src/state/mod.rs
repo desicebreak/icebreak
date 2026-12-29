@@ -100,7 +100,7 @@ pub use profile_editor::{
     BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
     parse_colour,
 };
-pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
+pub use reactions::ReactionsWindow;
 pub use report::{ReportDialog, ReportFlow, ReportSending, ReportStage};
 pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
 pub use scheduled_event::EventDialog;

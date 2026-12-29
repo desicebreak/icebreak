@@ -271,40 +271,6 @@ fn a_pictures_menu_offers_copy_save_and_links() {
 }
 
 #[test]
-fn hovering_a_reaction_asks_for_who_reacted() {
-    let mut runtime = preview();
-    let message = last(&mut runtime);
-    message.can_react = true;
-    message.reactions = vec![icebreak_model::chat::Reaction {
-        key: "🎉".into(),
-        count: 2,
-        mine: false,
-    }];
-    let item = message.item.clone();
-    settle(&mut runtime);
-    let (x, y) = runtime
-        .find(&format!("reaction/{item}/🎉"))
-        .expect("the chip");
-    runtime.pointer_move(x, y);
-    runtime.frame(1.0 / 60.0);
-    assert_eq!(
-        runtime.state.client.state().hovered_reaction,
-        Some((item, "🎉".to_owned()))
-    );
-}
-
-#[test]
-fn a_tooltip_names_who_reacted() {
-    use icebreak_rune_timeline::reaction_tip::words;
-    let names = vec!["Ann".to_owned(), "Bo".to_owned()];
-    assert_eq!(words(":tada:", &names, 2), ":tada: reacted by Ann and Bo");
-    assert_eq!(
-        words(":tada:", &names, 5),
-        ":tada: reacted by Ann, Bo, and 3 others"
-    );
-}
-
-#[test]
 fn the_menu_offers_copy_selection_only_while_words_are_selected() {
     let mut runtime = preview();
     let item = last(&mut runtime).item.clone();

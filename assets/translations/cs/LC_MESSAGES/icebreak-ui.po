@@ -11389,7 +11389,7 @@ msgstr "Oddálit"
 msgid "Zoom out"
 msgstr "Oddálit"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0} and {1}"
 msgstr "{0} a {1}"
 
@@ -11417,10 +11417,6 @@ msgstr "{0} z {1} volných míst"
 msgid "{0} online, {1} members"
 msgstr "{0} online, {1} členů"
 
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0} reacted by {1}"
-msgstr "{1} zareagoval/a smajlíkem {0}"
-
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{0} since {1}"
 msgstr "{0} od {1}"
@@ -11429,13 +11425,9 @@ msgstr "{0} od {1}"
 msgid "{0} since {1} on {2}"
 msgstr "{0} od {1} v {2}"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0}, {1}, and {2}"
 msgstr "{0}, {1} a {2}"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0}, {1}, {2}, and {3}"
-msgstr "{0}, {1}, {2} a {3}"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "{0}/{1} Boosts"
@@ -11579,7 +11571,7 @@ msgstr[0] "{n} společný server"
 msgstr[1] "{n} společné servery"
 msgstr[2] "{n} společných serverů"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{n} other"
 msgid_plural "{n} others"
 msgstr[0] "{n} další osoba"
@@ -11792,10 +11784,6 @@ msgstr "{} Jen vlastník serveru může změnit tuto volbu, pokud má zapnuto 2F
 
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{} People"
-msgstr "{} lidí"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{} people"
 msgstr "{} lidí"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs

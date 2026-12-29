@@ -284,7 +284,7 @@ fn notifications_say_whether_they_mention_this_account() {
 }
 
 #[test]
-fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
+fn the_reactions_window_asks_for_who_reacted() {
     use icebreak_model::chat::Reactor;
     let mut app = connected();
     let mut reacted = message("e:$bob", false);
@@ -304,47 +304,6 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         me,
         ..Default::default()
     };
-    let hover = |app: &mut Application, key: &str| {
-        app.dispatch(Action::Picker(PickerAction::HoverReaction(Some((
-            "e:$bob".into(),
-            key.into(),
-        )))))
-    };
-
-    // Hovering asks for the first three, once.
-    assert!(matches!(
-        hover(&mut app, "🎉").as_slice(),
-        [Effect::Backend(Command::Room(RoomCommand::Reactors { key, after: None, limit: 3, .. }))] if key == "🎉"
-    ));
-    assert!(
-        app.state.reaction_tip().is_none(),
-        "nothing shows until they come"
-    );
-    app.apply(Event::Room(RoomEvent::Reactors {
-        room: "dm".into(),
-        item: "e:$bob".into(),
-        key: "🎉".into(),
-        after: None,
-        limit: TIP_PEOPLE,
-        result: Ok(vec![
-            person("a", true),
-            person("b", false),
-            person("c", false),
-        ]),
-    }));
-    let (tip, shown) = app.state.reaction_tip().unwrap();
-    assert_eq!(
-        tip.names.as_deref(),
-        Some(&["A".into(), "B".into(), "C".into()][..])
-    );
-    assert_eq!(shown.count, 5);
-    app.dispatch(Action::Picker(PickerAction::HoverReaction(None)));
-    assert!(app.state.reaction_tip().is_none());
-    assert!(
-        hover(&mut app, "🎉").is_empty(),
-        "kept while its count stays"
-    );
-
     // The window opens on the reaction most reacted with, a page at a time.
     assert!(matches!(
         app.dispatch(Action::Picker(PickerAction::ShowReactions { item: "e:$bob".into(), key: None })).as_slice(),
@@ -357,13 +316,13 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         .map(|reaction| reaction.key.as_str())
         .collect();
     assert_eq!(keys, ["🎉", "👍"]);
-    // The tooltip's page doesn't fill it.
+    // A page of another size doesn't fill it.
     app.apply(Event::Room(RoomEvent::Reactors {
         room: "dm".into(),
         item: "e:$bob".into(),
         key: "🎉".into(),
         after: None,
-        limit: TIP_PEOPLE,
+        limit: 3,
         result: Ok(vec![person("a", true)]),
     }));
     assert!(app.state.reactions.as_ref().unwrap().people.is_empty());

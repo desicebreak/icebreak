@@ -11377,7 +11377,7 @@ msgstr "ズームアウト"
 msgid "Zoom out"
 msgstr "ズームアウト"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0} and {1}"
 msgstr "{0}と{1}"
 
@@ -11405,10 +11405,6 @@ msgstr "{0} / {1} ボットが空きあり"
 msgid "{0} online, {1} members"
 msgstr "{0} 人がオンライン、{1} 人のメンバー"
 
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0} reacted by {1}"
-msgstr "{0}が{1}にリアクションされました"
-
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{0} since {1}"
 msgstr "{1} 以降の{0}"
@@ -11417,13 +11413,9 @@ msgstr "{1} 以降の{0}"
 msgid "{0} since {1} on {2}"
 msgstr "{2} {1} 以降の{0}"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0}, {1}, and {2}"
 msgstr "{0}と{1}と{2}"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0}, {1}, {2}, and {3}"
-msgstr "{0}、{1}、{2}、{3}"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "{0}/{1} Boosts"
@@ -11531,7 +11523,7 @@ msgid "{n} Mutual Server"
 msgid_plural "{n} Mutual Servers"
 msgstr[0] "共通のサーバー {n} 件"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{n} other"
 msgid_plural "{n} others"
 msgstr[0] "ほか {n} 人"
@@ -11726,10 +11718,6 @@ msgstr "{} この設定を変更するには、アカウントに2FAを有効に
 
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{} People"
-msgstr "{} 人"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{} people"
 msgstr "{} 人"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs

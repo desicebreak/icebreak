@@ -357,17 +357,12 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   status, a bio, a topic, a search's results, the picker's rail and foot and
   the `:` suggestions it shows its first frame. Only those in view play, and an
   emoji shown many times at one size is decoded once.
-- Who reacted, as in Discord's client: half a second on a reaction shows a
-  tooltip, ":tada: reacted by Ann, Bo, Cy, and 2 others", naming the first
-  three by their name there, once they come (`RoomCommand::Reactors`, three at a
-  time). The tooltip stays while the pointer is on it, and clicking it opens
-  the Reactions window on that reaction. The window, from View Reactions,
+- Who reacted, as in Discord's client: the window from View Reactions
   lists the message's reactions down the left, the most first, and who
   reacted with the chosen one, 100 at a time, the next page as the list nears
   its end. Hovering your own row offers to remove your reaction; a Discord
-  moderator, with Manage Messages, may remove anyone's. Icebreak keeps the last
-  32 tooltips' names while their counts stay, and the window's people only
-  while it's open. Matrix rooms answer from the timeline, which holds every
+  moderator, with Manage Messages, may remove anyone's. Icebreak keeps the
+  window's people only while it's open. Matrix rooms answer from the timeline, which holds every
   reaction's senders.
 - Forward a sent message from a dialog with a search field: choose up to five
   conversations on the message's own network, add a message if you like, and

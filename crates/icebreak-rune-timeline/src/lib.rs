@@ -19,7 +19,6 @@ pub mod message_keys;
 pub mod message_menu;
 pub mod message_quick;
 pub mod panels;
-pub mod reaction_tip;
 pub mod reactions;
 mod reply_line;
 pub mod report;

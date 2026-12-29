@@ -11377,7 +11377,7 @@ msgstr "缩小"
 msgid "Zoom out"
 msgstr "缩小"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0} and {1}"
 msgstr "{0} 和 {1}"
 
@@ -11405,10 +11405,6 @@ msgstr "{0} / {1} 个空闲名额"
 msgid "{0} online, {1} members"
 msgstr "{0} 在线，{1} 人"
 
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0} reacted by {1}"
-msgstr "{0}被{1}反应"
-
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{0} since {1}"
 msgstr "自 {1} 起有 {0}"
@@ -11417,13 +11413,9 @@ msgstr "自 {1} 起有 {0}"
 msgid "{0} since {1} on {2}"
 msgstr "自 {2} {1} 起有 {0}"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{0}, {1}, and {2}"
 msgstr "{0}、{1} 和 {2}"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{0}, {1}, {2}, and {3}"
-msgstr "{0}、{1}、{2} 和 {3}"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "{0}/{1} Boosts"
@@ -11531,7 +11523,7 @@ msgid "{n} Mutual Server"
 msgid_plural "{n} Mutual Servers"
 msgstr[0] "{n} 个共同服务器"
 
-#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs crates/icebreak-rune-timeline/src/reaction_tip.rs
+#: crates/icebreak-rune-calls/src/call/stage.rs crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{n} other"
 msgid_plural "{n} others"
 msgstr[0] "另外 {n} 人"
@@ -11726,10 +11718,6 @@ msgstr "{} 仅服务器拥有者可以更改此设置，且需已启用双重验
 
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "{} People"
-msgstr "{} 人"
-
-#: crates/icebreak-rune-timeline/src/reaction_tip.rs
-msgid "{} people"
 msgstr "{} 人"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
