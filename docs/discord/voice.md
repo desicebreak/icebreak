@@ -445,7 +445,9 @@ it loads its noise suppressor, goes back to normal priority and is raised
 again a second later, up to five times. Without RealtimeKit they stay as
 they were. The microphone's thread, which runs the noise suppressor, raises its
 priority a step below theirs (`audio_io::raise_capture_priority`): MMCSS's
-"Audio" task on Windows, `SCHED_FIFO` at 9 on Linux. Above every ordinary
+"Audio" task on Windows, `SCHED_FIFO` at 9 on Linux. On Android the threads
+that play run at `THREAD_PRIORITY_URGENT_AUDIO` and the microphone's at
+`THREAD_PRIORITY_AUDIO` (`audio_io/unsupported.rs`). Above every ordinary
 thread, a stream's x264 encoder off Linux or a game on a weak processor doesn't hold it
 up past the microphone's buffer, which others hear as a robotic voice; see
 [Microphone](#microphone) for how it catches up when it's held up all the
@@ -941,6 +943,12 @@ settings finds them in one place.
   mute still decide when it's sent. On Windows, turning it on also turns on
   "Let Windows process your microphone", since WASAPI's raw mode skips the
   system's effects, Equalizer APO among them; it can be turned off again.
+- On Android, "Let your phone process your microphone" (the setting Windows
+  keeps its own under, off unless turned on) opens the microphone with
+  AAudio's voice communication preset, where the phone cancels echo and noise
+  itself. Icebreak's echo cancellation and noise suppression then stay out
+  (`audio_io::phone_cleans`), since one after the other cuts words up. Off,
+  the microphone comes as the phone hears it and Icebreak alone cleans it.
 - Stereo microphone (`stereo`) records two channels and sends them apart.
   The processing hears one channel, so a stereo microphone goes out raw. The
   call always encoded stereo; before, the microphone went in both channels

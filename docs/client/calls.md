@@ -320,6 +320,8 @@ On Android, from joining until leaving:
   marked as voice communication (`voice_streams.rs`), so the volume keys
   change the call's volume and the system keeps the mode: Android 12 and
   later drops it within seconds from an app that plays and records only media.
+  The phone's own cleaning of the microphone stays off unless the voice
+  settings turn it on ([voice](../discord/voice.md)).
   While a phone call rings or
   another use takes the sound for a while, the call is deafened and muted, and
   comes back as it was. Another app that plays for good is left to play beside

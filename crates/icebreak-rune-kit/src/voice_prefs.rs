@@ -100,7 +100,7 @@ impl VoicePrefs {
         noise::set(self.noise_suppression);
         noise::set_strength(self.noise_strength);
         noise::set_dereverb(self.reduce_room_echo);
-        icebreak_audio::audio_io::set_windows_effects(self.windows_microphone_effects);
+        icebreak_audio::audio_io::set_system_effects(self.windows_microphone_effects);
         voice_modules::set(self.voice_modules);
         let sensitivity = self
             .input_sensitivity
