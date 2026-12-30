@@ -245,7 +245,9 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   trending terms and favourites, as in Discord's client. A click sends a GIF,
   Shift and a click puts it in the message, and a star keeps it among the
   favourites, its tooltip saying "Add to Favorites" or "Remove from
-  Favorites"; GIFs and moving pictures in messages have the star too. Ctrl+G
+  Favorites"; GIFs and moving pictures in messages have the star too, in their
+  corner while the pointer is on them, and in the menu a right click or a long
+  press opens. Ctrl+G
   closes it as it opened it. The search keeps the keys through clicks on the
   picker's tiles, stars, rail and Back, so typing goes on searching, in
   Trending GIFs too, where the search is out of sight under the title. The

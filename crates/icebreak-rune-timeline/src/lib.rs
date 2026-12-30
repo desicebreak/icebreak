@@ -9,6 +9,7 @@ pub mod conversation;
 pub mod embed;
 pub mod fold;
 pub mod forum;
+mod gif_star;
 pub mod header;
 pub mod interaction_modals;
 pub mod interactions;
