@@ -4307,6 +4307,10 @@ msgstr "Wie viel vom Rauschen entfernt wird."
 msgid "How much of your desktop shows through the window's background."
 msgstr "Wie viel von deinem Desktop durch den Fensterhintergrund scheint."
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "How well it works depends on the phone: some cut off quiet words. Noise suppression has no effect while this is on."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/plugins/address.rs
 msgid "https://github.com/owner/plugin"
 msgstr ""
@@ -5102,6 +5106,10 @@ msgstr "Design darf Profile und Medien anderer gestalten"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Let Windows process your microphone"
 msgstr "Windows dein Mikrofon verarbeiten lassen"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Let your phone process your microphone"
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Let's check"
@@ -11358,6 +11366,10 @@ msgstr "deine Paketverwaltung"
 #: crates/icebreak-rune-composer/src/picker/gifs.rs
 msgid "Your perfect GIF is in another castle. Try the suggested keywords below!"
 msgstr "Dein perfektes GIF ist in einer anderen Burg. Probiere die vorgeschlagenen Stichwörter unten!"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Your phone removes echo and noise in place of Icebreak."
+msgstr ""
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"

@@ -4303,6 +4303,10 @@ msgstr "Lượng tiếng ồn được loại bỏ."
 msgid "How much of your desktop shows through the window's background."
 msgstr "Lượng phần bàn làm việc hiển thị qua nền cửa sổ."
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "How well it works depends on the phone: some cut off quiet words. Noise suppression has no effect while this is on."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/plugins/address.rs
 msgid "https://github.com/owner/plugin"
 msgstr ""
@@ -5098,6 +5102,10 @@ msgstr "Cho phép chủ đề định dạng hồ sơ và nội dung của ngư�
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Let Windows process your microphone"
 msgstr "Cho phép Windows xử lý loa của bạn"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Let your phone process your microphone"
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Let's check"
@@ -11352,6 +11360,10 @@ msgstr "Quản lý gói của bạn"
 #: crates/icebreak-rune-composer/src/picker/gifs.rs
 msgid "Your perfect GIF is in another castle. Try the suggested keywords below!"
 msgstr "Ảnh GIF bạn muốn tìm nằm ở chỗ khác cơ. Hãy thử các từ khóa gợi ý dưới đây!"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Your phone removes echo and noise in place of Icebreak."
+msgstr ""
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"

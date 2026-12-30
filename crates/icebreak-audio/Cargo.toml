@@ -99,6 +99,8 @@ libpulse-simple-binding = { version = "2", default-features = false }
 # cpal opens AAudio through the Java VM and a context, and libwebrtc
 # finds its Java classes through them; `audio_io` hands both.
 ndk-context = "0.1"
+# The audio threads' priority.
+libc = "0.2"
 # LiveKit's libwebrtc takes the VM and context as these, the version it uses.
 jni = { version = "0.21", optional = true }
 

@@ -3,7 +3,7 @@
 //! records; reading and writing wait for it on the caller's thread, and copy
 //! straight between the caller's samples and the engine's buffer.
 //!
-//! Microphones open in raw mode unless [`super::set_windows_effects`] says
+//! Microphones open in raw mode unless [`super::set_system_effects`] says
 //! otherwise: Windows then skips the effects it, or a driver, would run on
 //! them ("device default effects", "audio enhancements"), whose noise
 //! suppression muffles a voice that Icebreak's own suppressor works on again.
@@ -434,7 +434,7 @@ impl Input {
         let device =
             device(microphone, eCapture).context("this microphone is no longer connected")?;
         let buffer = (fragment * 4).max(RECORDING);
-        let mut stream = if super::windows_effects() {
+        let mut stream = if super::system_effects() {
             Stream::open(&device, format, buffer)?
         } else {
             Stream::open_raw(&device, format, buffer)?

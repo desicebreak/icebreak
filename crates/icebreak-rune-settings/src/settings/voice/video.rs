@@ -262,7 +262,7 @@ pub(super) fn advanced_card(w: &Window) -> El {
             boost_note,
         ),
     ];
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "android")) {
         let effects = w.prefs.voice.windows_microphone_effects;
         rows.push(form::switch(
             w,
