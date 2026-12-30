@@ -86,7 +86,8 @@ unread messages opens at the "New" divider, which stays until the conversation
 is left, under a bar over the timeline's
 top that says how many messages are new and jumps to the divider, until the
 newest is read: when the new messages all fit, the bar never shows. A window
-of older messages has the bar back to the present, and its last row ends
+of older messages has the pill back to the present floating over it
+(`present_pill.rs`), which its end leaves room for, and its last row ends
 with "Newer messages" (loading, or failed with a retry); a reply's line
 jumps to the message it quotes and tints it a moment. Sending a message goes
 to the end, so it's seen. The jumps are

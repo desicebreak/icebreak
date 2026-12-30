@@ -76,6 +76,7 @@ mod plugin_rows;
 mod plugin_tabs;
 #[cfg(feature = "plugins")]
 mod plugins;
+mod present_pill;
 mod profile_account;
 mod profile_editor;
 mod profile_full;
