@@ -15,6 +15,7 @@ pub mod interactions;
 pub mod media_menu;
 pub mod message_cards;
 pub mod message_extras;
+mod message_forward;
 pub mod message_keys;
 pub mod message_menu;
 pub mod message_quick;

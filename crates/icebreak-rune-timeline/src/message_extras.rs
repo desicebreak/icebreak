@@ -1,6 +1,6 @@
 //! The lines a message shows besides its text, as Discord's client words
-//! them: a collapsed blocked or ignored message, "Forwarded", the app answer
-//! still to come, the command a reply tells of, how a message being sent is
+//! them: a collapsed blocked or ignored message, the app answer still to
+//! come, the command a reply tells of, how a message being sent is
 //! doing, and the note on an answer only this account sees.
 
 use icebreak_app_state::{Action, OverlayAction};
@@ -68,19 +68,6 @@ pub fn hidden(w: &Window, message: &ChatMessage, key: String, joined: bool) -> E
         .gap(GUTTER)
         .child(lead)
         .child(body)
-}
-
-/// The mark over a forwarded message's text.
-pub fn forwarded(w: &Window) -> El {
-    row()
-        .gap(4.0)
-        .items_center()
-        .child(rune::icon(&icons::FORWARD, 14.0).color(w.look.muted))
-        .child(
-            text(tr("Forwarded"))
-                .font(w.look.size.small())
-                .color(w.look.muted),
-        )
 }
 
 /// An app's answer still to come: "{app} is thinking…", and once it has
