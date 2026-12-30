@@ -269,6 +269,15 @@ On Linux (the helper confines itself):
   `process_vm_writev`, `execve`, `execveat` and the io_uring calls, and kills
   the process on a syscall from a foreign architecture (`int 0x80`, x32).
 
+Android puts a filter of its own on every app, which ends a process at a system
+call it doesn't know instead of answering an error. So the helper tries each part
+in a child first and leaves out one the child doesn't live through. Landlock is
+such a part on Android 15; seccomp applies. What keeps the helper's
+files there is the app's own user and SELinux, which let it read the app's data
+folder, though not another app's. The kernel gives `fetch` the network and no
+certificates, so it trusts those Android keeps as files
+(`fetch/android.rs`).
+
 On Windows the strong walls are the parent's, since no call confines the
 calling process. `icebreak-plugins`' `spawn` starts the helper created
 suspended, puts it in its walls, then resumes it:
@@ -336,7 +345,7 @@ What is on travels in `Ready` as `sandbox: { applied, missing }`. On Windows the
 helper reads the job and the token back from the kernel for it, so the report
 is what is really on, not what the parent meant. Each missing part is a warning
 in the log, and once such a helper has started, the Plugins page's Advanced tab
-says the OS sandbox is unavailable. `icebreak-plugins sandbox-check STORE CACHE
+says the OS sandbox is unavailable, or what is missing of it. `icebreak-plugins sandbox-check STORE CACHE
 OUTSIDE` applies the helper's own part of the sandbox and prints what the
 process can still reach; the tests run it, on Windows through the parent's
 launch too (`icebreak-plugins`' `tests/sandbox_windows.rs`, with

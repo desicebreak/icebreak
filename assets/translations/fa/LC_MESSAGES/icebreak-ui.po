@@ -6679,6 +6679,10 @@ msgstr "فقط ذکر کاربران"
 msgid "Only listed places"
 msgstr "فقط مکان‌های فهرست‌شده"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "تنها افرادی که دعوت کرده‌اید و مدیران می‌توانند ببینند"

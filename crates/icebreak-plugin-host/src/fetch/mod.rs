@@ -46,6 +46,8 @@ use icebreak_plugin_api::{API_VERSION, limits};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(target_os = "android")]
+mod android;
 mod git;
 
 mod module;

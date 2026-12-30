@@ -6675,6 +6675,10 @@ msgstr "Hanya @sebutan"
 msgid "Only listed places"
 msgstr "Hanya tempat dalam daftar"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "Hanya orang yang Anda undang dan moderator yang bisa melihat"

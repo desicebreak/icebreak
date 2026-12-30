@@ -69,6 +69,33 @@ pub(super) fn apply(paths: &Paths) -> Report {
     report
 }
 
+/// Whether this process would live through `call`, which a child tries on
+/// Android: the filter there ends a process at a call it doesn't know.
+fn survives(call: impl Fn()) -> bool {
+    if !cfg!(target_os = "android") {
+        return true;
+    }
+    // Safety: the process has one thread, as [`super::apply`] asks, so the
+    // child has all of it. It makes the call and ends.
+    unsafe {
+        match libc::fork() {
+            -1 => false,
+            0 => {
+                // It ends at once, with no crash dump of it written.
+                libc::signal(libc::SIGSYS, libc::SIG_DFL);
+                call();
+                libc::_exit(0)
+            }
+            child => {
+                let mut status = 0;
+                libc::waitpid(child, &raw mut status, 0) == child
+                    && libc::WIFEXITED(status)
+                    && libc::WEXITSTATUS(status) == 0
+            }
+        }
+    }
+}
+
 /// Confines the filesystem, and the network where the kernel can, and
 /// returns the Landlock ABI it used.
 fn landlock(paths: &Paths) -> Result<i64, String> {
@@ -78,15 +105,23 @@ fn landlock(paths: &Paths) -> Result<i64, String> {
                 .to_owned(),
         );
     }
-    // Safety: the version query takes no attribute.
-    let abi = unsafe {
-        libc::syscall(
-            libc::SYS_landlock_create_ruleset,
-            std::ptr::null::<RulesetAttr>(),
-            0usize,
-            CREATE_RULESET_VERSION,
-        )
+    let version = || {
+        // Safety: the version query takes no attribute.
+        unsafe {
+            libc::syscall(
+                libc::SYS_landlock_create_ruleset,
+                std::ptr::null::<RulesetAttr>(),
+                0usize,
+                CREATE_RULESET_VERSION,
+            )
+        }
     };
+    if !survives(|| _ = version()) {
+        return Err(
+            "Android lets no app use Landlock, so the helper's files are not confined".to_owned(),
+        );
+    }
+    let abi = version();
     if abi < 1 {
         return Err(format!(
             "this kernel has no Landlock ({}), so the helper's files are not confined",
@@ -297,15 +332,24 @@ fn seccomp() -> Result<(), String> {
     };
     const SET_MODE_FILTER: libc::c_uint = 1;
     const FLAG_TSYNC: libc::c_ulong = 1;
-    // Safety: `prog` and the filter it points at live across the call.
-    let result = unsafe {
-        libc::syscall(
-            libc::SYS_seccomp,
-            SET_MODE_FILTER,
-            FLAG_TSYNC,
-            &prog as *const _,
-        )
+    let filter = || {
+        // Safety: `prog` and the filter it points at live across the call.
+        unsafe {
+            libc::syscall(
+                libc::SYS_seccomp,
+                SET_MODE_FILTER,
+                FLAG_TSYNC,
+                &prog as *const _,
+            )
+        }
     };
+    if !survives(|| _ = filter()) {
+        return Err(
+            "Android lets this app add no seccomp filter, so the helper may still open sockets"
+                .to_owned(),
+        );
+    }
+    let result = filter();
     if result != 0 {
         return Err(format!(
             "seccomp could not be applied ({}), so the helper may still open sockets",

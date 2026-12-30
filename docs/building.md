@@ -732,9 +732,8 @@ that native code looks up by name would each need a rule to survive it.
 
 `icebreak-mobile` registers Discord, Fluxer and Matrix. It hands the networks
 the Android Keystore for their logins (`icebreak_model::secrets`), since
-`keyring` has no store there. It builds without plugins, whose helper process
-can't start on Android, and without the desktop: `icebreak_rune::Options::desktop` is
-`Nothing`. Both it and `icebreak-rune` leave out the features of Rune a
+`keyring` has no store there. It builds without the desktop:
+`icebreak_rune::Options::desktop` is `Nothing`. Both it and `icebreak-rune` leave out the features of Rune a
 phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
 list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each
 names the same one), and `icebreak-rune`'s `shell` module does nothing there for
@@ -747,6 +746,15 @@ nothing: the phone's own decoders play video
 ([on a phone](client/video.md#on-a-phone)). libwebrtc has no screen capture
 there either, so `icebreak-media` lists no screen or window to share and fails
 to start one; a camera is all it can share.
+
+On Android it has the `plugins` feature. Their helper is a program of its own,
+which `scripts/build-android` builds for the phone and
+`packaging/android/add_program.py` puts into the APK as `libicebreak_plugins.so`:
+an app may start programs only from the folder its native libraries are unpacked
+to, and only files named like one are unpacked. `IcebreakActivity` passes its
+path in `ICEBREAK_PLUGINS`, and the app's cache folder as `TMPDIR`, where a
+plugin is fetched to. It adds 7 MB to the APK and 18 MB to the installed app, and
+runs only while a plugin does.
 
 Matrix calls aren't offered on phones: the app ended on Android as a call
 opened the microphone. A voice channel is listed there as an ordinary room, to
@@ -804,6 +812,13 @@ Android's own screens (read with `uiautomator`): a share before signing in,
 picture, two from the Files app, addresses of the app's own files (which must
 be turned away), a share and a link with the app closed, the share sheet for a
 message and a picture, the photo picker and the camera app.
+
+Before the call `testing/android_plugins.py` installs `plugins/ping` from its git
+address. `testing/git_https.py` serves the repository over HTTPS with an
+authority made for the run: the fetch must be refused until the phone trusts it.
+The plugin is then reviewed, installed and turned on, `/ping` must answer without
+sending anything, the helper's sandbox is checked from inside, and after the app
+is killed the plugin must answer again with no question about a crash.
 
 It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
 `systemd-run --user` works, is held to 3 GiB of memory (it swaps past that). It is shut down when the

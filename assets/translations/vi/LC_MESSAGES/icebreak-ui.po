@@ -6675,6 +6675,10 @@ msgstr "Chỉ @mentions"
 msgid "Only listed places"
 msgstr "Chỉ những nơi trong danh sách"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "Chỉ những người bạn mời và điều phối viên mới có thể xem"

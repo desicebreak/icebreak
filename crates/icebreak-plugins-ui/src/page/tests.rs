@@ -466,3 +466,22 @@ fn the_catalog_lives_only_while_the_page_is_open() {
     fixture.request(Request::Close);
     assert!(matches!(fixture.view().catalog, Catalog::Unloaded));
 }
+
+#[test]
+fn a_sandbox_that_is_partly_on_says_what_is_missing() {
+    let missing = |report: &str| {
+        let page = Advanced {
+            sandbox_report: report.to_owned(),
+            ..Advanced::default()
+        };
+        page.sandbox_partly().map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        missing(
+            "plugin helper 0.1.0, android\nsandbox: incomplete\napplied:\n  seccomp\nmissing:\n  no Landlock\n  no job"
+        ),
+        ["no Landlock", "no job"]
+    );
+    assert!(missing("applied: nothing\nmissing:\n  no Landlock").is_empty());
+    assert!(missing("applied:\n  landlock v12\n  seccomp").is_empty());
+}

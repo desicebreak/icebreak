@@ -6675,6 +6675,10 @@ msgstr "@mentions のみ"
 msgid "Only listed places"
 msgstr "リストにある場所のみ"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "閲覧できるのは招待された人とモデレーターのみです"

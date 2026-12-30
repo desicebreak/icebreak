@@ -245,6 +245,14 @@ fn clone(source: &Source, destination: &Path) -> anyhow::Result<()> {
         Some(reference) => prepare.with_ref_name(Some(gix::bstr::BStr::new(reference)))?,
         None => prepare,
     };
+    #[cfg(target_os = "android")]
+    {
+        let options = super::android::options()?;
+        prepare = prepare.configure_connection(move |connection| {
+            connection.set_transport_options(Box::new(options.clone()));
+            Ok(())
+        });
+    }
 
     let interrupt = AtomicBool::new(false);
     let tripped = AtomicU8::new(Trip::None as u8);

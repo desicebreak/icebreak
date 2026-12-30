@@ -20,6 +20,11 @@
 //! or a worker starts a thread: Landlock binds only the calling thread and the
 //! threads it starts later, which is every thread the helper will have.
 //!
+//! On Android the helper starts under the filter Android puts on every app,
+//! which ends a process at a system call it doesn't know rather than answer an
+//! error. So each part is tried in a child first, and left out where that
+//! doesn't live through it.
+//!
 //! A part that can't be applied (an old kernel, an architecture without a
 //! filter here, a store that isn't there) is left out and named in the
 //! [`Report`]; the helper still runs in QuickJS, and the Plugins page
@@ -70,7 +75,7 @@ pub struct Paths {
 /// and its later children only, so a thread started before it would run
 /// unconfined.
 pub unsafe fn apply(paths: &Paths) -> Report {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         linux::apply(paths)
     }
@@ -78,7 +83,7 @@ pub unsafe fn apply(paths: &Paths) -> Report {
     {
         windows::apply(paths)
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
     {
         let _ = paths;
         Report {
@@ -92,14 +97,18 @@ pub unsafe fn apply(paths: &Paths) -> Report {
 mod windows;
 
 /// Folders a dynamically linked helper may read libraries from, if they exist.
-#[cfg(target_os = "linux")]
-const SYSTEM_READ: &[&str] = &["/usr", "/lib", "/lib64", "/nix/store", "/etc/ld.so.cache"];
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const SYSTEM_READ: &[&str] = if cfg!(target_os = "android") {
+    &["/system", "/apex", "/vendor"]
+} else {
+    &["/usr", "/lib", "/lib64", "/nix/store", "/etc/ld.so.cache"]
+};
 
 /// Files a process expects to open whatever it is: read and write.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 const DEVICES: &[&str] = &["/dev/null", "/dev/urandom"];
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod linux;
 
 /// What went wrong reading `path`, for a helper whose sandbox is meant to let

@@ -6683,6 +6683,10 @@ msgstr "Лише @згадування"
 msgid "Only listed places"
 msgstr "Лише місця зі списку"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "Можуть бачити тільки запрошені тобою люди та модератори"
