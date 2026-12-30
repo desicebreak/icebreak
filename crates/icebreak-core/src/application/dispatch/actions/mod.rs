@@ -151,6 +151,7 @@ impl DispatcherActions for Application {
             | Action::ShowPins(..)
             | Action::Peek(..)
             | Action::Prefetch { .. }
+            | Action::RoomsInView(..)
             | Action::ShowOpening
             | Action::LoadUnreads(..)
             | Action::UndoMarkRead { .. }

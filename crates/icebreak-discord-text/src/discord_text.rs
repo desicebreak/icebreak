@@ -56,6 +56,7 @@ mod connected_apps;
 pub mod expressions;
 mod gifs;
 mod guesses;
+mod in_view;
 mod interactions;
 mod open_channel;
 mod overwrites;
@@ -214,6 +215,8 @@ pub enum Wake {
     Live(Option<Result<Live, RecvError>>),
     Finished(Done),
     TypingExpired,
+    /// Time to load more of what may open next.
+    Ahead,
     /// Time to trim idle channels' decoded previews.
     TrimPreviews,
     Video(icebreak_media::playback::Wake),
@@ -481,6 +484,7 @@ impl Chat {
             Some(finished) = self.finished.recv() => Wake::Finished(finished),
             _ = self.trimming.tick() => Wake::TrimPreviews,
             () = wait_for_typing_expiry(typing_deadline) => Wake::TypingExpired,
+            () = self.channels.in_view.wait() => Wake::Ahead,
             wake = next_video(&mut self.video) => Wake::Video(wake),
             report = next_voice_message(&mut self.voice_message) => Wake::VoiceMessage(report),
             song = next_song(&mut self.music) => Wake::Music(song),
@@ -553,6 +557,7 @@ impl Chat {
                 self.channels.next_guess(&self.discord, &self.done);
                 self.pictures_ahead(ahead);
             }
+            Wake::Ahead => self.load_ahead(),
             Wake::TrimPreviews => self.channels.trim_previews(),
             Wake::TypingExpired => self.channels.expire_typing(Instant::now(), events),
             Wake::Video(wake) => {

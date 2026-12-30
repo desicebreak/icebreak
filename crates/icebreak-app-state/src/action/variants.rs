@@ -330,6 +330,9 @@ pub enum Action {
         place: Ahead,
         sure: bool,
     },
+    /// The conversations the sidebar shows, in its order: have those
+    /// likeliest to open next ready.
+    RoomsInView(Vec<std::sync::Arc<ChatRoom>>),
     /// Show the conversation on its way without waiting for its messages:
     /// what's typed next is for it.
     ShowOpening,

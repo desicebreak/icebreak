@@ -18,6 +18,8 @@ pub struct Peeking {
     pub made_for: Option<String>,
     /// The place the pointer came onto, to load ahead of a click, and when.
     pub ahead: Option<(icebreak_app_state::Ahead, f64)>,
+    /// The sidebar's rows on screen, whose likeliest conversations load.
+    pub in_view: std::ops::Range<usize>,
     /// The row under the pointer changed since the peek last followed it.
     pub dirty: bool,
 }

@@ -201,6 +201,13 @@ pub enum RoomCommand {
         read: Option<String>,
         sure: bool,
     },
+    /// The Discord conversations the sidebar shows that may open next,
+    /// likeliest first, each with the last message read there when it's
+    /// unread. The first few load as [`RoomCommand::Prefetch`] has them,
+    /// after those pointed at, once the list stays as it is.
+    PrefetchInView {
+        rooms: Vec<(String, Option<String>)>,
+    },
     /// A Discord DM's or channel's unread messages, for the inbox's
     /// Unreads tab: the oldest [`INBOX_UNREADS`] after `after`, the last
     /// item read there, or its newest that many without one;

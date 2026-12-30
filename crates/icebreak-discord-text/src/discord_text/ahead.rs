@@ -21,6 +21,20 @@ pub(super) fn loaded(done: &Done) -> Option<String> {
 }
 
 impl Chat {
+    /// Goes on loading what the sidebar shows, and what a connection made
+    /// while Icebreak was hidden left for when it shows.
+    pub(super) fn load_ahead(&mut self) {
+        if !icebreak_discord_api::media_policy::hidden()
+            && std::mem::take(&mut self.channels.in_view.held)
+        {
+            let snapshot = self.discord.snapshots().borrow().clone();
+            if snapshot.status == icebreak_discord_proto::snapshot::Status::Online {
+                self.channels.prefetch(&snapshot, &self.discord, &self.done);
+            }
+        }
+        self.channels.next_guess(&self.discord, &self.done);
+    }
+
     /// Has the pictures `room` opens on on disk, so it opens with them. The
     /// open one's are already asked for as they show.
     pub(super) fn pictures_ahead(&mut self, room: Option<String>) {

@@ -71,7 +71,7 @@ pub mod traits {
     pub use super::remembered::{RememberedActions, RememberedQueries};
     pub use super::report::ReportActions;
     pub use super::rooms::{
-        RoomsActions, RoomsOpeningActions, RoomsPeopleActions, RoomsViewActions,
+        RoomsActions, RoomsInViewActions, RoomsOpeningActions, RoomsPeopleActions, RoomsViewActions,
     };
     pub use super::server::{ServerActions, ServerQueries};
     pub use super::session::SessionActions;

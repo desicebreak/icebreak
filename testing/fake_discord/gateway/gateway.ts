@@ -35,6 +35,9 @@ export type SocketData = {
   listings?: Map<string, string>;
   /** The ranges of rows of that list it asked for, in each server. */
   ranges?: Map<string, [number, number][]>;
+  /** The servers this session subscribed to. A large one's messages reach
+   *  only subscribers on Discord; here they're sent anyway. */
+  subscribed?: Set<string>;
   /** Its server's active threads were synced, as a subscription with
    *  `threads` does once. */
   threadsSynced?: boolean;
