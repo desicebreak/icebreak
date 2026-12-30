@@ -69,11 +69,11 @@ pub fn endpoint(_: Option<&str>, _: bool) -> String {
     String::new()
 }
 
-#[cfg(feature = "discord")]
+#[cfg(all(feature = "discord", not(target_os = "android")))]
 pub fn others(
     _: fn(&str) -> bool,
     _: super::Hear,
     _: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<std::thread::JoinHandle<()>> {
-    bail!("Icebreak shares sound on Linux only for now")
+    bail!("Icebreak shares no sound on this system yet")
 }

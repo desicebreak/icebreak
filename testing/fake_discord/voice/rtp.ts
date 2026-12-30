@@ -83,6 +83,7 @@ export function receiveAudio(stream: Received, packet: Buffer) {
   stream.audioPackets++;
   const plain = stream.mode === "aead_aes256_gcm_rtpsize" ? openRtp(packet, stream.key) : undefined;
   if (!plain || (plain[1]! & 0x7f) !== 120) stream.audioUndecryptable++;
+  else stream.audioLargest = Math.max(stream.audioLargest, plain.length - rtpExtensions(plain).at);
 }
 
 /** Counts a call's Opus packet, and its silent frames. */

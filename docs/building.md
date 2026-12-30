@@ -743,9 +743,9 @@ Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-media` builds
 `native/decode.c` without it there, for libvpx's VP8, and links
 `native/no_ffmpeg.c` for the video file reader's functions, which read
 nothing: the phone's own decoders play video
-([on a phone](client/video.md#on-a-phone)). libwebrtc has no screen capture
-there either, so `icebreak-media` lists no screen or window to share and fails
-to start one; a camera is all it can share.
+([on a phone](client/video.md#on-a-phone)). A shared
+screen goes from Android to the phone's encoder
+([Go Live](discord/go-live.md#on-android)).
 
 Matrix calls aren't offered on phones: the app ended on Android as a call
 opened the microphone. A voice channel is listed there as an ordinary room, to
@@ -782,7 +782,10 @@ buffers). Last comes a call (`testing/android_call.py`): it joins the fake's
 voice channel, answering the microphone's prompt, unmutes, goes Home and locks
 the screen, mutes and unmutes from the notification, taps it to come back to
 the same activity, takes a phone call, leaves from the notification, joins
-again and swipes the app away. During the call it
+again, shares the whole screen from Android's dialog, plays a tone in another
+app, turns the phone, changes the stream and stops it
+(`testing/android_screen.py`), and swipes the app away while it shares once
+more. During the call it
 checks with `dumpsys` that the service (of the microphone's type), the
 notification, the wake and Wi-Fi locks, the communication mode, the audio focus
 and a playing voice stream are held, and after leaving each way that none is,

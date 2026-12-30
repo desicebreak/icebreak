@@ -49,6 +49,8 @@ icebreak-rune = { path = "../icebreak-rune", default-features = false }
 jni = "0.21"
 # The one the certificate verifier takes its environment in.
 jni_verifier = { package = "jni", version = "0.22" }
+# The share of the screen that Java gives a surface and sound.
+icebreak-media = { path = "../icebreak-media" }
 # Gives memory back when Android asks a process that has no activity.
 icebreak-memory = { path = "../icebreak-memory" }
 # Its Java half is dexed into the APK; this hands it the application's context.

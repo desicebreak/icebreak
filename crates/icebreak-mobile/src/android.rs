@@ -26,6 +26,7 @@ struct Bridge {
     activity: GlobalRef,
     calls: GlobalRef,
     messages: GlobalRef,
+    screen: GlobalRef,
 }
 
 /// A Kotlin class of `android/src`.
@@ -34,6 +35,7 @@ pub(crate) enum Class {
     Activity,
     Calls,
     Messages,
+    Screen,
 }
 
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
@@ -50,6 +52,7 @@ pub(crate) fn with_class<T>(
         Class::Activity => &bridge.activity,
         Class::Calls => &bridge.calls,
         Class::Messages => &bridge.messages,
+        Class::Screen => &bridge.screen,
     };
     // SAFETY: the class is a global reference that lives as long as `bridge`.
     let class = unsafe { JClass::from_raw(class.as_obj().as_raw().cast()) };
@@ -182,10 +185,11 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
         env.find_class(name)
             .and_then(|class| env.new_global_ref(class))
     };
-    if let (Ok(activity), Ok(calls), Ok(messages)) = (
+    if let (Ok(activity), Ok(calls), Ok(messages), Ok(screen)) = (
         find("dev/icebreak/IcebreakActivity"),
         find("dev/icebreak/CallService"),
         find("dev/icebreak/MessageService"),
+        find("dev/icebreak/ScreenShare"),
     ) && let Ok(vm) = env.get_java_vm()
     {
         let _ = BRIDGE.set(Bridge {
@@ -193,7 +197,9 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
             activity,
             calls,
             messages,
+            screen,
         });
+        crate::android_screen::install();
     }
     crate::share::init(&mut env);
     // Once a process: Android can make a new activity in a running one, and

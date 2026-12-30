@@ -109,7 +109,7 @@ drawn in where it's over what's shared. On Wayland, the portal draws the
 cursor into the pictures. Hide cursor when sharing, in Settings → Voice &
 Video, leaves it out on both; the worker takes this setting when the
 stream starts and keeps it across source switches.
-`stream_worker::portal_picks` makes the choice: `WAYLAND_DISPLAY` set, and
+`stream_worker::portal_picks` makes the choice on Linux: `WAYLAND_DISPLAY` set, and
 `XDG_SESSION_TYPE` anything but `x11`, as a compositor started from a console
 leaves it unset or `tty`. X11 there would capture Xwayland's screen, which is
 black.
@@ -678,6 +678,39 @@ DAVE, and streams its recordings to viewers, with sender reports for their
 picture and sound; its header lists the controls that add a viewer, change a
 stream's codec or recording (such as a 10-bit HDR one) or make its picture
 lag its sound.
+
+## On Android
+
+Go Live's menu has one source there, Screen or app: Android's own dialog
+(`MediaProjection`) picks the whole screen or a single app, each time, and
+closing it shares nothing. Change Stream opens it again while the first goes
+on. `stream_worker/android_share.rs` runs the share, on the worker's thread,
+and `ScreenShare.kt` with `android_screen.rs` is Android's side of it.
+
+- The system draws what's shared on the surface of the phone's hardware
+  encoder, scaled to the stream's size, so no picture passes through Icebreak:
+  nothing is copied, and there's no preview, neither in this account's tile,
+  which says Live, nor for Discord. An upright screen goes out upright. When
+  it turns, the encoder opens anew at the other shape on the same connection.
+- It offers H265 and H264 where the phone lists a hardware encoder for them,
+  and shares nothing where it lists neither. The encoder leaves out the
+  pictures a fast screen draws between the stream's own (from Android 10; before
+  it, they all go).
+- A still screen draws nothing. The encoder repeats the last picture for a
+  second, which sharpens it, and for a viewer's keyframe after that Icebreak
+  has Android draw the screen again.
+- While the uplink is backed up the encoder drops what's drawn, so a viewer
+  misses nothing it needs, and the newest picture is drawn once there's room.
+- Other apps' sound, what they play as media or in games, is recorded with it
+  from Android 10 on, if the microphone is allowed. Apps can refuse to be
+  recorded, and Icebreak's own sound and calls aren't among it.
+- The call's foreground service takes the screen's type while something is
+  shared. Stopping from the status bar, or closing the one app shared, ends
+  the stream.
+- Below Android 14 the size follows the whole screen; from 14 on, that of what
+  was picked.
+
+iOS has no Go Live yet.
 
 ## Sharing on the graphics card on Windows
 

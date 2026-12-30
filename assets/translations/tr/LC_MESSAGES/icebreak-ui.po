@@ -7918,6 +7918,10 @@ msgid "Screen capture stopped"
 msgstr "Ekran yakalama durdu"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Ekran veya uygulama"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Ekran veya pencere"
 

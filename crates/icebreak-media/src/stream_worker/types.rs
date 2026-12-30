@@ -167,15 +167,17 @@ pub enum Source {
 }
 
 /// Whether the system's dialog, the screen sharing portal, picks the screen or
-/// window to share, rather than Icebreak listing them: in a Wayland session.
+/// window to share, rather than Icebreak listing them: on Android, and in a
+/// Wayland session.
 /// In any other Linux session X11 lists what there is and captures it: XFCE,
 /// for one, has no screen sharing portal on X11.
 pub fn portal_picks() -> bool {
-    cfg!(target_os = "linux")
-        && wayland_session(
-            std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
-            std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty()),
-        )
+    cfg!(target_os = "android")
+        || cfg!(target_os = "linux")
+            && wayland_session(
+                std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+                std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty()),
+            )
 }
 
 /// Whether a session of this `kind`, in `XDG_SESSION_TYPE`, with a Wayland

@@ -7913,6 +7913,10 @@ msgid "Screen capture stopped"
 msgstr "Perekaman layar berhenti"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Layar atau aplikasi"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Layar atau jendela"
 

@@ -638,14 +638,19 @@ iOS has no hardware decoding yet: video files don't play there (a click says
 `video_player::PLAYS_VIDEOS`), a watched stream plays its sound, and VP8's
 pictures decode on the CPU.
 
+Also on Android, a shared screen encodes on the phone's hardware, H265 or H264
+as its viewers decode (`SurfaceEncoder`): the system draws the screen on the
+encoder's surface, and only the encoded frames reach Icebreak
+([Go Live](../discord/go-live.md#on-android)).
+
 ## Still on the CPU
 
 - Watched streams on macOS and Windows ARM64 decode with libwebrtc's dav1d
   and FFmpeg, FFmpeg's HEVC decoder and libvpx VP8, and on Windows x64 VP8
   alone, with libvpx (`stream_worker/cpu_watch.rs`).
 - Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`), but for a screen or
-  window Windows x64 shares with NVENC, which stays on the card
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`), but for a phone's screen,
+  and a screen or window Windows x64 shares with NVENC, which stays on the card
   (`stream_worker/windows_share`).
 - Everyone else's camera in a Discord call off Linux, Windows x64 included:
   FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s

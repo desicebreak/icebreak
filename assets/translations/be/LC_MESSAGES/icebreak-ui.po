@@ -7923,6 +7923,10 @@ msgid "Screen capture stopped"
 msgstr "Захоп экрана спыніўся"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Экран або праграма"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Экран або акно"
 
