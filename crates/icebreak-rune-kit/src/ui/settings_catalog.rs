@@ -102,10 +102,22 @@ catalog! {
         later("Raises a quiet microphone before anything else hears it."),
         later("Your microphone's volume still applies after. A boost goes past what the microphone can reach, so loud sounds clip."),
         "gain db quiet";
-    WindowsEffects in VoiceAdvanced: later("Let Windows process your microphone"),
-        later("Runs the effects Windows and your sound driver add to the microphone."),
-        later("Such as their own noise suppression. Off, Icebreak skips them, as they can muffle your voice on top of Icebreak's. Turn it on if your microphone sounds worse without them, as some laptop microphones can."),
-        "audio enhancements driver";
+    WindowsEffects in VoiceAdvanced: if cfg!(target_os = "android") {
+            later("Let your phone process your microphone")
+        } else {
+            later("Let Windows process your microphone")
+        },
+        if cfg!(target_os = "android") {
+            later("Your phone removes echo and noise in place of Icebreak.")
+        } else {
+            later("Runs the effects Windows and your sound driver add to the microphone.")
+        },
+        if cfg!(target_os = "android") {
+            later("How well it works depends on the phone: some cut off quiet words. Noise suppression has no effect while this is on.")
+        } else {
+            later("Such as their own noise suppression. Off, Icebreak skips them, as they can muffle your voice on top of Icebreak's. Turn it on if your microphone sounds worse without them, as some laptop microphones can.")
+        },
+        "audio enhancements driver android noise echo";
 
     // Sounds.
     SoundSet in Sounds: later("Sound set"), later("The instrument Icebreak's sounds play on."), "", "kalimba piano marimba rhodes";
