@@ -96,6 +96,15 @@ pub fn load_from_environment() -> Vec<icebreak_plugins_ui::Found> {
     icebreak_plugins_ui::load_from_environment(safe_mode())
 }
 
+/// Whether a session that starts has a plugin system to open: plugins are
+/// kept under `data_dir`, on or off, or [`icebreak_plugins_store::FOLDER_VARIABLE`]
+/// names some. Without any, nothing is opened until Settings asks.
+pub fn any_kept(data_dir: &std::path::Path) -> bool {
+    std::env::var_os(icebreak_plugins_store::FOLDER_VARIABLE).is_some()
+        || icebreak_plugins_store::store::Store::open(data_dir)
+            .is_ok_and(|store| store.root().exists())
+}
+
 /// Safe mode's watch over the run (`safe_mode`): a panic is written into
 /// the record with the plugin it happened in, and on Linux a signal that
 /// ends Icebreak (a logout, a shutdown, Ctrl+C) while nothing hangs ends the

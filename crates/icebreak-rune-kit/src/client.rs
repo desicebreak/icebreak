@@ -6,8 +6,6 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_conversation::traits::SpeechActions;
-#[cfg(feature = "plugins")]
-use icebreak_app_plugins::prelude::*;
 use std::{path::PathBuf, sync::Arc};
 
 use icebreak_app_state::{Action, AppState, Application, Effect};
@@ -23,10 +21,15 @@ use icebreak_protocol::{
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
+#[cfg(feature = "plugins")]
+mod plugins;
+
 pub struct Client {
     runtime: Arc<BackgroundRuntime>,
     root: PathBuf,
     pub app: Application,
+    /// Icebreak's version, as a plugin reads it.
+    pub version: String,
     /// Whether others are told of typing (Settings' "Let others see when you're typing").
     pub share_typing: bool,
     backend: Option<Backend>,
@@ -42,6 +45,8 @@ pub struct Client {
     open_urls: Vec<String>,
     /// What the core asked of the desktop since the window last looked.
     for_desktop: ForDesktop,
+    #[cfg(feature = "plugins")]
+    plugin_notices: plugins::Notices,
     #[cfg(feature = "plugins")]
     plugin_copy_texts: Vec<String>,
     #[cfg(feature = "plugins")]
@@ -96,6 +101,7 @@ impl Client {
             runtime,
             root,
             app,
+            version: String::new(),
             share_typing: true,
             backend: None,
             events: None,
@@ -104,6 +110,8 @@ impl Client {
             preview_camera: None,
             open_urls: Vec::new(),
             for_desktop: ForDesktop::default(),
+            #[cfg(feature = "plugins")]
+            plugin_notices: plugins::Notices::default(),
             #[cfg(feature = "plugins")]
             plugin_copy_texts: Vec::new(),
             #[cfg(feature = "plugins")]
@@ -207,12 +215,6 @@ impl Client {
         std::mem::take(&mut self.plugin_page_dirty)
     }
 
-    #[cfg(feature = "plugins")]
-    pub fn plugins_page_request(&mut self, request: icebreak_plugins_ui::page::Request) {
-        let effects = self.app.plugins_page_request(request);
-        self.execute(effects);
-    }
-
     /// Returns true once when the core asked to list audio/video devices.
     pub fn take_list_devices(&mut self) -> bool {
         std::mem::take(&mut self.list_devices)
@@ -277,6 +279,8 @@ impl Client {
                     );
                     self.backend = Some(backend);
                     self.events = Some(events);
+                    #[cfg(feature = "plugins")]
+                    self.start_plugins();
                 }
                 Effect::Backend(icebreak_protocol::chat::Command::Room(
                     icebreak_protocol::chat::RoomCommand::Typing { .. },

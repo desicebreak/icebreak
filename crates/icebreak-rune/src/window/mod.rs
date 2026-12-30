@@ -171,6 +171,12 @@ impl WindowWindow for Window {
             Inbound::Keybind(count, told) => self.keybind_told(count, told),
             Inbound::Control(command) => self.run_control(&command, tx),
             #[cfg(feature = "plugins")]
+            Inbound::PluginEvents(events) => {
+                for event in events {
+                    self.client.apply(event);
+                }
+            }
+            #[cfg(feature = "plugins")]
             Inbound::PluginSaved {
                 plugin,
                 call,

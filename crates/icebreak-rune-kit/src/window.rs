@@ -299,5 +299,9 @@ impl Window {
                 .map(|(calls, ask)| CallWatch::new(calls, ask));
             self.pump.follow_events(&runtime, events, watch);
         }
+        #[cfg(feature = "plugins")]
+        if let Some(events) = self.client.take_plugin_events() {
+            self.pump.follow_plugins(&runtime, events);
+        }
     }
 }

@@ -9,9 +9,10 @@ A plugin with no matching linked account shows as unavailable. Linking an
 account makes it available without changing its enabled switch. Plugins
 without a network list show **All networks**.
 
-The plugin system opens itself: a session starting opens it, and so does any
-request from the page, so installing a plugin with nothing running installs it
-rather than answering that the system isn't there. A run started with
+The plugin system opens itself: a session starting opens it when a plugin is
+kept, on or off, or a development folder is named, and otherwise the first
+request from the page does, so installing a plugin with nothing running installs
+it rather than answering that the system isn't there. A run started with
 `--no-plugins` opens nothing, and the page says so when asked to install or
 load something; `--preview` opens nothing either, since it draws sample
 conversations and the plugins a person installed aren't part of them.
