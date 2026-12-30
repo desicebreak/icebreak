@@ -9,6 +9,7 @@ use icebreak_protocol::runtime::BackgroundRuntime;
 use rune::{App, Env, Key, KeyEvent, Mods, Runtime};
 
 mod animate_kinds;
+mod app_cards;
 mod apply;
 mod arrange;
 mod banners;

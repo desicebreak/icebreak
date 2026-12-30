@@ -14,7 +14,7 @@ use icebreak_text::{
     discord_markdown::{self, Options},
     links, matrix_markdown,
     mention::{self, Mentioned},
-    rich::RichText,
+    rich::{Mark, Marked, RichText},
     spoiler,
 };
 use rune::{Color, El, memo};
@@ -168,6 +168,12 @@ fn emoji_stamp(w: &Window, emoji: &[CustomEmoji]) -> u64 {
 /// A piece of Discord's text outside a message, such as an embed's field or
 /// a profile's bio.
 pub fn field(w: &Window, key: String, value: &str) -> El {
+    field_with(w, key, value, &[])
+}
+
+/// [`field`], with the custom `emoji` written in it as `:name:` drawn: the
+/// text of an app's card, whose message says which they are.
+pub fn field_with(w: &Window, key: String, value: &str, emoji: &[CustomEmoji]) -> El {
     let extras = extras(w);
     memo(
         key.as_str(),
@@ -177,11 +183,13 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             revealed_stamp(w, &key, value, Markup::ChatMarkdown),
             crate::code::stamp(w, value),
             w.look.stamp(),
+            emoji_stamp(w, emoji),
         ),
         || {
+            let marks = emoji_marks(value, emoji);
             let rich = discord_markdown::parse(
                 value,
-                &[],
+                &marks,
                 Options {
                     spoilers: true,
                     tags: false,
@@ -191,9 +199,9 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             let ctx = Ctx {
                 item: &key,
                 src: value,
-                marks: &[],
+                marks: &marks,
                 mentions: &[],
-                emoji: &[],
+                emoji,
                 ink: w.look.text,
                 extras,
                 edited: false,
@@ -201,6 +209,31 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             draw(w, &ctx, &rich)
         },
     )
+}
+
+/// Where `text` says one of `emoji` by its `:name:`.
+fn emoji_marks(text: &str, emoji: &[CustomEmoji]) -> Vec<Mark> {
+    let mut marks = Vec::new();
+    let mut from = 0;
+    while !emoji.is_empty()
+        && let Some(at) = text[from..].find(':').map(|at| from + at)
+    {
+        let named = emoji.iter().position(|emoji| {
+            emoji.text.len() > 2
+                && emoji.text.starts_with(':')
+                && text[at..].starts_with(&emoji.text)
+        });
+        let len = named.map_or(1, |which| emoji[which].text.len());
+        if let Some(which) = named {
+            marks.push(Mark {
+                at: at as u32,
+                len: len as u32,
+                what: Marked::Emoji(which as u32),
+            });
+        }
+        from = at + len;
+    }
+    marks
 }
 
 /// A message's text in a list outside its conversation, under the list's own

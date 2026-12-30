@@ -1,6 +1,6 @@
 // Messages with components.
 import { GENERAL } from "../base/config.ts";
-import type { User } from "../base/users.ts";
+import { users, type User } from "../base/users.ts";
 import { snowflake } from "../base/ids.ts";
 import { png } from "../base/images.ts";
 import { addFile, wireAttachment, type File } from "../chat/files.ts";
@@ -136,4 +136,43 @@ export function postComponents(origin: string): string {
   });
   dispatch("MESSAGE_CREATE", dispatched(report, origin));
   return notice.id;
+}
+
+/**
+ * Status Bot shows a post from another site in `from`, as link bots do: text in
+ * Markdown with custom emoji, a picture, a small line under a divider and
+ * buttons with emoji. Carol forwards it to `to`. Answers with the forward's id.
+ */
+export function postForwardedCard(origin: string, from: string, to: string): string {
+  const now = Date.now();
+  const draw = (w: number, h: number) => png(w, h, (x, y) => [70 + 90 * x / w, 90, 160 + 80 * y / h, 255].map(Math.round));
+  const picture = addFile({
+    id: snowflake(now, 1), channel: from, filename: "chart.png", contentType: "image/png",
+    data: draw(640, 360), width: 640, height: 360, draw,
+  });
+  const vote = (id: number, name: string, emoji: string, count: string) => (
+    { type: 2, id, style: 2, label: count, custom_id: name, emoji: { name, id: emoji } }
+  );
+  const card = post(from, statusBot, "", now - 26 * 3600 * 1000, {
+    files: [picture],
+    flags: IS_COMPONENTS_V2,
+    components: (origin) => [
+      { type: 10, id: 1, content: "**Weather Desk <:verified:1400000000000000901> ([@weatherdesk](https://example.com/weatherdesk))**\nStorm season starts early 🌩️\n\n📖 https://example.com/storms" },
+      { type: 12, id: 2, items: [{ media: unfurled(picture, origin) }] },
+      { type: 14, id: 3, divider: true, spacing: 1 },
+      { type: 10, id: 4, content: "💬 18  🔁 38  ❤️ 429\n-# <:site:1400000000000000902> • 18 hours ago • [Link](https://example.com/post/1)" },
+      {
+        type: 1, id: 5,
+        components: [
+          vote(6, "upvote", "1400000000000000903", "3"),
+          vote(7, "downvote", "1400000000000000904", "0"),
+          { type: 2, id: 8, style: 4, label: "Report", custom_id: "report" },
+        ],
+      },
+    ],
+  });
+  dispatch("MESSAGE_CREATE", dispatched(card, origin));
+  const forward = post(to, users.carol, "", now, { forward: card.id });
+  dispatch("MESSAGE_CREATE", dispatched(forward, origin));
+  return forward.id;
 }
