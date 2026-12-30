@@ -438,7 +438,8 @@ scripts/ui-session stop
 and runs a copy of it: on the preview, or with `--discord` against the fake
 Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
-the session's bus; see [the tray](tray.md#testing).
+the session's bus; see [the tray](tray.md#testing). `start --plugins` also
+builds the plugins' helper, without which none runs.
 
 `start --matrix` signs in to the local Matrix stack
 (`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's

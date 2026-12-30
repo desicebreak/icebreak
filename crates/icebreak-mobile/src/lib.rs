@@ -92,6 +92,7 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
             default_theme: false,
             theme_dev: None,
             build: Build {
+                version: build.version().to_owned(),
                 headline: build.headline(),
                 channel: build.channel().label(),
                 details: build.details(),
