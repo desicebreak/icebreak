@@ -18,6 +18,8 @@ use crate::noise::{BLOCK, Denoiser, PAIR, Sent};
 
 mod chain;
 mod gate;
+#[cfg(all(test, feature = "discord"))]
+mod measure;
 mod pace;
 
 pub use chain::Chain;
@@ -80,9 +82,12 @@ impl Processing {
     }
 
     /// Cancels the echo in 10 ms of mono microphone, in place, as it's
-    /// read, between what the speakers played before and after it.
+    /// read, between what the speakers played before and after it. Where the
+    /// phone cancels it, there's none left to.
     pub fn hear(&mut self, block: &mut [i16]) {
-        self.echo.capture(block);
+        if !crate::audio_io::phone_cleans() {
+            self.echo.capture(block);
+        }
     }
 
     /// Processes two blocks of mono microphone that [`Self::hear`] took, in

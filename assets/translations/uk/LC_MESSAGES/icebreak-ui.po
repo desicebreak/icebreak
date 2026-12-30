@@ -4303,6 +4303,10 @@ msgstr "Яку частину шуму видаляє"
 msgid "How much of your desktop shows through the window's background."
 msgstr "Яка частина вашого стола відображається через фон вікна"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "How well it works depends on the phone: some cut off quiet words. Noise suppression has no effect while this is on."
+msgstr ""
+
 #: crates/icebreak-rune-server-admin/src/server_settings/ownership.rs
 msgid "I acknowledge that by transferring ownership of this server to {}, it officially belongs to them."
 msgstr "Я підтверджую, що передаю власність цього сервера {}, він офіційно належить їм."
@@ -5078,6 +5082,10 @@ msgstr "Дозволити темі використовувати профіл�
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Let Windows process your microphone"
 msgstr "Дозволити Windows обробляти ваш мікрофон"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Let your phone process your microphone"
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Let's check"
@@ -11324,6 +11332,10 @@ msgstr "ваш менеджер пакунків"
 #: crates/icebreak-rune-composer/src/picker/gifs.rs
 msgid "Your perfect GIF is in another castle. Try the suggested keywords below!"
 msgstr "Твій ідеальний GIF знаходиться в іншому замку. Спробуй використати запропоновані нижче ключові слова!"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Your phone removes echo and noise in place of Icebreak."
+msgstr ""
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"

@@ -70,7 +70,11 @@ pub fn set(suppressor: Suppressor) {
     SUPPRESSOR.store(suppressor as u8, Ordering::Relaxed);
 }
 
+/// The suppressor calls use now: none while the phone takes the noise out.
 pub fn chosen() -> Suppressor {
+    if crate::audio_io::phone_cleans() {
+        return Suppressor::Off;
+    }
     match SUPPRESSOR.load(Ordering::Relaxed) {
         1 => Suppressor::RNNoise,
         2 => Suppressor::Off,

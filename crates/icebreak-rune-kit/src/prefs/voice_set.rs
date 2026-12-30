@@ -42,7 +42,7 @@ impl Prefs {
 
     pub fn set_windows_effects(&mut self, on: bool) {
         self.voice.windows_microphone_effects = on;
-        icebreak_audio::audio_io::set_windows_effects(on);
+        icebreak_audio::audio_io::set_system_effects(on);
         self.set_bool("windows_microphone_effects", on);
     }
 

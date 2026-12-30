@@ -5,8 +5,15 @@
 //!
 //! The linker sends this library's `AAudioStreamBuilder_openStream` here
 //! (`build.rs`, `--wrap`), and a stream opened during a call gets the voice
-//! usage and microphone preset first. Those came with Android 9, so they're
-//! looked up as they're needed; on Android 8 streams open as they are.
+//! usage first. That came with Android 9, so it's looked up as it's needed;
+//! on Android 8 streams open as they are.
+//!
+//! The usage is for what plays, and the speakers' stream, open for the whole
+//! call, is enough to keep the mode. The microphone keeps AAudio's own
+//! preset, voice recognition, unless the voice settings have the phone cancel
+//! echo and noise in place of Icebreak: that's what the voice communication
+//! one does, and in a quiet room a Galaxy S25+ then gives pure silence broken
+//! up by moments of sound.
 
 use std::{
     ffi::{CStr, c_void},
@@ -19,7 +26,7 @@ static IN_CALL: AtomicBool = AtomicBool::new(false);
 const USAGE: i32 = 2;
 /// `AAUDIO_CONTENT_TYPE_SPEECH`.
 const CONTENT: i32 = 1;
-/// `AAUDIO_INPUT_PRESET_VOICE_COMMUNICATION`, the platform's echo cancelling.
+/// `AAUDIO_INPUT_PRESET_VOICE_COMMUNICATION`, the phone's own processing.
 const PRESET: i32 = 7;
 
 type Set = unsafe extern "C" fn(*mut c_void, i32);
@@ -55,16 +62,17 @@ pub unsafe extern "C" fn __wrap_AAudioStreamBuilder_openStream(
     builder: *mut c_void,
     stream: *mut *mut c_void,
 ) -> i32 {
-    if IN_CALL.load(Ordering::Acquire) {
-        for (name, value) in [
-            (c"AAudioStreamBuilder_setUsage", USAGE),
-            (c"AAudioStreamBuilder_setContentType", CONTENT),
-            (c"AAudioStreamBuilder_setInputPreset", PRESET),
-        ] {
-            if let Some(set) = setter(name) {
-                // SAFETY: the caller's builder, not yet opened.
-                unsafe { set(builder, value) };
-            }
+    let call = IN_CALL.load(Ordering::Acquire);
+    // Out of a call too, so the mic test sounds as a call does.
+    let phone_cleans = icebreak_audio::audio_io::phone_cleans();
+    for (wanted, name, value) in [
+        (call, c"AAudioStreamBuilder_setUsage", USAGE),
+        (call, c"AAudioStreamBuilder_setContentType", CONTENT),
+        (phone_cleans, c"AAudioStreamBuilder_setInputPreset", PRESET),
+    ] {
+        if wanted && let Some(set) = setter(name) {
+            // SAFETY: the caller's builder, not yet opened.
+            unsafe { set(builder, value) };
         }
     }
     // SAFETY: the caller's own arguments.
