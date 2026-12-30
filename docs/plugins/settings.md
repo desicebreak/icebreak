@@ -66,8 +66,10 @@ It has four tabs at the top:
   Restart, Update and Roll back, its recent log lines, its devtools while they
   are on ([below](#devtools)), and Uninstall, which asks whether to delete its
   data too. Below the rows, the memory the plugins use while the helper runs.
-- **Add from URL**: a git repository's address and *Find plugin*. Progress and
-  errors are said plainly, as *That repository has no icebreak-plugin.toml.*
+- **Add from URL**: a git repository's address and *Find plugin*, at the top of
+  the page. Progress and errors are said plainly under it, as *That repository
+  has no icebreak-plugin.toml.*, one that couldn't be reached with the reason
+  its connection gave.
 - **Advanced**: local plugin installation, development folders, the memory
   budget and idle eviction, and **Skip the review for plugins that ask for
   nothing risky** (off; `plugin_skip_review`): a marketplace plugin that asks

@@ -125,6 +125,15 @@ impl Snapshot {
     }
 }
 
+/// What `error` came from, in brackets: the network or the certificate that a
+/// failed handshake doesn't name.
+fn cause(error: &dyn std::error::Error) -> String {
+    std::iter::successors(error.source(), |error| error.source())
+        .last()
+        .map(|cause| format!(" ({cause})"))
+        .unwrap_or_default()
+}
+
 /// Splits a path into the parts a tree can be looked up by, refusing any that
 /// would read outside the plugin's folder.
 fn checked_parts(path: &Path, shown: &str) -> anyhow::Result<Vec<String>> {
@@ -269,8 +278,9 @@ fn clone(source: &Source, destination: &Path) -> anyhow::Result<()> {
     }
     if let Err(error) = outcome {
         bail!(
-            "`{}` couldn't be fetched: {error}{}",
+            "`{}` couldn't be fetched: {error}{}{}",
             source.repo,
+            cause(&error),
             file_scheme_hint(source)
         );
     }

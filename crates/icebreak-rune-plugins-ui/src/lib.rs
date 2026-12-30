@@ -14,6 +14,8 @@ pub mod look;
 #[cfg(feature = "plugins")]
 pub mod overlay;
 #[cfg(feature = "plugins")]
+mod review;
+#[cfg(feature = "plugins")]
 pub mod row_drag;
 #[cfg(feature = "plugins")]
 pub mod safe_mode;
@@ -187,6 +189,9 @@ impl WindowPlugins for Window {
         if slots::dismiss_dialog(self) {
             return true;
         }
+        if safe_mode::active_dialog(self).is_none() && review::dismiss(self) {
+            return true;
+        }
         let state = self.client.state();
         if let Some(ask) = &state.plugin_sign_in {
             let plugin = ask.plugin.clone();
@@ -234,6 +239,9 @@ impl WindowPlugins for Window {
         }
         if let Some(slot_dialog) = slots::dialog(self) {
             root = root.child(slot_dialog);
+        }
+        if let Some(dialog) = review::dialog(self) {
+            root = root.child(dialog);
         }
         if let Some(dialog) = safe_mode::active_dialog(self) {
             root = root.child(dialog);

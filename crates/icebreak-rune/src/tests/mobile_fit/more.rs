@@ -254,5 +254,32 @@ fn safe_modes_questions_fit_and_close() {
             controls: &["plugin-sign-in/input", "plugin-sign-in/submit"],
             close: Close::Key("plugin-sign-in/cancel"),
         },
+        Case {
+            name: "A plugin's review",
+            card: "plugin-review",
+            open: |runtime| {
+                use icebreak_plugins_ui::page::{Find, Review, View};
+                runtime
+                    .state
+                    .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
+                let _ = runtime.state.client.take_plugin_page_dirty();
+                runtime.state.plugins_ui.page = Some(View {
+                    find: Find::Review(Box::new(Review {
+                        name: "A Plugin With A Rather Long Name".into(),
+                        version: "10.20.30".into(),
+                        description: "What it is, in a sentence or two. ".repeat(6),
+                        source: format!("https://example.org/{}", "long".repeat(30)),
+                        commit: "051b765b".into(),
+                        capabilities: vec!["messages.read".into(), "messages.send".into()],
+                        network: vec!["a-rather-long-host-name.api.example.com".into()],
+                        powerful: vec!["Run a program on this computer.".into()],
+                        ..Review::default()
+                    })),
+                    ..View::default()
+                });
+            },
+            controls: &["plugin-review/understood", "plugin-review/install"],
+            close: Close::Key("plugin-review/cancel"),
+        },
     ]);
 }
