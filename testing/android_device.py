@@ -474,14 +474,14 @@ class Device:
         return (element['rect'][1] + element['rect'][3]) * SCALE
 
     def scroll_to(self, what, match, seconds=60, above=.66):
-        """Swipes up until the element is wholly in the screen's upper `above`, and taps nothing."""
+        """Swipes up until the element rests wholly in the screen's upper `above`, and taps nothing."""
         def shown():
             element = self.find(match)
             if element and element['rect'] and self.bottom(element) < HEIGHT * above:
-                return element
-            # Refused where the software GPU stalls for seconds; the next round swipes again.
+                time.sleep(.3)  # A list glides on after a swipe, and a tap would miss.
+                return element if (self.find(match) or {}).get('rect') == element['rect'] else None
             self.shell('input', 'swipe', str(WIDTH // 2), str(HEIGHT * 3 // 5), str(WIDTH // 2),
-                       str(HEIGHT // 5), '400', check=False)
+                       str(HEIGHT // 5), '400', check=False)  # Refused while the software GPU stalls.
 
         return until(what, shown, seconds, 1.5)
 
