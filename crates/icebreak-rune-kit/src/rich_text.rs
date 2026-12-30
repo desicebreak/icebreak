@@ -16,10 +16,10 @@ use rune::{
     Color, El, InlineAlign, InlineBox, Link, Span, TextHelp, TextStyle, col, el, rich, row, text,
 };
 
-use crate::{look::rgb, pictures, window::Window};
+use crate::{jumbo, look::rgb, pictures, window::Window};
 
 /// What a message draws its pieces from besides its rich text.
-pub(super) struct Ctx<'a> {
+pub(crate) struct Ctx<'a> {
     /// The message's id: spoilers are revealed per message.
     pub item: &'a str,
     /// The text the rich text was parsed from, which its marks point into.
@@ -32,11 +32,13 @@ pub(super) struct Ctx<'a> {
     pub extras: bool,
     /// Its last line ends with "(edited)".
     pub edited: bool,
+    /// A message of emoji alone draws them large.
+    pub jumbo: bool,
 }
 
 /// All of `rich`'s blocks, one under another.
 pub(super) fn draw(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>) -> El {
-    let jumbo = jumbo(rich, ctx);
+    let jumbo = jumbo::alone(rich, ctx);
     let words = blocks(w, ctx, rich, jumbo);
     let last = rich.blocks.last();
     if !ctx.edited || last.is_some_and(|block| ends_edited(ctx, rich, block, jumbo)) {
@@ -99,31 +101,6 @@ fn quoted_el(w: &Window, quoted: El) -> El {
         .gap(10.0)
         .child(el().w(3.0).self_stretch().fill(w.look.faint).radius(1.5))
         .child(quoted.shrink().min_w(0.0))
-}
-
-/// Whether the message is emoji alone, which are drawn large.
-fn jumbo(rich: &RichText<'_>, ctx: &Ctx<'_>) -> bool {
-    let mut any = false;
-    for block in &rich.blocks {
-        if !matches!(block.kind, Kind::Paragraph) {
-            return false;
-        }
-        for inline in &block.inlines {
-            match inline.item {
-                Item::Mark(mark) => {
-                    if !matches!(ctx.marks.get(mark as usize), Some(m) if matches!(m.what, Marked::Emoji(_)))
-                    {
-                        return false;
-                    }
-                    any = true;
-                }
-                Item::Text(text) if text.trim().is_empty() => {}
-                Item::Break => {}
-                _ => return false,
-            }
-        }
-    }
-    any
 }
 
 fn block_el(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, jumbo: bool) -> El {
@@ -213,7 +190,7 @@ pub(super) fn line(
     ink: Color,
     jumbo: bool,
 ) -> El {
-    let mut line = Line::new(w, ctx, rich, ink, jumbo);
+    let mut line = Line::new(w, ctx, rich, ink, font, jumbo);
     for inline in inlines {
         line.add(inline);
     }
@@ -225,12 +202,15 @@ struct Line<'a> {
     ctx: &'a Ctx<'a>,
     rich: &'a RichText<'a>,
     ink: Color,
-    side: f32,
+    font: TextStyle,
+    jumbo: bool,
     text: String,
     spans: Vec<Span>,
     strikes: Vec<(usize, usize, Option<Color>)>,
     links: Vec<Link>,
     boxes: Vec<(usize, InlineBox, El)>,
+    /// The Unicode emoji among the words, and how far under the line each is.
+    lowered: Vec<(std::ops::Range<usize>, f32)>,
     /// The host a web link leads to, over the link.
     helps: Vec<TextHelp>,
     /// The spoiler whose placeholder was written last, while its text is hidden.
@@ -243,6 +223,7 @@ impl<'a> Line<'a> {
         ctx: &'a Ctx<'a>,
         rich: &'a RichText<'a>,
         ink: Color,
+        font: TextStyle,
         jumbo: bool,
     ) -> Self {
         Self {
@@ -250,12 +231,14 @@ impl<'a> Line<'a> {
             ctx,
             rich,
             ink,
-            side: if jumbo { 48.0 } else { 20.0 },
+            font,
+            jumbo,
             text: String::new(),
             spans: Vec::new(),
             strikes: Vec::new(),
             links: Vec::new(),
             boxes: Vec::new(),
+            lowered: Vec::new(),
             helps: Vec::new(),
             hidden: 0,
         }
@@ -263,9 +246,11 @@ impl<'a> Line<'a> {
 
     fn add(&mut self, inline: &Inline<'_>) {
         let look = &self.w.look;
-        let start = self.text.len();
+        let mut start = self.text.len();
         let mut span = Span::new(start, start);
         let mut link: Option<String> = None;
+        // The Unicode emoji in its words, drawn as large as a custom one.
+        let mut emoji = Vec::new();
         let number = inline.style.spoiler;
         if number != 0 {
             let id = spoiler::link(self.ctx.item, usize::from(number) - 1);
@@ -289,12 +274,13 @@ impl<'a> Line<'a> {
         match &inline.item {
             Item::Text(words) => {
                 self.text.push_str(words);
-                // One in a link goes where the link does.
-                if inline.link.is_none() {
-                    for at in icebreak_model::emoji::found(words) {
-                        let id = unicode_link(&words[at.clone()]);
-                        self.links
-                            .push(Link::new(start + at.start..start + at.end, id));
+                emoji = icebreak_model::emoji::found(words);
+                for at in &mut emoji {
+                    let id = unicode_link(&words[at.clone()]);
+                    *at = start + at.start..start + at.end;
+                    // One in a link goes where the link does.
+                    if inline.link.is_none() {
+                        self.links.push(Link::new(at.clone(), id));
                     }
                 }
             }
@@ -345,7 +331,7 @@ impl<'a> Line<'a> {
                         });
                         match picture {
                             Some((emoji, img)) => {
-                                let side = self.side;
+                                let side = jumbo::side(self.w.look.size, self.jumbo);
                                 let slot =
                                     InlineBox::new(side, side).align(InlineAlign::TextCenter);
                                 // Emoji side by side are at one place in the text.
@@ -426,8 +412,23 @@ impl<'a> Line<'a> {
                 _ => self.links.push(Link::new(start..end, id)),
             }
         }
-        if end > start && span != Span::new(start, end) {
-            self.spans.push(span);
+        if !self.jumbo {
+            for at in emoji {
+                self.style(&span, start..at.start);
+                self.spans.push(jumbo::inline(&span, at.clone(), self.font));
+                start = at.end;
+                self.lowered.push((at, jumbo::lowered(self.font)));
+            }
+        }
+        self.style(&span, start..end);
+    }
+
+    /// `span`'s look over `range`, if it has one.
+    fn style(&mut self, span: &Span, range: std::ops::Range<usize>) {
+        let mut part = span.clone();
+        (part.start, part.end) = (range.start as u32, range.end as u32);
+        if !range.is_empty() && part != Span::new(range.start, range.end) {
+            self.spans.push(part);
         }
     }
 
@@ -456,6 +457,9 @@ impl<'a> Line<'a> {
         if !self.strikes.is_empty() {
             words = words.strikes(self.strikes);
         }
+        if !self.lowered.is_empty() {
+            words = words.span_baseline_offsets(self.lowered);
+        }
         for (at, slot, child) in self.boxes {
             words = words.inline(at, slot, child);
         }
@@ -474,10 +478,14 @@ impl<'a> Line<'a> {
 
 /// A paragraph: its text in one element, or apart around each formula.
 fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, jumbo: bool) -> El {
-    let font = w.look.size.body();
+    let font = if jumbo {
+        jumbo::font(w.look.size)
+    } else {
+        w.look.size.body()
+    };
     let inlines = &block.inlines;
     if ends_edited(ctx, rich, block, jumbo) {
-        let mut line = Line::new(w, ctx, rich, ctx.ink, false);
+        let mut line = Line::new(w, ctx, rich, ctx.ink, font, false);
         for inline in inlines {
             line.add(inline);
         }
@@ -499,7 +507,7 @@ fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, 
         } else if first.is_none() && last.is_none() {
             stack.child(line(w, ctx, rich, part, font, ctx.ink, false))
         } else {
-            let mut l = Line::new(w, ctx, rich, ctx.ink, false);
+            let mut l = Line::new(w, ctx, rich, ctx.ink, font, false);
             let last_idx = part.len() - 1;
             for (i, inline) in part.iter().enumerate() {
                 if i == 0
