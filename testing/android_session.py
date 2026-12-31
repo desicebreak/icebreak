@@ -86,21 +86,21 @@ def video(element, part):
 
 
 def play_video(device):
-    """The clip Bob posts: its poster in the column, then playing with its
-    time going on, then full screen and back. The screenshots don't show the
-    picture: the emulator's Vulkan can't import a decoder's buffers."""
+    """The clip Bob posts: its poster in the column, then playing, then full
+    screen, whose controls have room for its time, and back. The screenshots
+    don't show the picture: the emulator's Vulkan can't import a decoder's
+    buffers."""
     request = urllib.request.Request(f'{device.fake_url}/_control/clip', method='POST')
     urllib.request.urlopen(request, timeout=10).close()
     play = device.wait('the play button of a video', lambda element: video(element, 'video/play'))
     device.shot('video-posters', settle=3)
     device.tap(play)
     device.wait('the video playing', lambda element: video(element, 'video/picture'))
-    until('its time passing 0:02 of 0:06', lambda: device.find(
-        lambda element: element.get('text') in ('0:02 / 0:06', '0:03 / 0:06', '0:04 / 0:06')), 60, .5)
-    device.shot('video-playing', settle=0)
     device.tap(device.wait('the full screen button', lambda element: video(element, 'media/fullscreen')))
     device.wait('the video in full screen', 'media/fullscreen-overlay')
-    device.shot('video-full-screen', settle=2)
+    until('its time passing 0:02 of 0:06', lambda: device.find(
+        lambda element: element.get('text') in ('0:02 / 0:06', '0:03 / 0:06', '0:04 / 0:06', '0:05 / 0:06')), 60, .5)
+    device.shot('video-full-screen', settle=0)
     device.tap(device.wait('the way out of full screen', 'media/fullscreen-close'))
     device.gone('full screen closing', 'media/fullscreen-overlay')
 
