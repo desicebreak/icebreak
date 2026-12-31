@@ -122,7 +122,8 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   moment. Otherwise the messages around it load in place of the timeline,
   as a window of older messages: Discord's 50 around it, Matrix's 30 around
   it through the SDK's event-focused timeline (`/context`). A floating pill
-  over its end says "You're viewing older messages" with "Jump to present", and
+  over its end, as wide as its words, says "You're viewing older messages" with
+  "Jump to present", and
   scrolling near its end loads newer pages, with "Loading newer messages..."
   under the last one, as scrolling up loads earlier ones. New messages don't
   go in the window, and the conversation stays unread. Jump to present,
@@ -181,9 +182,9 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 - Clicking a mention, a link to a Matrix user, opens their profile card.
 - Emoji in message text are drawn in the emoji font (Twemoji; `fonts.rs`). A custom emoji is a
   picture in the text's line: its run keeps the picture's room, so the text
-  wraps and selects round it, and the picture is drawn there. A picture is
-  drawn 22px in the message text and 48px in the large text a message of
-  emoji alone shows. A `:name:` of a Unicode emoji typed out and sent without
+  wraps and selects round it, and the picture is drawn there. Either kind is
+  drawn 22px in the message text and 48px in a message of up to 30 emoji
+  alone, and grows with the text's size (`jumbo.rs`). A `:name:` of a Unicode emoji typed out and sent without
   taking its completion goes out as the emoji. A link is underlined only while
   the pointer is
   on it, as in Discord's client. An emoji is a link, but one whose text is the

@@ -4,6 +4,7 @@
   scripts/ui-session start [--discord [--fake-args '--servers 3 --dms 50']]
                            [--matrix [rust-webrtc|libwebrtc]]
                            [--size 1120x760] [--renderer software|gpu] [--tray]
+                           [--plugins]
                            [--cursor [SIZE]] [--desktop] [--profile fast|measure]
                            [--refresh 60]
                            [--bin PATH | --no-build]
@@ -30,6 +31,8 @@ measurements of memory and CPU are taken with. relaunch keeps the profile.
 The display is the window's size, so coordinates are window coordinates (but see --desktop).
 --tray also runs testing/tray_host.rs, a stand-in tray on the session's bus,
 which Icebreak's tray icon registers with; without it there is no tray.
+--plugins also builds the plugins' helper and puts it beside the copy that runs;
+without it, or with --no-build and none from before, no plugin runs.
 --desktop runs Weston's desktop shell instead of its kiosk shell, which makes the
 window full screen: the window can then be moved, resized and maximized, as for
 Icebreak's own title bar on Linux. The display is then 240x160 larger than --size,
@@ -139,6 +142,17 @@ def tail(path, lines=20):
 MATRIX_FEATURES = {'rust-webrtc': 'icebreak/matrix', 'libwebrtc': 'icebreak/matrix-libwebrtc'}
 
 
+def build_helper(profile):
+    # Alone, so Icebreak's own build keeps the features of a plain one.
+    command = ['nix', 'develop', 'path:./nix', '--command', 'cargo', 'build', '--locked', '--profile', profile,
+               '-p', 'icebreak-plugin-host', '--bin', 'icebreak-plugins']
+    print('Building:', shlex.join(command[4:]), flush=True)
+    subprocess.run(command, cwd=ROOT, check=True)
+    copy = STATE / 'icebreak-plugins.new'
+    shutil.copy2(ROOT / f'target/{profile}/icebreak-plugins', copy)
+    os.replace(copy, STATE / 'icebreak-plugins')
+
+
 def build(profile, icebreak=True, tray=False, record=False, matrix=None):
     # The hosts are a package of their own (testing/hosts), so this builds
     # the same icebreak as a plain cargo build and scripts/check do.
@@ -232,7 +246,8 @@ def start(args):
         width, height = width + 240, height + 160
     if STATE.exists():
         for entry in STATE.iterdir():
-            if entry.name not in ('icebreak', 'tray-host', 'record-host', 'build.log', 'videos'):
+            if entry.name not in ('icebreak', 'icebreak-plugins', 'tray-host', 'record-host', 'build.log',
+                                  'videos'):
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
     STATE.mkdir(parents=True, exist_ok=True)
     if args.bin:
@@ -244,6 +259,8 @@ def start(args):
         record = not (args.no_build and (STATE / 'record-host').exists())
         if tray or record:
             build(args.profile, icebreak=False, tray=tray, record=record)
+    if args.plugins and not (args.no_build and (STATE / 'icebreak-plugins').exists()):
+        build_helper(args.profile)
     if not (STATE / 'icebreak').exists():
         raise SystemExit('No Icebreak binary yet; start without --no-build.')
     icebreak_args = args.icebreak_args[1:] if args.icebreak_args[:1] == ['--'] else args.icebreak_args
@@ -320,6 +337,7 @@ starting.add_argument('--renderer', choices=['software', 'gpu'], default='softwa
 starting.add_argument('--profile', choices=['fast', 'measure'], default='fast',
                       help='Cargo profile to build with; measure is the one measurements use')
 starting.add_argument('--tray', action='store_true', help='run a stand-in tray on the private bus')
+starting.add_argument('--plugins', action='store_true', help="run plugins: build their helper and put it beside Icebreak")
 starting.add_argument('--desktop', action='store_true', help="Weston's desktop shell rather than kiosk: the window isn't full screen")
 starting.add_argument('--refresh', type=refresh_rate, default=60.0, metavar='HZ',
                       help="the display's refresh rate, 60 unless given; see above")

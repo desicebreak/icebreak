@@ -5,7 +5,7 @@
 //! endpoint it would open now, and moves there if not, so it goes back to
 //! the chosen device once that returns, and follows the default on Windows,
 //! whose streams stay where they opened. A microphone opens again too once
-//! [`super::set_windows_effects`] changes. While no device opens at all, the
+//! [`super::set_system_effects`] changes. While no device opens at all, the
 //! stream keeps time with silence.
 
 use std::{
@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::Result;
 
-use super::{Input, Output, Sample, windows_effects};
+use super::{Input, Output, Sample, system_effects};
 
 /// How often a stream sees whether it's on the endpoint it should be.
 const LOOK: Duration = Duration::from_secs(2);
@@ -206,7 +206,7 @@ impl<T> Lasting<T> {
             endpoint,
             should,
         )?;
-        let effects = !output && windows_effects();
+        let effects = !output && system_effects();
         let watcher = Watcher::start(owned_device.clone(), output, endpoint, on.clone());
         Ok(Self {
             device: owned_device,
@@ -309,7 +309,7 @@ impl<T> Lasting<T> {
     /// Whether the stream should be open with Windows' effects: only a
     /// microphone has a choice.
     fn effects_wanted(&self) -> bool {
-        !self.output && windows_effects()
+        !self.output && system_effects()
     }
 
     /// The stream failed: it opens again at the next use.
@@ -542,7 +542,7 @@ mod tests {
     }
 
     #[test]
-    fn a_microphone_opens_again_as_windows_effects_change() {
+    fn a_microphone_opens_again_as_system_effects_change() {
         static OPENED: Mutex<u32> = Mutex::new(0);
         let open = |_: Option<&str>| {
             *OPENED.lock().unwrap() += 1;
@@ -554,10 +554,10 @@ mod tests {
         look_now(&mut microphone);
         look_now(&mut speakers);
         assert_eq!(*OPENED.lock().unwrap(), 2, "nothing changed");
-        super::super::set_windows_effects(true);
+        super::super::set_system_effects(true);
         look_now(&mut microphone);
         look_now(&mut speakers);
-        super::super::set_windows_effects(false);
+        super::super::set_system_effects(false);
         assert_eq!(*OPENED.lock().unwrap(), 3, "only the microphone");
         assert!(microphone.effects);
     }

@@ -45,6 +45,7 @@ pub fn run(
             build: {
                 let build = build_info::current();
                 icebreak_rune::Build {
+                    version: build.version().to_owned(),
                     headline: build.headline(),
                     channel: build.channel().label(),
                     details: build.details(),

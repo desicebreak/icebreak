@@ -32,6 +32,7 @@ pub mod idle;
 pub mod incoming;
 pub mod info_cards;
 pub mod ink;
+pub(crate) mod jumbo;
 pub mod layer;
 pub mod leave_ask;
 pub mod link_tip;

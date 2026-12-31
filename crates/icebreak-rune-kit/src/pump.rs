@@ -85,6 +85,9 @@ pub enum Inbound {
     Keybind(u64, crate::ui::keybinds::Told),
     /// A command line from `ICEBREAK_UI_TEST_CONTROL` on the isolated test display.
     Control(String),
+    /// The plugin system's notices, whichever backend runs.
+    #[cfg(feature = "plugins")]
+    PluginEvents(Vec<Event>),
     #[cfg(feature = "plugins")]
     PluginSaved {
         plugin: icebreak_plugin_api::PluginId,
@@ -115,6 +118,9 @@ pub struct Pump {
     generation: u64,
     /// The tasks receiving, which stop when dropped.
     backend: Option<BackgroundTask<()>>,
+    /// The plugin system's notices, followed from when it first opens.
+    #[cfg(feature = "plugins")]
+    plugins: Option<BackgroundTask<()>>,
     /// Device enumeration task, kept alive until delivered.
     devices: Option<BackgroundTask<()>>,
     /// Test control file watcher (`scripts/ui-session`), when enabled.
@@ -133,6 +139,8 @@ impl Default for Pump {
             receiver,
             generation: 0,
             backend: None,
+            #[cfg(feature = "plugins")]
+            plugins: None,
             devices: None,
             control: None,
             previews: std::collections::HashMap::new(),
@@ -215,6 +223,34 @@ impl Pump {
                 }
             }
             if sender.send((generation, Inbound::Stopped)).is_ok() {
+                waker();
+                if let Some(quiet) = &quiet {
+                    quiet();
+                }
+            }
+        }));
+    }
+
+    /// Follows the plugin system's notices, for as long as the window lives.
+    #[cfg(feature = "plugins")]
+    pub fn follow_plugins(
+        &mut self,
+        runtime: &BackgroundRuntime,
+        mut events: UnboundedReceiver<Event>,
+    ) {
+        let Some(waker) = self.waker.clone() else {
+            return;
+        };
+        let sender = self.sender.clone();
+        let quiet = self.quiet.clone();
+        self.plugins = Some(runtime.spawn(async move {
+            loop {
+                let mut batch = Vec::new();
+                if events.recv_many(&mut batch, BATCH).await == 0
+                    || sender.send((0, Inbound::PluginEvents(batch))).is_err()
+                {
+                    return;
+                }
                 waker();
                 if let Some(quiet) = &quiet {
                     quiet();
@@ -330,7 +366,8 @@ impl Pump {
                     return Some(inbound);
                 }
                 #[cfg(feature = "plugins")]
-                Inbound::PluginSaved { .. }
+                Inbound::PluginEvents(_)
+                | Inbound::PluginSaved { .. }
                 | Inbound::PluginOpened { .. }
                 | Inbound::PluginFile(_) => {
                     return Some(inbound);

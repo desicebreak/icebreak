@@ -412,3 +412,26 @@ fn remaining_plugin_slots_render() {
         assert!(runtime.find("pt/com.example.more/Message/0/0/0").is_some());
     }
 }
+
+#[test]
+fn asking_settings_for_a_plugin_opens_the_plugin_system() {
+    use icebreak_plugins_ui::page::Request;
+    use icebreak_rune_plugins_ui::WindowPlugins;
+
+    let ping =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js");
+    let mut runtime = super::signed_out();
+    assert!(runtime.state.client.state().plugins.is_none());
+    runtime
+        .state
+        .plugin_request(Request::InstallFile(ping.clone()));
+    assert!(runtime.state.client.state().plugins.is_some());
+    let page = runtime.state.plugins_ui.page.as_ref().expect("the page");
+    assert_eq!(page.installed.len(), 1);
+    assert_eq!(page.installed[0].name, "Ping");
+
+    // The sample conversations of `--preview` keep no plugins.
+    let mut runtime = preview();
+    runtime.state.plugin_request(Request::InstallFile(ping));
+    assert!(runtime.state.client.state().plugins.is_none());
+}

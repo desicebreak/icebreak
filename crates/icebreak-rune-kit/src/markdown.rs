@@ -44,6 +44,7 @@ pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El
             ink,
             extras,
             edited: message.edited,
+            jumbo: true,
         };
         draw(w, &ctx, &rich)
     };
@@ -205,6 +206,7 @@ pub fn field_with(w: &Window, key: String, value: &str, emoji: &[CustomEmoji]) -
                 ink: w.look.text,
                 extras,
                 edited: false,
+                jumbo: false,
             };
             draw(w, &ctx, &rich)
         },
@@ -262,6 +264,7 @@ pub fn found(w: &Window, key: String, markup: Markup, message: &ChatMessage) -> 
                 ink: w.look.text,
                 extras,
                 edited: message.edited,
+                jumbo: true,
             };
             draw(w, &ctx, &parse(message, markup, extras))
         },

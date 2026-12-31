@@ -3,6 +3,8 @@
 /// Which build this is, as the root crate's `build_info` words it.
 #[derive(Clone, Debug, Default)]
 pub struct Build {
+    /// Its number alone, as `0.5.1`.
+    pub version: String,
     pub headline: String,
     /// Stable, Nightly, Pre-release or Development build.
     pub channel: &'static str,

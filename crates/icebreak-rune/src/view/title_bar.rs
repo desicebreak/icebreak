@@ -22,15 +22,17 @@ pub(super) struct Bar {
 }
 
 /// Decides the bar before the page is made, which the header reads:
-/// something full screen covers the window and the bar, and the compact
-/// layout has its own.
+/// something full screen covers the window and the bar.
 pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
     let own = w.areas.titlebar.own;
     let discord = titlebar::discord(&w.prefs);
     w.areas.calls.window_full.set(cx.is_full_screen());
     let covered = cx.is_full_screen() || w.playback.fullscreen || stage::full_shown(w);
-    // A tablet has the system's bar at the top and no window to move.
-    let height = if covered || w.fingers() {
+    // A phone has the system's bar at the top and no window to move. A narrow
+    // window's page has a bar of its own for what Discord's holds, so there it's
+    // the band the window's buttons are drawn on, where the frame is Icebreak's.
+    let discord = discord && !w.fingers();
+    let height = if covered {
         0.0
     } else {
         titlebar::height(own, discord)

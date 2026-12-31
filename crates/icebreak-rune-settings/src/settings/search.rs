@@ -187,7 +187,7 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         | Key::SyncReads
         | Key::ShowIdle
         | Key::HideBlocked => linked,
-        Key::WindowsEffects => linked && cfg!(windows),
+        Key::WindowsEffects => linked && cfg!(any(windows, target_os = "android")),
         Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),
         Key::BackgroundConnection => keeps_connected(w),

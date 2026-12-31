@@ -119,6 +119,10 @@ pub fn run(
     root: PathBuf,
     options: Options,
 ) -> anyhow::Result<Exit> {
+    // Before the first plugin's answer: a panic or a hang on one is written
+    // down for the next start to ask about.
+    #[cfg(feature = "plugins")]
+    icebreak_app_state::plugins::watch_the_run();
     icebreak_rune_kit::pictures::install();
     icebreak_rune_calls::call_video::install_frames();
     let restore = !options.preview && icebreak_core::chat::can_restore(&root);
@@ -128,6 +132,7 @@ pub fn run(
     let gpu = options.gpu.unwrap_or(!prefs.software_rendering);
     icebreak_rune_calls::call_video::note_renderer(gpu);
     let mut client = Client::new(runtime, root);
+    client.version.clone_from(&options.build.version);
     if options.preview {
         client.dispatch(Action::Preview);
     } else if restore {
@@ -221,15 +226,19 @@ pub fn run(
     app = memory::listen(app);
     let build = options.build;
     let theme = theme_run::Run::new(options.default_theme, options.theme_dev);
-    app.init(move || {
-        Window::with_prefs(client, prefs, gpu)
-            .with_desktop(around)
-            .with_build(build)
-            .with_display(theme)
-    })
-    .args(options.rune_args)
-    .try_run()
-    .map_err(|error| anyhow::anyhow!("the Rune window failed: {error}"))?;
+    let ran = app
+        .init(move || {
+            Window::with_prefs(client, prefs, gpu)
+                .with_desktop(around)
+                .with_build(build)
+                .with_display(theme)
+        })
+        .args(options.rune_args)
+        .try_run();
+    // It ended on purpose, whichever way: nothing for the next start to ask.
+    #[cfg(feature = "plugins")]
+    icebreak_app_state::plugins::run_ended();
+    ran.map_err(|error| anyhow::anyhow!("the Rune window failed: {error}"))?;
     Ok(icebreak_rune_settings::updates::exit())
 }
 

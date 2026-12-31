@@ -132,3 +132,28 @@ fn a_sticker_opens_its_card_until_its_message_goes() {
     settle(&mut runtime);
     assert!(runtime.state.areas.menus.emoji_card.is_none());
 }
+
+/// How wide the first emoji of the last message is drawn.
+fn emoji_width(runtime: &mut Runtime<Window>, words: &str) -> f32 {
+    let message = last(runtime);
+    message.body = words.into();
+    message.formatted = true;
+    message.marks = Vec::new();
+    settle(runtime);
+    let links = runtime.links("");
+    let found = links
+        .iter()
+        .find(|link| icebreak_app_state::emoji_card::target(&link.id).is_some());
+    found.expect("the emoji is a link").lines[0][2]
+}
+
+#[test]
+fn emoji_alone_are_large_and_beside_words_a_little_over_the_texts() {
+    let mut runtime = preview_on_discord();
+    let alone = emoji_width(&mut runtime, "😭😭😭");
+    assert!((40.0..60.0).contains(&alone), "{alone} alone");
+    let beside = emoji_width(&mut runtime, "hello 😭 friend");
+    assert!((20.0..28.0).contains(&beside), "{beside} beside words");
+    let many = emoji_width(&mut runtime, &"😭".repeat(31));
+    assert!((20.0..28.0).contains(&many), "{many} among many");
+}
