@@ -14,12 +14,23 @@ use icebreak_rune_kit::{
 };
 
 pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
+    let shown = drawn(w, item, index, file);
+    if covered(w, item, index, file) {
+        return shown;
+    }
+    super::gif_star::over(w, item, index, file, shown)
+}
+
+/// Whether `file` is a spoiler nobody has opened.
+fn covered(w: &Window, item: &str, index: usize, file: &Attachment) -> bool {
+    file.spoiler && !w.revealed.contains(&format!("spoiler/{item}/{index}"))
+}
+
+/// [`view`], without a GIF's star.
+fn drawn(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     let look = &w.look;
-    if file.spoiler {
-        let key = format!("spoiler/{item}/{index}");
-        if !w.revealed.contains(&key) {
-            return spoiler_card(look, &key);
-        }
+    if covered(w, item, index, file) {
+        return spoiler_card(look, &format!("spoiler/{item}/{index}"));
     }
     if file.video {
         return super::media_menu::attach(
@@ -181,6 +192,8 @@ fn gif_badge(item: &str, index: usize) -> El {
     row()
         .key(format!("gif-badge/{item}/{index}"))
         .absolute(6.0, 6.0)
+        // The star takes its place under the pointer.
+        .group_opacity(1.0, 0.0)
         .h(21.0)
         .px(4.5)
         .center()
