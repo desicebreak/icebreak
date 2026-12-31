@@ -7931,6 +7931,10 @@ msgid "Screen capture stopped"
 msgstr "Zachytávání obrazovky se zastavilo"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Obrazovka nebo aplikace"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Obrazovka nebo okno"
 

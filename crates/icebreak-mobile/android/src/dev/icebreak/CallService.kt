@@ -84,7 +84,10 @@ class CallService : Service() {
         super.onDestroy()
     }
 
-    /** The microphone's type where recording is allowed, else playback's, to listen. */
+    /**
+     * The microphone's type where recording is allowed, else playback's, to
+     * listen; and the screen's while that is shared.
+     */
     private fun foreground(call: Shown?): Boolean {
         val notification = notification(call)
         return try {
@@ -96,7 +99,8 @@ class CallService : Service() {
                 } else {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
                 }
-                startForeground(NOTIFICATION, notification, type)
+                val screen = if (sharing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+                startForeground(NOTIFICATION, notification, type or screen)
             } else {
                 startForeground(NOTIFICATION, notification)
             }
@@ -256,6 +260,7 @@ class CallService : Service() {
         private var shown: Shown? = null
         private var running: CallService? = null
         private var starting = false
+        private var sharing = false
 
         /** Kept from the activity's start, for calls told of after it has gone. */
         fun attach(application: Context) {
@@ -311,6 +316,17 @@ class CallService : Service() {
          */
         fun recordingAnswered() {
             main.post { shown?.let { running?.foreground(it) } }
+        }
+
+        /**
+         * The call's screen is shared from now on, or no more: Android asks a
+         * service of that type. False where there's no call to share into.
+         */
+        fun sharing(now: Boolean): Boolean {
+            if (sharing == now && !now) return true
+            sharing = now
+            val service = running ?: return false
+            return service.foreground(shown)
         }
 
         /** Hears the call on the route [CallAudio] numbers `id`. */

@@ -50,6 +50,7 @@ class IcebreakActivity : RuneActivity() {
         Share.attach(this)
         initialize(applicationContext, this, filesDir.absolutePath)
         CallService.attach(applicationContext)
+        ScreenShare.attach(applicationContext)
         MessageService.attach(applicationContext)
         Connectivity.watch(applicationContext)
         current = this
@@ -95,6 +96,7 @@ class IcebreakActivity : RuneActivity() {
     @Deprecated("The activity has no AndroidX result contracts.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (Share.result(this, requestCode, resultCode, data)) return
+        if (ScreenShare.result(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -130,6 +132,9 @@ class IcebreakActivity : RuneActivity() {
 
         @Volatile
         private var current: IcebreakActivity? = null
+
+        /** The activity there is now, which a system dialog opens over. */
+        fun shown(): Activity? = current
 
         /** Whether recording is allowed; Rust calls this from any thread. */
         @JvmStatic

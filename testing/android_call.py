@@ -1,12 +1,14 @@
 """The call of scripts/test-android: join the fake's voice channel, go Home and
 lock the screen, mute from the notification, take a phone call, leave, and
 check that nothing of the call is left: no service, notification, lock, audio
-mode or audio focus. Then join again and swipe the app away.
+mode or audio focus. Then join again, share the screen (`android_screen`) and
+swipe the app away.
 """
 import re
 import time
 
 from android_device import KEY_HOME, KEY_SLEEP, KEY_WAKEUP, PACKAGE, WIDTH, Failure, until
+from android_screen import walk_screen
 
 ALICE = '1400000000000000001'
 LOUNGE = '1400000000000000103'
@@ -34,7 +36,7 @@ def held(device):
     found = []
     service = device.service('CallService')
     if service:
-        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-f]+)', service)
+        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-fA-F]+)', service)
         found.append(f'service type {int(kind[1], 16):#x}' if kind else 'service in the background')
     notifications = device.shell('dumpsys', 'notification', '--noredact')
     if re.search(rf'NotificationRecord\([^\n]*pkg={re.escape(PACKAGE)} [^\n]*id=7102\b', notifications):
@@ -314,4 +316,6 @@ def walk_call(device, report):
         device.tap(device.wait('the way back', 'mobile/back'))
     join(device, report)
     holding(device, 'in the second call')
+    show_call(device)
+    walk_screen(device, report)
     swipe_away(device)

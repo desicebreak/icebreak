@@ -7926,6 +7926,10 @@ msgid "Screen capture stopped"
 msgstr "A captura de tela parou"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Tela ou aplicativo"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Tela ou janela"
 

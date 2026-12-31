@@ -53,6 +53,8 @@ use icebreak_model::{
 
 use crate::encode::{self, Effort, Encoder};
 
+#[cfg(target_os = "android")]
+mod android_share;
 #[cfg(target_os = "linux")]
 mod camera_wire;
 #[cfg(target_os = "linux")]
@@ -84,9 +86,14 @@ pub use camera_worker::{CameraWorker, camera_decodes, known_gpu_decodes};
 use capture::glance;
 #[cfg(not(target_os = "linux"))]
 use cpu_share::{Captured, test_pattern};
-// A Windows x64 share stays on the graphics card where it can, and goes by
-// the CPU's path, `capture_screen`, elsewhere.
-#[cfg(all(not(target_os = "linux"), not(d3d11enc)))]
+// A Windows x64 share stays on the graphics card where it can, and a phone's
+// screen goes to its encoder without passing through here; the CPU's path,
+// `capture_screen`, is theirs for the rest.
+#[cfg(target_os = "android")]
+use android_share::share_screen;
+#[cfg(target_os = "android")]
+pub use android_share::{Screen, ScreenHeard, Surface, set_screen};
+#[cfg(not(any(target_os = "linux", target_os = "android", d3d11enc)))]
 use cpu_share::capture_screen as share_screen;
 use relay::Relay;
 pub use serve::{Host, run, set_host};

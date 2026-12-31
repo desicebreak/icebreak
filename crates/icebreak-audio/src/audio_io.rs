@@ -282,6 +282,10 @@ pub(crate) fn list_devices() -> Option<(
         .filter(|(microphones, speakers)| !microphones.is_empty() || !speakers.is_empty())
 }
 
+#[cfg(all(target_os = "android", feature = "discord"))]
+mod others_on_android;
+#[cfg(all(target_os = "android", feature = "discord"))]
+pub use others_on_android::{screen_sound, set_screen_sound};
 #[cfg(target_os = "android")]
 pub use portable::initialize_android;
 
@@ -540,6 +544,12 @@ pub fn others(
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::ensure!(only.is_none(), "Playback application unavailable");
+        #[cfg(target_os = "android")]
+        return {
+            let _ = skip;
+            others_on_android::others(Box::new(heard), stop)
+        };
+        #[cfg(not(target_os = "android"))]
         platform::others(skip, Box::new(heard), stop)
     }
 }

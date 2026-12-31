@@ -7921,6 +7921,10 @@ msgid "Screen capture stopped"
 msgstr "屏幕捕获已停止"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "屏幕或应用"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "屏幕或窗口"
 

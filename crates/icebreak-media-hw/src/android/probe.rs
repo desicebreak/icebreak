@@ -1,5 +1,5 @@
-//! Which codecs this phone decodes in hardware: its own list, Java's
-//! `MediaCodecList`, which says of each decoder whether it's accelerated.
+//! Which codecs this phone decodes and encodes in hardware: its own list,
+//! Java's `MediaCodecList`, which says of each codec whether it's accelerated.
 
 use std::sync::OnceLock;
 
@@ -15,13 +15,13 @@ use crate::{Capabilities, Support, VideoCodec};
 /// What the Stream tab and the log call the API.
 pub const ENGINE: &str = "MediaCodec";
 
-/// The environment variable that has video decode on Android's own software
-/// decoders. Android's emulator has no hardware ones, so
+/// The environment variable that has video decode and encode on Android's own
+/// software codecs. Android's emulator has no hardware ones, so
 /// `scripts/test-android` sets it on its test APK, and nothing else
 /// does.
 pub const SOFTWARE: &str = "ICEBREAK_ANDROID_SOFTWARE_VIDEO";
 
-/// Which decoders may be taken.
+/// Which codecs may be taken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     /// The hardware ones the phone lists.
@@ -60,12 +60,12 @@ pub fn capabilities(choice: Choice) -> Capabilities {
     };
     for codec in VideoCodec::ALL {
         let decode = match choice {
-            Choice::Hardware => hardware(codec).is_some(),
+            Choice::Hardware => hardware(codec, Way::Decode).is_some(),
             Choice::Software => software(codec).is_some(),
         };
         *capabilities.support_mut(codec) = Support {
             decode,
-            encode: false,
+            encode: encodes(codec, choice),
         };
     }
     capabilities
@@ -75,7 +75,8 @@ pub fn capabilities(choice: Choice) -> Capabilities {
 pub(super) fn create(codec: VideoCodec, choice: Choice) -> Result<(MediaCodec, String)> {
     match choice {
         Choice::Hardware => {
-            let name = hardware(codec).context("this phone has no hardware decoder for it")?;
+            let name = hardware(codec, Way::Decode)
+                .context("this phone has no hardware decoder for it")?;
             let decoder = MediaCodec::from_codec_name(name)
                 .with_context(|| format!("could not open {name}"))?;
             Ok((decoder, format!("{ENGINE} ({name})")))
@@ -100,16 +101,50 @@ fn software(codec: VideoCodec) -> Option<MediaCodec> {
     MediaCodec::from_codec_name(name).or_else(|| MediaCodec::from_decoder_type(mime(codec)))
 }
 
-/// The name of the phone's first hardware decoder for `codec`.
-fn hardware(codec: VideoCodec) -> Option<&'static str> {
-    // Each entry is a MIME type and a hardware decoder of it.
-    static LISTED: OnceLock<Vec<(String, String)>> = OnceLock::new();
+/// Whether a `choice` of encoders takes `codec`: of the software ones, H264
+/// alone, which is what a test needs.
+fn encodes(codec: VideoCodec, choice: Choice) -> bool {
+    match choice {
+        Choice::Hardware => hardware(codec, Way::Encode).is_some(),
+        Choice::Software => codec == VideoCodec::H264,
+    }
+}
+
+/// A new encoder for `codec`, and the name to call it by.
+pub(super) fn create_encoder(codec: VideoCodec, choice: Choice) -> Result<(MediaCodec, String)> {
+    let name = match choice {
+        Choice::Hardware => hardware(codec, Way::Encode),
+        Choice::Software => encodes(codec, choice).then_some("c2.android.avc.encoder"),
+    }
+    .context("this phone has no hardware encoder for it")?;
+    let encoder =
+        MediaCodec::from_codec_name(name).with_context(|| format!("could not open {name}"))?;
+    Ok((encoder, format!("{ENGINE} ({name})")))
+}
+
+/// What a codec does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Decode,
+    Encode,
+}
+
+/// A hardware codec the phone lists.
+struct Listed {
+    mime: String,
+    name: String,
+    way: Way,
+}
+
+/// The name of the phone's first hardware codec that goes `way` for `codec`.
+fn hardware(codec: VideoCodec, way: Way) -> Option<&'static str> {
+    static LISTED: OnceLock<Vec<Listed>> = OnceLock::new();
     let listed = match LISTED.get() {
         Some(listed) => listed,
         None => {
             let listed = list()
                 .inspect_err(|error| {
-                    tracing::warn!(error = %error, "could not list the phone's decoders");
+                    tracing::warn!(error = %error, "could not list the phone's codecs");
                 })
                 .ok()?;
             LISTED.get_or_init(|| listed)
@@ -118,12 +153,12 @@ fn hardware(codec: VideoCodec) -> Option<&'static str> {
     let wanted = mime(codec);
     listed
         .iter()
-        .find(|(mime, _)| mime.eq_ignore_ascii_case(wanted))
-        .map(|(_, name)| name.as_str())
+        .find(|listed| listed.way == way && listed.mime.eq_ignore_ascii_case(wanted))
+        .map(|listed| listed.name.as_str())
 }
 
-/// The phone's hardware decoders, in its order of preference.
-fn list() -> Result<Vec<(String, String)>> {
+/// The phone's hardware codecs, in its order of preference.
+fn list() -> Result<Vec<Listed>> {
     let context = ndk_context::android_context();
     // SAFETY: the app gave `ndk-context` its VM, which lives as long as the
     // process.
@@ -148,9 +183,11 @@ fn list() -> Result<Vec<(String, String)>> {
     for index in 0..env.get_array_length(infos)? {
         env.with_local_frame(32, |env| -> jni::errors::Result<_> {
             let info = env.get_object_array_element(infos, index)?;
-            if env.call_method(&info, "isEncoder", "()Z", &[])?.z()? {
-                return Ok(());
-            }
+            let way = if env.call_method(&info, "isEncoder", "()Z", &[])?.z()? {
+                Way::Encode
+            } else {
+                Way::Decode
+            };
             let name = env
                 .call_method(&info, "getName", "()Ljava/lang/String;", &[])?
                 .l()?;
@@ -165,7 +202,11 @@ fn list() -> Result<Vec<(String, String)>> {
             let types = JObjectArray::from(types);
             for at in 0..env.get_array_length(&types)? {
                 let mime = env.get_object_array_element(&types, at)?;
-                listed.push((string(env, mime)?, name.clone()));
+                listed.push(Listed {
+                    mime: string(env, mime)?,
+                    name: name.clone(),
+                    way,
+                });
             }
             Ok(())
         })?;
@@ -178,7 +219,7 @@ fn string(env: &mut JNIEnv<'_>, object: JObject<'_>) -> jni::errors::Result<Stri
     Ok(env.get_string(&object)?.into())
 }
 
-/// Whether the decoder `info` describes runs on hardware: what Android 10
+/// Whether the codec `info` describes runs on hardware: what Android 10
 /// and later say, and before that any but Google's and Android's own, which
 /// are software.
 fn accelerated(env: &mut JNIEnv<'_>, info: &JObject<'_>, name: &str) -> jni::errors::Result<bool> {

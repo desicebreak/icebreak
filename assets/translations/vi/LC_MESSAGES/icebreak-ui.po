@@ -7921,6 +7921,10 @@ msgid "Screen capture stopped"
 msgstr "Việc ghi màn hình đã dừng"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Screen or app"
+msgstr "Màn hình hoặc ứng dụng"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
 msgstr "Màn hình hoặc cửa sổ"
 
