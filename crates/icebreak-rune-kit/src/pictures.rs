@@ -401,6 +401,7 @@ impl Window {
     }
 
     pub fn sidebar_visible(&mut self, range: Range<usize>) -> bool {
+        self.rows_in_view(range.clone());
         let rows = self.lists.rows.get(range).unwrap_or_default();
         let decorations = self.prefs.decorations();
         let tags = self.prefs.server_tags();

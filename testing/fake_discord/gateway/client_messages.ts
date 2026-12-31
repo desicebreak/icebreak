@@ -265,6 +265,7 @@ export function gatewayMessage(ws: Socket, text: string) {
       // subscribed to before stops, and so do ranges no longer asked for,
       // which Discord says with INVALIDATE; new ranges come with SYNC.
       for (const [guildId, subscription] of Object.entries<any>(d.subscriptions ?? {})) {
+        (ws.data.subscribed ??= new Set()).add(guildId);
         // Subscribing with `threads` syncs the server's active threads Alice
         // may see, with her thread members and each one's newest message.
         if (guildId === GUILD && subscription.threads && !ws.data.threadsSynced) {

@@ -24,6 +24,8 @@ impl OpenChannel {
         done: &UnboundedSender<Done>,
         read: Option<u64>,
     ) {
+        // First, so nothing sent after the page is missed.
+        discord.follow(&self.guild);
         if !self.synced {
             self.refresh(discord, done);
         }

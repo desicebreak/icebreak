@@ -129,6 +129,7 @@ impl ActionsSession for Application {
                 ..
             } => self.view_ahead(&item, index),
             Action::Prefetch { place, sure } => self.prefetch(&place, sure),
+            Action::RoomsInView(rooms) => self.rooms_in_view(rooms),
             Action::ShowOpening => self.show_opening(),
             Action::LoadUnreads(rooms) => self.load_unreads(rooms),
             Action::UndoMarkRead {

@@ -241,6 +241,14 @@ impl Discord {
         });
     }
 
+    /// Has a server's messages arrive live for a channel loaded ahead of its
+    /// opening, without it being on screen. DMs' do anyway.
+    pub fn follow(&self, guild: &str) {
+        if guild != PRIVATE {
+            let _ = self.requests.send(Request::Follow(guild.into()));
+        }
+    }
+
     /// Says which rows of the channel's member list on screen are in view,
     /// `first` to `last` of [`Rows`], so Discord sends them and those near,
     /// as [`Live::Members`].

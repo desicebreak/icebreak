@@ -289,6 +289,7 @@ impl WindowWindow for Window {
         self.friends.sync(state);
         if self.lists.follow(self.client.state()) {
             self.rail_pictures();
+            self.rooms_in_view();
         }
         if settles {
             self.surfaces = surfaces::standing(self);

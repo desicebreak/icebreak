@@ -177,6 +177,7 @@ impl Session<'_> {
                     .rows_in_view(gateway, (&guild, &channel), first, last)
                     .await
             }
+            Request::Follow(guild) => self.shared.lists.follow(gateway, guild).await,
             Request::View { guild, channel } => {
                 self.shared.viewing = channel.clone().map(|channel| (guild.clone(), channel));
                 let threads = self.tracker.view(&guild, channel.as_deref());

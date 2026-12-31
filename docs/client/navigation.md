@@ -312,12 +312,26 @@ conversation shows without the slow ones (`PATIENCE`): each has its place
 held at its final size, so nothing moves as it comes. The sidebar of another
 server or of the DMs takes the last one's place at once, without a fade.
 
-So that this wait is rarely seen, recent DMs and unread channels are
-fetched after connecting, and where a click will go is fetched ahead of it
+So that this wait is rarely seen, recent DMs and unread channels are fetched
+after connecting, and where a click will go is fetched ahead of it
 (`Action::Prefetch`, `icebreak-rune-nav/src/ahead.rs`): a DM's or channel's
-row, a picture the viewer opens on ([timeline.md](timeline.md)), or the channel a server's tile opens on, once the pointer has rested on
-it for 60 ms, and at once as the button goes down, since it opens as the
-button comes up. A touch only counts as resting, as it may start a scroll.
+row, a picture the viewer opens on ([timeline.md](timeline.md)), or the channel
+a server's tile opens on, once the pointer has rested on it for 60 ms, and at
+once as the button goes down, since it opens as the button comes up. A finger
+waits 25 ms, less than a tap takes: a flick has begun to scroll by then, which
+takes the press away.
+
+What the sidebar shows is fetched before anyone points at it
+(`Action::RoomsInView`, `icebreak-rune-kit/src/in_view.rs`), which is what a
+phone has in place of a pointer resting: as it scrolls and as its rows
+change, the core picks the likeliest to open next
+(`rooms/in_view.rs` in `icebreak-app-conversation`), those that mention this
+account first, then unread ones that aren't muted, then the most used by
+Discord's own counts, which the quick switcher ranks by too. A server's
+channel that's none of these isn't fetched; DMs are, in their order. On a
+phone this goes on while a conversation covers the list, as it's a swipe
+away.
+
 What's fetched is the page it opens on, which for one with many unread is
 around its divider, and that page's pictures are put on disk with it
 (`discord_text/ahead.rs`), as many messages' as the media policy loads

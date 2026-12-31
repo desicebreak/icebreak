@@ -107,6 +107,14 @@ pub fn command(
         }
         return;
     }
+    if let Command::Room(RoomCommand::PrefetchInView { rooms }) = command {
+        let guess = |(room, read): (String, Option<String>)| Guess {
+            room,
+            read: read.as_deref().and_then(discord::item_order),
+        };
+        channels.see(rooms.into_iter().map(guess).collect());
+        return;
+    }
     if let Command::Room(RoomCommand::Unreads { room, after }) = command {
         unreads(room, after, discord, channels, events);
         return;

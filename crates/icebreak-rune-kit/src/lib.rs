@@ -29,6 +29,7 @@ pub mod found;
 pub mod hooks;
 pub mod icons;
 pub mod idle;
+mod in_view;
 pub mod incoming;
 pub mod info_cards;
 pub mod ink;
