@@ -47,13 +47,17 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
 
     let updatable = view.installed.iter().filter(|p| p.update.is_some()).count();
     let mut actions = row().w_full().gap(8.0).items_center();
-    actions = actions.child(small_button(
-        look,
-        "settings/plugins/install-file",
-        tr("Install from a file…"),
-        Kind::Plain,
-        |w| w.pick_plugin_file(),
-    ));
+    // A phone's file picker hands over one file, without the manifest beside
+    // it that says what the plugin is.
+    if cfg!(not(any(target_os = "android", target_os = "ios"))) {
+        actions = actions.child(small_button(
+            look,
+            "settings/plugins/install-file",
+            tr("Install from a file…"),
+            Kind::Plain,
+            |w| w.pick_plugin_file(),
+        ));
+    }
     if updatable > 0 {
         actions = actions.child(small_button(
             look,
@@ -156,7 +160,19 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         },
     )]));
 
-    if view.advanced.sandbox_unavailable {
+    let partly: Vec<&str> = view.advanced.sandbox_partly().collect();
+    if view.advanced.sandbox_unavailable && !partly.is_empty() {
+        out = out.child(
+            text(icebreak_text::i18n::fill(
+                tr("Only part of the system's sandbox is on here: {}."),
+                &[&partly.join("; ")],
+            ))
+            .font(type_::SMALL)
+            .color(look.muted)
+            .w_full()
+            .wrap(),
+        );
+    } else if view.advanced.sandbox_unavailable {
         out = out.child(
             text(tr(
                 "OS sandbox is unavailable here; plugins run under QuickJS isolation only.",

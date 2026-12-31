@@ -21,10 +21,10 @@ impl Drop for Supervisor {
 /// counts the pages of the helper's own program and libraries that are mapped
 /// in, 9 to 15 MiB, which the system can drop and read again at any time.
 ///
-/// Linux reports it in `/proc/<pid>/status`; elsewhere this doesn't read it,
+/// Linux and Android report it in `/proc/<pid>/status`; elsewhere this doesn't read it,
 /// and the page says the helper is running without a number.
 pub(super) fn process_memory(pid: u32) -> Option<u64> {
-    if !cfg!(target_os = "linux") {
+    if !cfg!(any(target_os = "linux", target_os = "android")) {
         return None;
     }
     let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;

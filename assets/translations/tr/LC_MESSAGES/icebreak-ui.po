@@ -6687,6 +6687,10 @@ msgstr "Sadece @bahsetmeler"
 msgid "Only listed places"
 msgstr "Yalnızca listedeki yerler"
 
+#: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
+msgid "Only part of the system's sandbox is on here: {}."
+msgstr ""
+
 #: crates/icebreak-rune-composer/src/new_thread.rs
 msgid "Only people you invite and moderators can see"
 msgstr "Yalnızca davet ettiğin kişiler ve moderatörler görebilir"

@@ -69,7 +69,8 @@ It has four tabs at the top:
 - **Add from URL**: a git repository's address and *Find plugin*, at the top of
   the page. Progress and errors are said plainly under it, as *That repository
   has no icebreak-plugin.toml.*, one that couldn't be reached with the reason
-  its connection gave.
+  its connection gave. On a phone it is the only way to add one: a phone's file
+  picker hands over a single file, without the manifest beside it.
 - **Advanced**: local plugin installation, development folders, the memory
   budget and idle eviction, and **Skip the review for plugins that ask for
   nothing risky** (off; `plugin_skip_review`): a marketplace plugin that asks
@@ -158,7 +159,8 @@ away ([the helper](host.md#eviction-and-the-memory-budget)); one that starts
 later is given it right after its `Ready`. A choice that couldn't be written
 down still applies, and the page says so. Once a helper has started, the tab
 also says when it couldn't apply the OS sandbox here and runs under QuickJS's
-alone ([the helper](host.md#the-os-sandbox)).
+alone, or which part of it is off where the rest is on
+([the helper](host.md#the-os-sandbox)).
 
 **The manifest is what a plugin is** — its name and id, the commands it answers,
 its settings, what it may reach and when it runs — so it is what an install
@@ -546,6 +548,10 @@ run as usual and the question offers them all off. With no plugin on, nothing
 is asked. The question waits in the lock file (`safe_mode.crash`) until it is
 answered, a second crash included; `--no-plugins` reads and changes none of
 this.
+
+A phone ends an app it has out of sight whenever it needs the room, and swiping
+the app away does the same, so a record left behind there is no sign of a crash:
+only one with a hang or a panic is asked about.
 
 ## Plugin settings in Settings' search
 

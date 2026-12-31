@@ -13,7 +13,10 @@ page says plugins can't run. Each package ships it: the AppImage copies it into
 `usr/bin` beside the app (`nix/appimage.nix`), `nix/package.nix` installs and
 wraps it, the PKGBUILD installs it into `/usr/bin`, and
 `scripts/package-windows.py` puts `icebreak-plugins.exe` beside `icebreak.exe`,
-refusing to make a package without it. A plain `cargo build` at the root builds
+refusing to make a package without it. In the APK it is
+`libicebreak_plugins.so`, among the native libraries, the one place Android lets
+an app start a program from ([building](building.md#android)); the iOS app has
+no plugins, since iOS lets an app start no process. A plain `cargo build` at the root builds
 it, as the workspace's default members include `crates/icebreak-plugin-host`.
 
 ## Linux AppImage

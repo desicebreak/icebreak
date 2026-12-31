@@ -2,8 +2,9 @@
 """The Android smoke run of scripts/test-android: install the test APK on a
 headless emulator, sign in to testing/fake_discord.ts with its token, open a
 server, send messages from the on-screen keyboard and from a hardware one,
-press Back, change the theme, reopen the app, play a video and hold a call with
-the phone locked (android_call.py), with a screenshot of each step.
+press Back, change the theme, reopen the app, play a video, run a plugin
+(android_plugins.py) and hold a call with the phone locked (android_call.py),
+with a screenshot of each step.
 """
 import argparse
 import json
@@ -13,6 +14,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import android_plugins
 import android_share
 from android_background import walk_background
 from android_call import walk_call
@@ -257,6 +259,7 @@ def walk(device, report):
     android_share.walk(device)
     # Last: the call ends with the app swiped away.
     device.tap(device.wait('the way back', 'mobile/back'))
+    android_plugins.walk(device, sys.modules[__name__], report)
     device.tap(device.wait('the server called Server', server_tile))
     walk_call(device, report)
     # From the app swiped away, which the call's walk ends with.

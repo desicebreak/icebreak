@@ -44,6 +44,10 @@ class IcebreakActivity : RuneActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyTestEnvironment()
+        // The plugins' helper, which starts from the one folder Android runs
+        // programs in, and where it may keep what it fetches.
+        Os.setenv("ICEBREAK_PLUGINS", "${applicationInfo.nativeLibraryDir}/libicebreak_plugins.so", true)
+        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
         // Loads the library, which Rune would do next; its start then finds
         // the folder set.
         System.loadLibrary(nativeLibraryName())

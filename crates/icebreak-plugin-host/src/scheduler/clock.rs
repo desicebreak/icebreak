@@ -65,10 +65,10 @@ impl ThreadClock {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 struct Source(libc::clockid_t);
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 impl Source {
     fn current() -> Option<Source> {
         let mut clock = 0;
@@ -154,10 +154,10 @@ impl Drop for Source {
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
 struct Source;
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
 impl Source {
     fn current() -> Option<Source> {
         None
@@ -168,7 +168,7 @@ impl Source {
     }
 }
 
-#[cfg(all(test, any(target_os = "linux", windows)))]
+#[cfg(all(test, any(target_os = "linux", target_os = "android", windows)))]
 mod tests {
     use super::*;
 

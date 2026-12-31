@@ -19,7 +19,7 @@ use icebreak_app_state::state::plugins::safe::CrashAnswer;
 use icebreak_app_state::{Application, Effect as AppEffect};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::message::PluginStatus;
-use icebreak_plugins_store::safe_mode::{self, AllOff};
+use icebreak_plugins_store::safe_mode::{self, AllOff, Crash, Why};
 use icebreak_plugins_store::store::Store;
 use std::path::Path;
 
@@ -47,6 +47,14 @@ pub trait PluginsSafeActions {
     fn plugins_all_off(&self) -> Vec<String>;
 }
 
+/// Whether a session that left its record has something to ask about. A phone
+/// ends an app in the background whenever it likes, and swiping one away does
+/// it too, so there only a hang or a panic on a plugin says it went wrong.
+fn asks_about(crash: &Crash) -> bool {
+    !cfg!(any(target_os = "android", target_os = "ios"))
+        || matches!(crash.why, Some(Why::Hung | Why::Panicked))
+}
+
 trait PluginsSafeHelpers {
     fn plugin_on(&self, plugin: &PluginId) -> bool;
     /// Writes the question and the remembered set back to the lock file.
@@ -65,7 +73,7 @@ impl PluginsSafeActions for Application {
         };
         let mut kept = store.safe_mode();
         if let Some(record) = safe_mode::previous(store.root())
-            && let Some(mut crash) = record.blame()
+            && let Some(mut crash) = record.blame().filter(asks_about)
         {
             tracing::warn!(
                 plugin = crash.plugin.as_deref().unwrap_or("none"),
