@@ -271,9 +271,10 @@ fn message_row(
                 .children(reply_line::used_words(w, used)),
         );
     }
-    if message.forwarded {
-        body = body.child(message_extras::forwarded(w));
-    }
+    // What was forwarded goes beside a bar of its own, under the name.
+    let over = message
+        .forwarded
+        .then(|| std::mem::replace(&mut body, col().w_full()));
     if let Some(reply) = message.reply.as_ref().filter(|_| compact) {
         body = body.child(
             text(format!("↪ {}: {}", reply.author, reply.body))
@@ -356,6 +357,10 @@ fn message_row(
     }
     if let Some(cards) = super::interactions::message_cards(w, message) {
         body = body.child(cards);
+    }
+    if let Some(over) = over {
+        let origin = message.forward_origin.as_ref();
+        body = over.child(super::message_forward::view(w, &message.item, origin, body));
     }
     if let Some(extra) = icebreak_rune_plugins_ui::plugin_message(w, &message.item) {
         body = body.child(extra);

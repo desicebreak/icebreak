@@ -28,6 +28,7 @@ mod desktop;
 mod desktop_parity;
 mod dm_list;
 mod emoji_cards;
+mod forwards;
 mod friends_page;
 mod gif_star;
 mod interactions;
