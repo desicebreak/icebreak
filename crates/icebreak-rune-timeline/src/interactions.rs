@@ -2,11 +2,14 @@
 //! and window-local sync state for bot interaction modals and select menus.
 
 use icebreak_app_state::{Action, OverlayAction};
-use icebreak_model::chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage};
+use icebreak_model::chat::{
+    Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage, Placement,
+};
 use icebreak_rune_kit::{icons, link_tip};
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
 
+use super::attachment;
 use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{
     look::{rgb, type_},
@@ -142,14 +145,17 @@ fn card_view(w: &Window, message: &ChatMessage, ci: usize, card: &Card) -> El {
     for (ri, r) in card.rows.iter().enumerate() {
         content = content.child(card_row(w, message, ci, ri, r));
     }
-    if let Some(accent) = card.color {
+    if card.framed || card.color.is_some() {
+        let bar = card
+            .color
+            .map(|color| el().w(4.0).self_stretch().fill(rgb(color)));
         row()
             .key(format!("card/{}/{ci}", message.item))
             .max_w(520.0)
             .radius(8.0)
             .fill(look.raised)
-            .child(el().w(4.0).h_full().fill(rgb(accent)))
-            .child(content.padding(10.0))
+            .children(bar)
+            .child(content.shrink().min_w(0.0).padding(12.0))
     } else {
         content
             .key(format!("card/{}/{ci}", message.item))
@@ -161,29 +167,33 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
     let look = &w.look;
     match r {
         CardRow::Text { text: body, beside } => {
-            let mut r = row().w_full().items_center().gap(8.0).child(
-                text(body.clone())
-                    .font(type_::ROW)
-                    .color(look.text)
-                    .grow(1.0)
-                    .wrap(),
+            let words = icebreak_rune_kit::markdown::field_with(
+                w,
+                format!("comp/text/{}/{ci}/{ri}", message.item),
+                body,
+                &message.emoji,
             );
-            if let Some(Beside::Button(btn)) = beside {
-                r = r.child(card_button(
+            let beside = beside.as_ref().map(|beside| match beside {
+                Beside::Button(btn) => card_button(
                     w,
-                    &message.item,
+                    message,
                     format!("comp/btn/{}/{ci}/{ri}", message.item),
                     btn,
-                ));
-            }
-            r
+                ),
+                Beside::Thumbnail(slot) => files(w, message, *slot, THUMBNAIL),
+            });
+            row()
+                .w_full()
+                .gap(12.0)
+                .child(row().grow(1.0).shrink().min_w(0.0).child(words))
+                .children(beside)
         }
         CardRow::Buttons(buttons) => {
             let mut r = row().w_full().gap(6.0).flex_wrap();
             for (bi, btn) in buttons.iter().enumerate() {
                 r = r.child(card_button(
                     w,
-                    &message.item,
+                    message,
                     format!("comp/btn/{}/{ci}/{ri}/{bi}", message.item),
                     btn,
                 ));
@@ -242,22 +252,53 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
                 el().w_full().h(pad * 2.0)
             }
         }
-        CardRow::Media(slot) => text(format!("[Attachment slot {slot}]"))
-            .font(type_::SMALL)
-            .color(look.muted),
+        CardRow::Media(slot) => files(w, message, *slot, f32::INFINITY),
         CardRow::Unknown => text(tr("Icebreak can't show this part of the message yet."))
             .font(type_::SMALL)
             .color(look.faint),
     }
 }
 
-fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
+/// The side of the picture beside a card's text.
+const THUMBNAIL: f32 = 80.0;
+
+/// The pictures and files of a card at its place `slot`, a picture at most
+/// `most` a side.
+fn files(w: &Window, message: &ChatMessage, slot: usize, most: f32) -> El {
+    let held = message.attachments.iter().enumerate();
+    let held = held.filter(|(_, file)| file.placement == Placement::Component(slot));
+    let shown = held.map(|(index, file)| {
+        if most.is_finite() {
+            attachment::within(w, &message.item, index, file, most)
+        } else {
+            attachment::view(w, &message.item, index, file)
+        }
+    });
+    let all = row().gap(4.0).flex_wrap().children(shown);
+    if most.is_finite() { all } else { all.w_full() }
+}
+
+/// A button's own emoji, when `label` starts with one the message has a picture
+/// of, and the words after it.
+fn button_face<'a>(w: &Window, message: &ChatMessage, label: &'a str) -> (Option<El>, &'a str) {
+    let named = message.emoji.iter().find_map(|emoji| {
+        let rest = label.strip_prefix(emoji.text.as_str())?;
+        Some((w.icon(Some(&emoji.picture), 16.0, 2.0)?, rest.trim_start()))
+    });
+    match named {
+        Some((face, rest)) => (Some(face), rest),
+        None => (None, label),
+    }
+}
+
+fn card_button(w: &Window, message: &ChatMessage, key: String, btn: &CardButton) -> El {
     let look = &w.look;
+    let item = message.item.as_str();
     let fill = match btn.style {
         ButtonStyle::Primary => look.accent,
         ButtonStyle::Success => rgb(0x248046),
         ButtonStyle::Danger => look.danger,
-        ButtonStyle::Secondary | ButtonStyle::Link | ButtonStyle::Premium => look.raised,
+        ButtonStyle::Secondary | ButtonStyle::Link | ButtonStyle::Premium => look.button(),
     };
     let ink = match btn.style {
         ButtonStyle::Primary | ButtonStyle::Success => look.on_accent,
@@ -273,6 +314,7 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
     } else {
         btn.label.clone()
     };
+    let (face, words) = button_face(w, message, &label);
     let mut el_btn = row()
         .key(key)
         .role("button")
@@ -283,10 +325,12 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
         .items_center()
         .radius(6.0)
         .fill(if btn.disabled { fill.alpha(0.45) } else { fill })
-        .child(text(label).font(type_::SMALL).color(if btn.disabled {
-            ink.alpha(0.6)
-        } else {
-            ink
+        .gap(6.0)
+        .children(face)
+        .children((!words.is_empty()).then(|| {
+            text(words)
+                .font(type_::SMALL)
+                .color(if btn.disabled { ink.alpha(0.6) } else { ink })
         }));
     if !btn.disabled {
         let store = store_link(w, item, btn);

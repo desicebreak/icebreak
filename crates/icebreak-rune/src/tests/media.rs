@@ -11,7 +11,7 @@ use icebreak_model::{
 
 use super::{press, preview};
 
-fn tiny_picture(color: [u8; 4]) -> Arc<Picture> {
+pub(super) fn tiny_picture(color: [u8; 4]) -> Arc<Picture> {
     // Each test may run in its own process. Install before Pixels::new.
     icebreak_rune_kit::pictures::install();
     Arc::new(Picture {

@@ -244,9 +244,10 @@ slash command, where one may write, is written in the composer
   the slider takes the keys from the fields, once a press; while it's open, keys no
   field took turn it (Up and Down 5 %, Page Up and
   Page Down 20 %) or close it (Escape). The core plays it.
-- An app's components: text beside a thumbnail or a button,
-  galleries and files, gaps and dividers, rows of buttons and menus, in a
-  frame with the colour's bar when they're in a container. A link button
+- An app's components: text in Discord's Markdown, with its custom emoji,
+  beside a thumbnail (80 px at most) or a button, galleries and files, gaps
+  and dividers, rows of buttons, each with its emoji, and menus, in a frame
+  when they're in a container, with the colour's bar if it has one. A link button
   opens its page; one that asks its app does, and the message's other
   controls wait until the app answers; why one failed shows under them.
   A menu opens its dropdown under it (over it without

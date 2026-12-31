@@ -12,7 +12,7 @@ import { channelEdits } from "../guild/channels.ts";
 import { moved } from "../voice/rooms.ts";
 import { joinCall, returnTo, ring } from "../voice/calls.ts";
 import { postEmbeds, postShowcase, postSounds, postVideo, postVoiceMessage } from "../app/posts_embeds.ts";
-import { postComponents } from "../app/posts_components.ts";
+import { postComponents, postForwardedCard } from "../app/posts_components.ts";
 import { dispatched } from "../chat/wire_message.ts";
 import { guildChannels } from "../guild/channel_list.ts";
 import { guild } from "../guild/guild_wire.ts";
@@ -37,6 +37,10 @@ export async function postControls(req: Request, path: string, origin: string, u
   }
   if (req.method === "POST" && path === "/_control/components") {
     return new Response(`${postComponents(origin)}\n`);
+  }
+  if (req.method === "POST" && path === "/_control/forwarded-card") {
+    const from = url.searchParams.get("from") ?? WEEKEND;
+    return new Response(`${postForwardedCard(origin, from, url.searchParams.get("channel") ?? GENERAL)}\n`);
   }
   if (req.method === "POST" && path === "/_control/webhook") {
     const speak = (username: string, avatar: string, text: string) => {
