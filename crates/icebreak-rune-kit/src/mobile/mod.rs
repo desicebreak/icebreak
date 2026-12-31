@@ -28,7 +28,8 @@ pub use sheet::bottom as bottom_sheet;
 pub use swipe::{Swipe, over, under};
 
 /// Records the window's size and insets for this view and for the handlers
-/// that run before the next. Called first by `view::view`.
+/// that run before the next. Called first by `view::view`, before anything asks
+/// how wide the window is.
 pub fn note(w: &Window, cx: &Cx<Window>) {
     let width = cx.window_width();
     let compact = is_compact(width, cx.window_height(), w.touch());

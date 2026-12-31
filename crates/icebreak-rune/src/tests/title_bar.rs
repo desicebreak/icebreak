@@ -109,3 +109,25 @@ fn a_window_made_for_the_desktops_frame_has_no_bar_unless_discords_is_shown() {
     assert!(runtime.find("title-bar").is_none());
     assert!(runtime.find("help/open").is_none());
 }
+
+#[test]
+fn a_narrow_windows_page_starts_under_the_buttons_of_its_own_frame() {
+    let mut runtime = super::mobile_nav::phone();
+    let narrow = |runtime: &mut Runtime<Window>, own: bool| {
+        runtime.state.areas.titlebar.own = own;
+        runtime.state.prefs.put("discord_bar", &true);
+        runtime.invalidate();
+        runtime.frame(1.0 / 60.0);
+    };
+    narrow(&mut runtime, true);
+    let (_, bar) = settled(&mut runtime, "title-bar");
+    assert!((bar - titlebar::SLIM / 2.0).abs() < 1.0);
+    // Back, the place and the Inbox are the page's own there.
+    assert!(runtime.find("title-bar/place").is_none());
+    narrow(&mut runtime, false);
+    assert!(runtime.find("title-bar").is_none(), "the desktop's frame");
+    // A window made wider has the whole bar at once.
+    runtime.set_viewport(crate::SIZE, 1.0);
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("title-bar/place").is_some());
+}
