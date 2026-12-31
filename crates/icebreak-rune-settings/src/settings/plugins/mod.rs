@@ -1,8 +1,9 @@
 //! Settings → Plugins page: installed plugin list, search, safe-mode bulk
-//! toggle, local `.js` install, update-all, powerful capabilities switch,
-//! and drill-down into [`detail`].
+//! toggle, installing from an [`address`] or a local `.js`, update-all,
+//! powerful capabilities switch, and drill-down into [`detail`].
 
 use icebreak_rune_plugins_ui::WindowPlugins;
+mod address;
 mod detail;
 
 use icebreak_app_plugins::Action as PluginAction;
@@ -50,7 +51,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         look,
         "settings/plugins/install-file",
         tr("Install from a file…"),
-        Kind::Primary,
+        Kind::Plain,
         |w| w.pick_plugin_file(),
     ));
     if updatable > 0 {
@@ -86,20 +87,23 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         Kind::Plain,
         |w| w.refresh_plugin_page(),
     ));
-    top = top.child(actions).child(
-        text_input(&w.plugins_ui.search, type_::ROW)
-            .key("settings/plugins/search")
-            .label(tr("Search plugins"))
-            .placeholder(tr("Search installed plugins…"), look.faint)
-            .color(look.text)
-            .w_full()
-            .h(36.0)
-            .align_y(rune::Align::Center)
-            .px(10.0)
-            .radius(6.0)
-            .fill(look.field)
-            .on_edit(|w: &mut Window| &mut w.plugins_ui.search),
-    );
+    top = top
+        .child(address::section(w, &view.find))
+        .child(actions)
+        .child(
+            text_input(&w.plugins_ui.search, type_::ROW)
+                .key("settings/plugins/search")
+                .label(tr("Search plugins"))
+                .placeholder(tr("Search installed plugins…"), look.faint)
+                .color(look.text)
+                .w_full()
+                .h(36.0)
+                .align_y(rune::Align::Center)
+                .px(10.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.plugins_ui.search),
+        );
     let mut out = col().w_full().gap(12.0).child(top);
 
     let query = w.plugins_ui.search.text.trim();

@@ -12,7 +12,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-fn dialog_frame(w: &Window, key: &'static str, body: El) -> El {
+pub(crate) fn dialog_frame(w: &Window, key: &'static str, body: El) -> El {
     let look = &w.look;
     let card = col()
         .w(w.card_width(440.0))
