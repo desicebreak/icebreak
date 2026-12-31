@@ -91,20 +91,26 @@ pub fn view(w: &Window) -> El {
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    let timeline = timeline_place::follow(timeline.child(el().h(8.0)));
+    // The pill over the end of a window of older messages covers none of them.
+    let end = if state.detached {
+        super::present_pill::ROOM
+    } else {
+        8.0
+    };
+    let timeline = timeline_place::follow(timeline.child(el().h(end)));
     let timeline = super::message_keys::follow_press(w, timeline);
-    // The bar is over the messages, which stay where they are as it comes and
-    // goes.
+    // The bar and the pill are over the messages, which stay where they are as
+    // those come and go.
     let view = col()
         .key("timeline/under-bar")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .child(timeline);
-    match timeline_edges::unread_bar(w) {
-        Some(bar) => view.child(bar.pin(Some(0.0), Some(0.0), Some(0.0), None)),
-        None => view,
-    }
+    let unread =
+        timeline_edges::unread_bar(w).map(|bar| bar.pin(Some(0.0), Some(0.0), Some(0.0), None));
+    let present = state.detached.then(|| super::present_pill::view(w));
+    view.children(unread).children(present)
 }
 
 /// Where a list of messages starts, and the first unread one of it.

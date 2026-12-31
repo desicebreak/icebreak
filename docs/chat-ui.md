@@ -122,7 +122,8 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   moment. Otherwise the messages around it load in place of the timeline,
   as a window of older messages: Discord's 50 around it, Matrix's 30 around
   it through the SDK's event-focused timeline (`/context`). A floating pill
-  over its end says "You're viewing older messages" with "Jump to present", and
+  over its end, as wide as its words, says "You're viewing older messages" with
+  "Jump to present", and
   scrolling near its end loads newer pages, with "Loading newer messages..."
   under the last one, as scrolling up loads earlier ones. New messages don't
   go in the window, and the conversation stays unread. Jump to present,

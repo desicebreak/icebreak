@@ -15,7 +15,7 @@ use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use super::timeline;
-use icebreak_rune_kit::widgets::{Kind, line, small_button};
+use icebreak_rune_kit::widgets::{Kind, line};
 use icebreak_rune_kit::{icons, look::type_, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
@@ -212,40 +212,11 @@ fn voice_with_chat(w: &Window, room: &icebreak_model::chat::ChatRoom) -> El {
 
 /// The open conversation's messages and its composer, under what
 /// `conversation` holds.
-fn messages(w: &Window, room: &icebreak_model::chat::ChatRoom, mut conversation: El) -> El {
-    let state = w.client.state();
-    conversation = conversation.child(timeline::view(w));
-    if state.detached {
-        conversation = conversation.child(detached_bar(w));
-    }
-    conversation.child(super::actions::reply(
-        w,
-        icebreak_rune_composer::chrome::composer::view(w, room),
-    ))
-}
-
-fn detached_bar(w: &Window) -> El {
-    let look = &w.look;
-    row()
-        .key("timeline/detached")
-        .w_full()
-        .px(16.0)
-        .py(8.0)
-        .gap(12.0)
-        .items_center()
-        .fill(look.raised)
-        .child(
-            text(tr("You're viewing older messages"))
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(small_button(
-            look,
-            "timeline/jump-present",
-            tr("Jump to present"),
-            Kind::Primary,
-            |w| w.dispatch(Action::JumpToPresent),
+fn messages(w: &Window, room: &icebreak_model::chat::ChatRoom, conversation: El) -> El {
+    conversation
+        .child(timeline::view(w))
+        .child(super::actions::reply(
+            w,
+            icebreak_rune_composer::chrome::composer::view(w, room),
         ))
 }

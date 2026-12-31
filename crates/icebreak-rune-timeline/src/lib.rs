@@ -19,6 +19,7 @@ pub mod message_keys;
 pub mod message_menu;
 pub mod message_quick;
 pub mod panels;
+mod present_pill;
 pub mod reaction_tip;
 pub mod reactions;
 mod reply_line;
