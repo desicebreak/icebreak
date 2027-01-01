@@ -14,6 +14,8 @@ mod android;
 mod android_background;
 #[cfg(target_os = "android")]
 mod android_call;
+#[cfg(target_os = "android")]
+mod android_screen;
 #[cfg(any(target_os = "android", test))]
 mod call_state;
 #[cfg(target_os = "ios")]
@@ -92,6 +94,7 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
             default_theme: false,
             theme_dev: None,
             build: Build {
+                version: build.version().to_owned(),
                 headline: build.headline(),
                 channel: build.channel().label(),
                 details: build.details(),

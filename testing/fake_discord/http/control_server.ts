@@ -61,6 +61,11 @@ import { changeMembers, memberUpdated } from "../guild/member_list.ts";
 export async function serverControls(req: Request, path: string, origin: string, url: URL): Promise<Response | null> {
   if (path === "/_control/sessions") return Response.json(sessionCounts);
   if (path === "/_control/cookies") return Response.json(cookieCounts);
+  // The servers the session connected last subscribed to.
+  if (path === "/_control/subscribed") {
+    const last = [...sockets].findLast((ws) => ws.data.identified);
+    return Response.json([...(last?.data.subscribed ?? [])]);
+  }
   if (path === "/_control/list-requests") return Response.json(listRequests);
   if (path === "/_control/note-reads") return Response.json(noteReads);
   if (path === "/_control/badge-reads") return Response.json(badgeReads);

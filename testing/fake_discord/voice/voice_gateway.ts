@@ -99,7 +99,7 @@ export function voiceMessage(ws: Socket, text: string) {
           av1Packets: 0, av1ValidPackets: 0, av1MalformedPackets: 0, av1Frames: 0,
           av1Markers: 0, av1FragmentedPackets: 0, av1Obus: 0,
           senderReports: 0, reportedPackets: 0,
-          audioPackets: 0, audioUndecryptable: 0, audioSenderReports: 0, speaking: null,
+          audioPackets: 0, audioLargest: 0, audioUndecryptable: 0, audioSenderReports: 0, speaking: null,
           ssrc: ws.data.ssrc, rtcpCounter: 1, nacked: null, retransmitted: 0, badRetransmissions: 0,
           lastRtxPayloadType: null,
         };

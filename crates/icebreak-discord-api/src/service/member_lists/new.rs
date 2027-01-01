@@ -18,6 +18,7 @@ impl MemberLists {
             kept,
             shown: None,
             ranges: FIRST_RANGE.to_vec(),
+            followed: HashSet::new(),
             subscribed: HashMap::new(),
             stale: Box::pin(tokio::time::sleep(LIST_FRESH)),
             dirty: false,
@@ -123,8 +124,25 @@ impl MemberLists {
             self.keep(list);
         }
         self.subscribed.clear();
+        self.followed.clear();
         self.asked.clear();
         self.dirty = false;
+    }
+
+    /// Subscribes to a server for a channel loaded ahead there, unless it
+    /// is already: a large one sends its messages only to subscribers, and
+    /// a page that missed some must never show as the latest.
+    pub(in super::super) async fn follow(
+        &mut self,
+        gateway: &mut Gateway,
+        guild: String,
+    ) -> Result<()> {
+        if self.viewing.contains(&guild) || self.followed.contains(&guild) {
+            return Ok(());
+        }
+        gateway.subscribe(&guild, None).await?;
+        self.followed.insert(guild);
+        Ok(())
     }
 
     /// Asks when `guild`'s busy voice channels' calls started, once a

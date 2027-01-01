@@ -189,12 +189,9 @@ impl RoomsOpeningActions for Application {
         let Some(room) = opens_on else {
             return vec![];
         };
-        let wanted = !state.preview && state.discord().online && state.chosen() != Some(room);
-        let listed = state.rooms.iter().find(|listed| {
-            listed.id == room
-                && listed.network == Network::Discord
-                && !(listed.voice || listed.forum || listed.locked)
-        });
+        let wanted = !state.preview && state.discord().online;
+        let listed = state.rooms.iter().find(|listed| listed.id == room);
+        let listed = listed.filter(|listed| self.loads_ahead(listed));
         let Some(listed) = listed.filter(|_| wanted) else {
             return vec![];
         };

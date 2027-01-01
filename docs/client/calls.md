@@ -288,9 +288,9 @@ card beside a sidebar row isn't shown. A DM's call takes six tenths of the
 room between the system's bars.
 
 A tile can't pop out, as a phone has no second window, so nothing offers it
-or Stay On Top. Android and iOS can't capture a camera or a screen yet, so
-they offer neither the camera nor Go Live, and a DM's header has no video
-call.
+or Stay On Top. Neither captures a camera yet, so they offer none, and a DM's
+header has no video call. On Android, Go Live shares the screen or one app
+([Go Live](../discord/go-live.md#on-android)); iOS has no Go Live yet.
 
 While there's a call that the page doesn't show, a green bar across the top
 of the page (`bar.rs`) says what the call is doing, where and for how long,
@@ -310,7 +310,8 @@ locked screen doesn't queue one for each time someone spoke.
 On Android, from joining until leaving:
 
 - A foreground service of the microphone's type (media playback's where the
-  microphone is refused, until it's allowed) with a call notification: the channel's name, what the
+  microphone is refused, until it's allowed; the screen's too while that's
+  shared) with a call notification: the channel's name, what the
   call is doing, its time, Mute or Unmute, and Hang up; a tap returns to
   Icebreak. Swiping Icebreak from the recent apps leaves the call, as does
   anything else that destroys its activity: the window goes, and without the
@@ -320,6 +321,8 @@ On Android, from joining until leaving:
   marked as voice communication (`voice_streams.rs`), so the volume keys
   change the call's volume and the system keeps the mode: Android 12 and
   later drops it within seconds from an app that plays and records only media.
+  The phone's own cleaning of the microphone stays off unless the voice
+  settings turn it on ([voice](../discord/voice.md)).
   While a phone call rings or
   another use takes the sound for a while, the call is deafened and muted, and
   comes back as it was. Another app that plays for good is left to play beside

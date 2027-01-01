@@ -56,6 +56,10 @@ pub(super) struct MemberLists {
     names: Arc<RwLock<Names>>,
     /// Servers with a channel on screen, subscribed again after reconnecting.
     viewing: HashSet<String>,
+    /// Servers subscribed to this session for a channel loaded ahead there,
+    /// with none on screen yet. A new session loads those channels again,
+    /// which follows their servers again.
+    followed: HashSet<String>,
     /// The servers asked this session when their busy voice channels'
     /// calls started, with op 43, and the server on screen, a forum's
     /// included, which a new session asks again; none for a DM.

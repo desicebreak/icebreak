@@ -127,6 +127,20 @@ pub struct Advanced {
     pub powerful: bool,
 }
 
+impl Advanced {
+    /// Why each part of the OS sandbox that is off is, where the rest of it is
+    /// on, from the report's `missing:`. Empty where none of it is.
+    pub fn sandbox_partly(&self) -> impl Iterator<Item = &str> {
+        let some = self.sandbox_report.lines().any(|line| line == "applied:");
+        self.sandbox_report
+            .lines()
+            .skip_while(|line| *line != "missing:")
+            .skip(1)
+            .map_while(|line| line.strip_prefix("  "))
+            .filter(move |_| some)
+    }
+}
+
 impl Default for Advanced {
     /// The pair the helper has always run with, from
     /// [`icebreak_plugin_api::limits::Limits::default`]: one number for the

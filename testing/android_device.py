@@ -59,7 +59,7 @@ FIREWALL = (
 KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216, 2015))
 KEY_PITCH, SPACE_BAR, RETURN_KEY = 108, (540, 2180), (995, 2180)
 # What adb says when its connection to the emulator is gone, before it does anything.
-LOST = (b'error: device offline', f"device '{SERIAL}' not found".encode(), b'no devices/emulators found')
+LOST = (b'device offline', f"device '{SERIAL}' not found".encode(), b'no devices/emulators found')
 # What only reads the device, so is safe to ask again where the connection went
 # while it ran: adb then exits with 255 and says nothing.
 READS = ('dumpsys', 'cat', 'getprop', 'pidof', 'ls', 'getconf')
@@ -68,6 +68,8 @@ READS = ('dumpsys', 'cat', 'getprop', 'pidof', 'ls', 'getconf')
 def lost(arguments, done):
     """Whether `done` is of a command that adb lost and can be given again."""
     if any(words in done.stderr for words in LOST):
+        return True
+    if arguments[0] in ('reverse', 'forward') and b'error: closed' in done.stderr:
         return True
     command = ' '.join(arguments[1:]) if arguments[:1] == ('shell',) else ''
     return done.returncode == 255 and not done.stderr.strip() and command.startswith(READS)
@@ -182,7 +184,9 @@ class Device:
 
     def adb(self, *arguments, check=True, timeout=120):
         done = self.run_adb(*arguments, timeout=timeout)
-        if done.returncode and self.links and lost(arguments, done):
+        for _ in range(5):
+            if not (done.returncode and self.links and lost(arguments, done)):
+                break
             self.relink()
             done = self.run_adb(*arguments, timeout=timeout)
         if check and done.returncode:
@@ -206,6 +210,9 @@ class Device:
                 raise Failure('adb lost the emulator, which did not come back within 60 s') from None
             for arguments in self.links:
                 done = self.run_adb(*arguments)
+                if done.returncode and lost(arguments, done):
+                    time.sleep(1)
+                    return  # Lost once more, which the caller's next try finds.
                 if done.returncode:
                     raise Failure(f'adb {" ".join(arguments)}: {done.stderr.decode(errors="replace").strip()}')
             if self.logcat and self.logcat.poll() is not None:
@@ -474,14 +481,14 @@ class Device:
         return (element['rect'][1] + element['rect'][3]) * SCALE
 
     def scroll_to(self, what, match, seconds=60, above=.66):
-        """Swipes up until the element is wholly in the screen's upper `above`, and taps nothing."""
+        """Swipes up until the element rests wholly in the screen's upper `above`, and taps nothing."""
         def shown():
             element = self.find(match)
             if element and element['rect'] and self.bottom(element) < HEIGHT * above:
-                return element
-            # Refused where the software GPU stalls for seconds; the next round swipes again.
+                time.sleep(.3)  # A list glides on after a swipe, and a tap would miss.
+                return element if (self.find(match) or {}).get('rect') == element['rect'] else None
             self.shell('input', 'swipe', str(WIDTH // 2), str(HEIGHT * 3 // 5), str(WIDTH // 2),
-                       str(HEIGHT // 5), '400', check=False)
+                       str(HEIGHT // 5), '400', check=False)  # Refused while the software GPU stalls.
 
         return until(what, shown, seconds, 1.5)
 

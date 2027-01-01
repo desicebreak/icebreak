@@ -86,8 +86,10 @@ export type Received = Decoded & {
   senderReports: number;
   reportedPackets: number;
   /** The stream's sound: Opus packets on its audio SSRC, those that didn't
-   * open or weren't Opus, sender reports, and op 5's speaking value. */
+   * open or weren't Opus, the bytes of Opus in the largest, sender reports,
+   * and op 5's speaking value. */
   audioPackets: number;
+  audioLargest: number;
   audioUndecryptable: number;
   audioSenderReports: number;
   speaking: number | null;

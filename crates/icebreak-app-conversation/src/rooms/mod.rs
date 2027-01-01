@@ -5,10 +5,12 @@ use crate::*;
 use icebreak_app_state::state::rooms::MenuChoice;
 use icebreak_model::chat::Muting;
 
+mod in_view;
 mod opening;
 mod people;
 mod view;
 
+pub use in_view::RoomsInViewActions;
 pub use opening::RoomsOpeningActions;
 pub use people::RoomsPeopleActions;
 pub use view::RoomsViewActions;

@@ -61,9 +61,9 @@ static COST: LazyLock<watch::Sender<Cost>> = LazyLock::new(|| {
 
 fn set(change: impl FnOnce(&mut Cost)) {
     COST.send_if_modified(|cost| {
-        let was = cost.limited();
+        let was = (cost.limited(), cost.hidden);
         change(cost);
-        was != cost.limited()
+        was != (cost.limited(), cost.hidden)
     });
 }
 
@@ -87,6 +87,16 @@ pub async fn unmetered() -> Budget {
     let mut changes = COST.subscribe();
     let _ = changes.wait_for(|cost| !cost.limited()).await;
     Budget::for_device(PHONE, false)
+}
+
+/// Whether nobody can see what would load ahead; see [`set_hidden`].
+pub fn hidden() -> bool {
+    COST.borrow().hidden
+}
+
+/// Waits until Icebreak shows, whatever the network costs.
+pub async fn shown() {
+    let _ = COST.subscribe().wait_for(|cost| !cost.hidden).await;
 }
 
 pub(crate) fn monitor() {

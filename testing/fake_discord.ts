@@ -197,6 +197,9 @@
 // buttons and a menu under its text, and one of components outside a
 // container, with a gallery of its attachments and a file. It answers with
 // the notice's id.
+// POST /_control/forwarded-card makes Status Bot show a post from another site in
+// the group DM, or ?from=ID, as link bots do (Markdown with custom emoji, a
+// picture, buttons with emoji), and Carol forward it to #general, or ?channel=ID.
 // POST /_control/unlooked-reply?channel=ID&to=ID makes Bob reply to a message
 // in a channel, live and in its history without `referenced_message`, as when
 // Discord didn't look the original up, and answers with the reply's id.

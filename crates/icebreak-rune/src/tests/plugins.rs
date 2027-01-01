@@ -6,6 +6,7 @@ use icebreak_app_state::Effect;
 use icebreak_plugin_api::PluginId;
 use icebreak_plugins_store::safe_mode::{Crash, Why};
 use icebreak_plugins_ui::{
+    page::{FetchError, Find, Review, View as PageView},
     slots::{Slot, Slots},
     ui::{Cell, Kind, PluginName, Row, ToastCard, Tree},
 };
@@ -411,4 +412,111 @@ fn remaining_plugin_slots_render() {
     if first_msg.is_some() {
         assert!(runtime.find("pt/com.example.more/Message/0/0/0").is_some());
     }
+}
+
+#[test]
+fn a_plugin_found_by_address_is_reviewed_before_it_installs() {
+    let mut runtime = preview();
+    runtime
+        .state
+        .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
+    let _ = runtime.state.client.take_plugin_page_dirty();
+    let page = PageView {
+        find: Find::Review(Box::new(Review {
+            id: "com.example.found".into(),
+            name: "Found".into(),
+            version: "2.0.0".into(),
+            source: "https://example.com/found".into(),
+            capabilities: vec!["messages.read".into()],
+            network: vec!["api.example.com".into()],
+            powerful: vec!["Run a program on this computer.".into()],
+            ..Review::default()
+        })),
+        ..PageView::default()
+    };
+    runtime.state.plugins_ui.page = Some(page);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+
+    assert!(runtime.find("settings/plugins/address").is_some());
+    assert!(runtime.find("plugin-review").is_some());
+    let says = |runtime: &rune::Runtime<crate::window::Window>, words: &str| {
+        runtime
+            .elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(words))
+    };
+    assert!(says(&runtime, "Connects to api.example.com"));
+    assert!(says(&runtime, "Run a program on this computer."));
+
+    // A powerful permission is ticked first: until then Install does nothing.
+    press(&mut runtime, "plugin-review/understood");
+    assert!(runtime.state.plugins_ui.review_understood);
+    press(&mut runtime, "plugin-review/understood");
+    runtime.click("plugin-review/install");
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("plugin-review").is_some());
+
+    escape(&mut runtime);
+    assert!(runtime.find("plugin-review").is_none());
+    assert!(runtime.state.settings.open, "Settings stays open under it");
+
+    // A failure is said under the field.
+    runtime.state.plugins_ui.page.as_mut().unwrap().find = Find::Failed {
+        url: "https://example.com/none".into(),
+        error: FetchError::NoManifest,
+    };
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(says(
+        &runtime,
+        "That repository has no icebreak-plugin.toml."
+    ));
+}
+
+#[test]
+fn a_long_address_scrolls_inside_its_field() {
+    let mut runtime = preview();
+    runtime
+        .state
+        .open_settings_on(icebreak_rune_settings::settings::Section::Plugins);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "settings/plugins/address");
+    for letter in "https://example.com/".repeat(8).chars() {
+        runtime.key(KeyEvent {
+            key: Key::Text(letter.to_string()),
+            mods: Mods::default(),
+        });
+    }
+    runtime.frame(1.0 / 60.0);
+    let field = runtime
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("settings/plugins/address"))
+        .expect("the field");
+    assert!(field.single_line_scroll > 0.0, "it follows the caret");
+}
+
+#[test]
+fn asking_settings_for_a_plugin_opens_the_plugin_system() {
+    use icebreak_plugins_ui::page::Request;
+    use icebreak_rune_plugins_ui::WindowPlugins;
+
+    let ping =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js");
+    let mut runtime = super::signed_out();
+    assert!(runtime.state.client.state().plugins.is_none());
+    runtime
+        .state
+        .plugin_request(Request::InstallFile(ping.clone()));
+    assert!(runtime.state.client.state().plugins.is_some());
+    let page = runtime.state.plugins_ui.page.as_ref().expect("the page");
+    assert_eq!(page.installed.len(), 1);
+    assert_eq!(page.installed[0].name, "Ping");
+
+    // The sample conversations of `--preview` keep no plugins.
+    let mut runtime = preview();
+    runtime.state.plugin_request(Request::InstallFile(ping));
+    assert!(runtime.state.client.state().plugins.is_none());
 }

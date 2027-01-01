@@ -14,12 +14,24 @@ use icebreak_rune_kit::{
 };
 
 pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
+    let shown = within(w, item, index, file, f32::INFINITY);
+    if covered(w, item, index, file) {
+        return shown;
+    }
+    super::gif_star::over(w, item, index, file, shown)
+}
+
+/// Whether `file` is a spoiler nobody has opened.
+fn covered(w: &Window, item: &str, index: usize, file: &Attachment) -> bool {
+    file.spoiler && !w.revealed.contains(&format!("spoiler/{item}/{index}"))
+}
+
+/// [`view`], a picture at most `most` a side: the thumbnail beside a card's
+/// text.
+pub(super) fn within(w: &Window, item: &str, index: usize, file: &Attachment, most: f32) -> El {
     let look = &w.look;
-    if file.spoiler {
-        let key = format!("spoiler/{item}/{index}");
-        if !w.revealed.contains(&key) {
-            return spoiler_card(look, &key);
-        }
+    if covered(w, item, index, file) {
+        return spoiler_card(look, &format!("spoiler/{item}/{index}"));
     }
     if file.video {
         return super::media_menu::attach(
@@ -37,7 +49,8 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
         && !file.preview_failed
         && (file.image || file.preview.is_some())
     {
-        return picture(w, item, index, file, width, height);
+        let scale = (most / width.max(height)).min(1.0);
+        return picture(w, item, index, file, width * scale, height * scale);
     }
     if file.placement == Placement::Sticker {
         return text(i18n::fill(tr("Sticker: {}"), &[&file.name]))
@@ -181,6 +194,8 @@ fn gif_badge(item: &str, index: usize) -> El {
     row()
         .key(format!("gif-badge/{item}/{index}"))
         .absolute(6.0, 6.0)
+        // The star takes its place under the pointer.
+        .group_opacity(1.0, 0.0)
         .h(21.0)
         .px(4.5)
         .center()

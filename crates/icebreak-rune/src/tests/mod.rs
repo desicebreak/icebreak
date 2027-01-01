@@ -9,6 +9,7 @@ use icebreak_protocol::runtime::BackgroundRuntime;
 use rune::{App, Env, Key, KeyEvent, Mods, Runtime};
 
 mod animate_kinds;
+mod app_cards;
 mod apply;
 mod arrange;
 mod banners;
@@ -28,7 +29,9 @@ mod desktop;
 mod desktop_parity;
 mod dm_list;
 mod emoji_cards;
+mod forwards;
 mod friends_page;
+mod gif_star;
 mod interactions;
 mod keeps_place;
 mod keybinds;
@@ -76,6 +79,7 @@ mod plugin_rows;
 mod plugin_tabs;
 #[cfg(feature = "plugins")]
 mod plugins;
+mod present_pill;
 mod profile_account;
 mod profile_editor;
 mod profile_full;

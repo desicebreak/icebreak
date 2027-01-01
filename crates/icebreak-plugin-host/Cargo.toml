@@ -39,8 +39,15 @@ rquickjs.workspace = true
 gix.workspace = true
 
 # Landlock and seccomp for `run`'s sandbox, through raw syscalls.
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 libc = "0.2.191"
+
+# `rquickjs` carries no bindings to QuickJS made for Android; this has its
+# build make them. The version it uses.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs-sys = { version = "0.15.0", default-features = false, features = ["bindgen"] }
+# `gix` hands over its client to be given the phone's certificates.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
 
 # The job object and token the helper reads back, what it does to its own token,
 # and the mitigation policies (sandbox/windows.rs); HeapCompact (runtime/settle.rs);

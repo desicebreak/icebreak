@@ -226,7 +226,11 @@ pub fn menu(w: &Window, share: &Share) -> El {
             w,
             "call/share-dialog".into(),
             (
-                tr("Screen or window"),
+                if cfg!(target_os = "android") {
+                    tr("Screen or app")
+                } else {
+                    tr("Screen or window")
+                },
                 Some(tr("Picked in the system's dialog")),
             ),
             share.pick == Some(dialog_index),

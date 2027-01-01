@@ -38,6 +38,8 @@ pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     w.playback.new_view();
     w.call_video.watched_drawn.borrow_mut().clear();
     w.call_video.cameras_drawn.borrow_mut().clear();
+    // The bar goes by the width too.
+    mobile::note(w, cx);
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     let window = title_bar::wrap(w, cx, bar, page);
@@ -87,7 +89,6 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     // Whatever can be pressed says so under the pointer.
     cx.press_cursor(rune::Cursor::Pointer);
     let state = w.client.state();
-    mobile::note(w, cx);
     if !(state.preview || state.primary().signed_in.is_some()) {
         return share_to::over_sign_in(w, signin::view(w));
     }

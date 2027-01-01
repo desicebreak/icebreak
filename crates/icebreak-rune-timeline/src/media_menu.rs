@@ -1,5 +1,5 @@
-//! The right-click menu of a message's picture or video: copy the picture,
-//! save the file, copy or open its link.
+//! The right-click menu of a message's picture or video: keep a GIF among
+//! the favourites, copy the picture, save the file, copy or open its link.
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::Attachment;
@@ -25,9 +25,12 @@ const WIDTH: f32 = 200.0;
 
 /// `picture` with the menu opening on a right-click.
 pub fn attach(picture: El, item: &str, index: usize, file: &Attachment) -> El {
-    let (item, video) = (item.to_owned(), file.video);
+    let (item, video, gif) = (item.to_owned(), file.video, file.gif.is_some());
     picture.on_secondary_press(move |w: &mut Window, press, tx: &mut Tx| {
         w.felt(tx);
+        if gif {
+            super::gif_star::want(w);
+        }
         w.areas.messages.media = Some(Menu {
             item: item.clone(),
             index,
@@ -55,6 +58,7 @@ pub fn attach_where_shared(
 
 #[derive(Clone, Copy)]
 enum Act {
+    Favorite,
     CopyImage,
     Save,
     Share,
@@ -73,6 +77,13 @@ fn file<'a>(w: &'a Window, menu: &Menu) -> Option<&'a Attachment> {
 fn rows(w: &Window, menu: &Menu, file: &Attachment) -> Vec<(Act, &'static str, &'static str)> {
     let link = file.url.is_some();
     let mut rows = Vec::new();
+    if let Some(gif) = &file.gif {
+        rows.push((
+            Act::Favorite,
+            "favorite",
+            super::gif_star::label(w, &gif.url),
+        ));
+    }
     if link && !menu.video && file.image {
         rows.push((Act::CopyImage, "copy-image", tr("Copy Image")));
     }
@@ -104,6 +115,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
     };
     let (name, link) = (file.name.clone(), file.url.clone());
     match act {
+        Act::Favorite => super::gif_star::toggle(w, &menu.item, menu.index),
         Act::CopyImage => w.dispatch(Action::CopyAttachment {
             item: menu.item.clone(),
             index: menu.index,

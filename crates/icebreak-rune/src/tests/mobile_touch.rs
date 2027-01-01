@@ -271,3 +271,37 @@ fn a_tablet_held_upright_has_the_phones_composer_and_room_to_type() {
         assert_eq!(shows(&runtime, "composer/gif"), desktops, "{size:?}");
     }
 }
+
+#[test]
+fn what_a_finger_lands_on_loads_before_it_lifts_but_not_as_it_scrolls() {
+    let ahead = |runtime: &Runtime<Window>| {
+        let peek = &runtime.state.areas.server_admin.peek;
+        peek.ahead.as_ref().map(|(place, _)| place.clone())
+    };
+    let mut runtime = touch_phone();
+    let [x, y, width, height] = rect(&runtime, "row").expect("a conversation");
+    let (x, y) = (x + width / 2.0, y + height / 2.0);
+
+    runtime.touch(1, TouchPhase::Started, x, y, 1.0);
+    runtime.frame(0.001);
+    assert!(ahead(&runtime).is_some(), "it waits for a flick to show");
+    // Sooner than a pointer's 60 ms, and before the finger lifts.
+    for _ in 0..4 {
+        runtime.frame(0.010);
+    }
+    assert_eq!(ahead(&runtime), None, "it was asked for");
+    runtime.touch(1, TouchPhase::Cancelled, x, y, 1.05);
+
+    // Too low for its rows, so the list scrolls.
+    runtime.set_viewport((390.0, 320.0), 1.0);
+    frames(&mut runtime, 4);
+    let [x, y, width, height] = rect(&runtime, "row").expect("a conversation");
+    let (x, y) = (x + width / 2.0, y + height / 2.0);
+    runtime.touch(1, TouchPhase::Started, x, y, 2.0);
+    runtime.frame(0.001);
+    assert!(ahead(&runtime).is_some());
+    runtime.touch(1, TouchPhase::Moved, x, y - 60.0, 2.01);
+    runtime.frame(0.001);
+    assert_eq!(ahead(&runtime), None, "the scroll took the press away");
+    runtime.touch(1, TouchPhase::Ended, x, y - 60.0, 2.02);
+}

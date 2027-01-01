@@ -64,6 +64,8 @@ pub(super) enum Request {
         deaf: bool,
         video: bool,
     },
+    /// A server with a channel loading ahead, whose messages it needs live.
+    Follow(String),
     View {
         guild: String,
         channel: Option<String>,

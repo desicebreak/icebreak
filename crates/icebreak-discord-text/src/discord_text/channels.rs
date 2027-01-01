@@ -1,7 +1,7 @@
 //! The open channel and those open lately, and who is typing in them.
 
-use super::guesses::GUESSES;
 use super::*;
+use super::{guesses::GUESSES, in_view::IN_VIEW};
 use std::sync::Mutex;
 
 struct PreviewEntry {
@@ -27,9 +27,18 @@ pub(super) struct PreviewCache {
 }
 
 /// Recent DMs and unread server channels loaded as Discord connects, so the
-/// ones likeliest to be opened open at once.
-const PREFETCHED_DMS: usize = 15;
-const PREFETCHED_UNREAD: usize = 6;
+/// ones likeliest to be opened open at once. A phone leaves the channels to
+/// the list in view (`in_view.rs`): it would follow whole servers for them.
+const PREFETCHED_DMS: usize = if icebreak_discord_api::media_policy::PHONE {
+    5
+} else {
+    15
+};
+const PREFETCHED_UNREAD: usize = if icebreak_discord_api::media_policy::PHONE {
+    0
+} else {
+    6
+};
 /// What the previews kept may take on a display with a pixel to each point.
 pub(super) const PREVIEW_CACHE_BYTES: usize = if icebreak_discord_api::media_policy::PHONE {
     8 * 1024 * 1024
@@ -177,6 +186,8 @@ impl PreviewCache {
 pub struct Channels {
     /// What the pointer has loading ahead of a click.
     pub(super) guesses: guesses::Guesses,
+    /// What the sidebar shows, whose likeliest load too.
+    pub(super) in_view: in_view::InView,
     pub(super) open: Option<OpenChannel>,
     /// A thread shown beside the open channel, kept as live as it.
     pub(super) aside: Option<OpenChannel>,
@@ -286,8 +297,8 @@ impl Channels {
     }
 
     /// Keeps a channel among the recent ones: up to [`KEPT_CHANNELS`]
-    /// visited, and [`GUESSES`] more in all, where those loaded ahead and
-    /// never opened go first.
+    /// visited, and [`GUESSES`] and [`IN_VIEW`] more in all, where those
+    /// loaded ahead and never opened go first.
     pub(super) fn keep(&mut self, channel: Option<OpenChannel>) {
         if let Some(mut channel) = channel {
             channel.shelve();
@@ -303,7 +314,7 @@ impl Channels {
             let ahead = if visited.count() > KEPT_CHANNELS {
                 Some(false)
             } else {
-                (self.recent.len() > KEPT_CHANNELS + GUESSES).then_some(true)
+                (self.recent.len() > KEPT_CHANNELS + GUESSES + IN_VIEW).then_some(true)
             };
             if let Some(ahead) = ahead
                 && let Some(evict) = self.recent.iter().position(|kept| kept.prefetched == ahead)
@@ -358,7 +369,10 @@ impl Channels {
         discord: &Discord,
         done: &UnboundedSender<Done>,
     ) {
-        if cfg!(any(target_os = "android", target_os = "ios")) {
+        // What was in view missed events while it was gone.
+        self.in_view.again();
+        if icebreak_discord_api::media_policy::hidden() {
+            self.in_view.held = true;
             return;
         }
         use icebreak_discord_proto::ready::{Access, permission};

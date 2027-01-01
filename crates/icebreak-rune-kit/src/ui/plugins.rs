@@ -53,6 +53,12 @@ pub struct PluginsUi {
     pub empty_input: TextEdit,
     #[cfg(feature = "plugins")]
     pub delete_confirm: Option<String>,
+    /// The git address typed to install a plugin from.
+    #[cfg(feature = "plugins")]
+    pub address: TextEdit,
+    /// The open review's powerful permissions are ticked as understood.
+    #[cfg(feature = "plugins")]
+    pub review_understood: bool,
 }
 
 /// What the plugins changed of the interface; nothing in a build without them.

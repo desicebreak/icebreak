@@ -44,12 +44,17 @@ class IcebreakActivity : RuneActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyTestEnvironment()
+        // The plugins' helper, which starts from the one folder Android runs
+        // programs in, and where it may keep what it fetches.
+        Os.setenv("ICEBREAK_PLUGINS", "${applicationInfo.nativeLibraryDir}/libicebreak_plugins.so", true)
+        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
         // Loads the library, which Rune would do next; its start then finds
         // the folder set.
         System.loadLibrary(nativeLibraryName())
         Share.attach(this)
         initialize(applicationContext, this, filesDir.absolutePath)
         CallService.attach(applicationContext)
+        ScreenShare.attach(applicationContext)
         MessageService.attach(applicationContext)
         Connectivity.watch(applicationContext)
         current = this
@@ -95,6 +100,7 @@ class IcebreakActivity : RuneActivity() {
     @Deprecated("The activity has no AndroidX result contracts.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (Share.result(this, requestCode, resultCode, data)) return
+        if (ScreenShare.result(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -130,6 +136,9 @@ class IcebreakActivity : RuneActivity() {
 
         @Volatile
         private var current: IcebreakActivity? = null
+
+        /** The activity there is now, which a system dialog opens over. */
+        fun shown(): Activity? = current
 
         /** Whether recording is allowed; Rust calls this from any thread. */
         @JvmStatic

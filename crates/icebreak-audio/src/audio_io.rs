@@ -103,9 +103,10 @@ pub use lasting::{LastingInput, LastingOutput};
 /// Raises the calling thread to the priority audio threads run at, so a
 /// busy machine, such as one running a game, doesn't hold up what plays:
 /// MMCSS's "Pro Audio" task on Windows, which Discord's and browsers' audio
-/// threads take, and real-time scheduling on Linux, where RealtimeKit lends
-/// it a moment later if the user's limits don't allow it. Otherwise the
-/// thread carries on as it was. It lasts until the thread ends.
+/// threads take, Android's own priority for audio, and real-time scheduling on
+/// Linux, where RealtimeKit lends it a moment later if the user's limits don't
+/// allow it. Otherwise the thread carries on as it was. It lasts until the
+/// thread ends.
 ///
 /// `thread` names it for the log, which says at info level whether it was
 /// raised, and for [`NO_PRIORITY`], which leaves it at normal priority.
@@ -230,19 +231,27 @@ impl Drop for FullSpeed {
     }
 }
 
-static WINDOWS_EFFECTS: AtomicBool = AtomicBool::new(false);
+static SYSTEM_EFFECTS: AtomicBool = AtomicBool::new(false);
 
 /// Lets Windows run its microphone effects, a driver's noise suppression or
 /// beamforming, on microphones that open from now on, and on a call's within
 /// a couple of seconds. Off, microphones open in raw mode, which skips them,
-/// where the device offers it. Elsewhere it changes nothing.
-pub fn set_windows_effects(on: bool) {
-    WINDOWS_EFFECTS.store(on, std::sync::atomic::Ordering::Relaxed);
+/// where the device offers it. On Android the phone cancels echo and noise
+/// in place of Icebreak ([`phone_cleans`]). Elsewhere it changes nothing.
+pub fn set_system_effects(on: bool) {
+    SYSTEM_EFFECTS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(any(windows, feature = "discord"))]
-fn windows_effects() -> bool {
-    WINDOWS_EFFECTS.load(std::sync::atomic::Ordering::Relaxed)
+fn system_effects() -> bool {
+    SYSTEM_EFFECTS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether the phone cancels the microphone's echo and noise itself, as
+/// [`set_system_effects`] asked. Icebreak's own then stay out: one after the
+/// other cuts words up.
+pub fn phone_cleans() -> bool {
+    cfg!(target_os = "android") && SYSTEM_EFFECTS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Whether this system has sound here.
@@ -273,6 +282,10 @@ pub(crate) fn list_devices() -> Option<(
         .filter(|(microphones, speakers)| !microphones.is_empty() || !speakers.is_empty())
 }
 
+#[cfg(all(target_os = "android", feature = "discord"))]
+mod others_on_android;
+#[cfg(all(target_os = "android", feature = "discord"))]
+pub use others_on_android::{screen_sound, set_screen_sound};
 #[cfg(target_os = "android")]
 pub use portable::initialize_android;
 
@@ -531,6 +544,12 @@ pub fn others(
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::ensure!(only.is_none(), "Playback application unavailable");
+        #[cfg(target_os = "android")]
+        return {
+            let _ = skip;
+            others_on_android::others(Box::new(heard), stop)
+        };
+        #[cfg(not(target_os = "android"))]
         platform::others(skip, Box::new(heard), stop)
     }
 }

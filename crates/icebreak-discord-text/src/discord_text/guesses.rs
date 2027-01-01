@@ -11,9 +11,12 @@ use std::time::{Duration, Instant};
 pub(super) const GUESSES: usize = 2;
 /// How many guesses may start in a row, and how long until another may.
 const BURST: u32 = 10;
-const AGAIN: Duration = Duration::from_secs(1);
+/// How many of those the list in view leaves to what's pointed at.
+const POINTED: u32 = 4;
+pub(super) const AGAIN: Duration = Duration::from_secs(1);
 
 /// A room that may open next, and the last message read there.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Guess {
     pub(super) room: String,
     pub(super) read: Option<u64>,
@@ -43,6 +46,20 @@ impl Default for Guesses {
 impl Guesses {
     /// Takes one of the guesses that may start, if any is left.
     fn take(&mut self, now: Instant) -> bool {
+        self.count(now);
+        let some = self.left > 0;
+        self.left = self.left.saturating_sub(1);
+        some
+    }
+
+    /// Takes one for something nobody pointed at, if there are enough.
+    pub(super) fn take_spare(&mut self, now: Instant) -> bool {
+        self.count(now);
+        self.left > POINTED && self.take(now)
+    }
+
+    /// Gives back those that came with time.
+    fn count(&mut self, now: Instant) {
         let counted = *self.counted.get_or_insert(now);
         let back = now.saturating_duration_since(counted).as_secs() / AGAIN.as_secs();
         self.left = self.left.saturating_add(back as u32).min(BURST);
@@ -51,9 +68,6 @@ impl Guesses {
         } else {
             counted + AGAIN * back as u32
         });
-        let some = self.left > 0;
-        self.left = self.left.saturating_sub(1);
-        some
     }
 }
 
@@ -77,9 +91,7 @@ impl Channels {
             self.warm(&guess.room, guess.read, discord, done);
             return;
         }
-        let mut loading = std::mem::take(&mut self.guesses.loading);
-        loading.retain(|room| self.get_mut(room).is_some_and(|channel| channel.asked()));
-        self.guesses.loading = loading;
+        self.guessing();
         if self.guesses.loading.len() >= GUESSES {
             self.guesses.waiting = Some(guess);
         } else if self.guesses.take(Instant::now()) {
@@ -88,11 +100,21 @@ impl Channels {
         }
     }
 
-    /// Starts the guess that waited, once one before it came.
+    /// Whether any guess is still loading.
+    pub(super) fn guessing(&mut self) -> bool {
+        let mut loading = std::mem::take(&mut self.guesses.loading);
+        loading.retain(|room| self.get_mut(room).is_some_and(|channel| channel.asked()));
+        self.guesses.loading = loading;
+        !self.guesses.loading.is_empty()
+    }
+
+    /// Starts the guess that waited, once one before it came, or the next in
+    /// view when none did.
     pub(super) fn next_guess(&mut self, discord: &Discord, done: &UnboundedSender<Done>) {
         if let Some(guess) = self.guesses.waiting.take() {
             self.guess(guess, false, discord, done);
         }
+        self.next_in_view(discord, done);
     }
 
     /// A conversation opens or closes: what was pointed at before that
@@ -118,5 +140,19 @@ mod tests {
         let rested = start + AGAIN * 100;
         assert!((0..BURST).all(|_| guesses.take(rested)));
         assert!(!guesses.take(rested), "no more than at first");
+    }
+
+    #[test]
+    fn the_list_in_view_leaves_guesses_to_the_pointer() {
+        let now = Instant::now();
+        let mut guesses = Guesses::default();
+        let taken = (0..BURST).filter(|_| guesses.take_spare(now)).count();
+        assert_eq!(taken, (BURST - POINTED) as usize);
+        assert!((0..POINTED).all(|_| guesses.take(now)));
+        assert!(
+            !guesses.take_spare(now + AGAIN),
+            "the pointer's come back first"
+        );
+        assert!(guesses.take_spare(now + AGAIN * (POINTED + 1)));
     }
 }

@@ -43,6 +43,8 @@ def test_extras(device):
     sign-in lasts while it runs, so this one starts with the fake's account."""
     return ['--es', 'ICEBREAK_DISCORD_TEST_SERVER', device.fake_url,
             '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}',
+            # An emulator has software video codecs only.
+            '--es', 'ICEBREAK_ANDROID_SOFTWARE_VIDEO', '1',
             # Kept for a process that a tapped notification starts later.
             '--es', 'RUNE_INSPECT_SOCKET', f'localabstract:{INSPECT}']
 

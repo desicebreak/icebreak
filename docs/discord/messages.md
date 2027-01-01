@@ -65,25 +65,32 @@ channel keeps its newest 200 messages as metadata and follows new messages,
 edits, deletions and reactions while it's kept. Opening it again shows those
 without asking Discord, as long as it kept up: its latest page came, and no
 live event went by without it since, as when the connection drops for a new
-session (a resume replays what was missed) or Icebreak falls behind on
-events. Otherwise it waits for a new page before showing messages; those
-still being sent, or that failed to send, stay with it. The UI remembers
-member lists but drops message rows when a room closes. After connecting,
-desktop clients fetch the newest page of up to 15 recent DMs and six
-readable, unmuted, unread text channels, including those it holds that missed
-events. A DM or channel the pointer rests on, or the one a server under it
-opens on, is fetched the same way, ahead of the click, with the page around
-its read marker when its newest page doesn't reach back to it
+session (a resume replays what was missed) or Icebreak falls behind on events.
+Otherwise it waits for a new page before showing messages; those still being
+sent, or that failed to send, stay with it. The UI remembers member lists but
+drops message rows when a room closes. After connecting, Icebreak fetches the
+newest page of up to 15 recent DMs and six readable, unmuted, unread text
+channels, including those it holds that missed events; a phone fetches five DMs
+and no channels. A DM or channel the pointer rests on, or the one a server
+under it opens on, is fetched the same way, ahead of the click, with the page
+around its read marker when its newest page doesn't reach back to it
 (`open_channel/ahead.rs`). That page follows live events until the channel
 opens, and one still on its way then is what the opening waits for. Each such
 guess is a request Discord sees, so two load at once, the latest pointed at
 goes next, and ten may start in a row, with one more each second
-(`guesses.rs`); a channel being pressed waits for none of that. Guesses have
-two places of their own beside the 40 kept, so they never put out a channel
-visited. Requests and spam are skipped. Opening a conversation shares its
-pending request. These background reads neither select the conversation nor
-acknowledge messages. A reply from a previous connection cannot replace a
-newer request.
+(`guesses.rs`); a channel being pressed waits for none of that. Of the
+conversations the sidebar shows, the likeliest six (four on a phone) are
+fetched the same way once it has stayed as it is for 150 ms (`in_view.rs`): one
+at a time, after what's opening and what's pointed at, and only while more than
+four of those ten are left. Nothing is fetched ahead while a phone has Icebreak
+hidden; it goes on as Icebreak shows. Guesses have eight places of their own
+beside the 40 kept (six on a phone), so they never put out a channel visited.
+Discord sends a large server's messages only to subscribers, so fetching a
+channel ahead subscribes to its server first (`Discord::follow`): without that
+its page would miss what's sent before it opens, and show as the latest.
+Requests and spam are skipped. Opening a conversation shares its pending
+request. These background reads neither select the conversation nor acknowledge
+messages. A reply from a previous connection cannot replace a newer request.
 
 All channels share one cache for decoded preview pixels, 32 MiB (8 MiB on a
 phone) times the display's density, with least recently used eviction. Only messages in or near the timeline viewport
@@ -1520,8 +1527,8 @@ Each forward is `POST /channels/{target}/messages` with no content and a
 `message_reference` of type 1 (FORWARD) naming the original's message,
 channel and server, with `X-Context-Properties` of `{"location":
 "forwarding"}`, as Discord's client sends it. Discord copies the original
-into the new message's `message_snapshots`, which Icebreak shows under
-"Forwarded". Discord takes no text with a forward (error 160011), so the
+into the new message's `message_snapshots`, which Icebreak shows beside a
+bar, under "Forwarded" (`message_forward.rs`). Discord takes no text with a forward (error 160011), so the
 message added goes after it as one of its own, with the same location, to
 each conversation the forward reached. A slowmode channel this account
 doesn't bypass gets the forward alone, as the dialog warns, since the
@@ -1535,9 +1542,11 @@ channel of this one it doesn't list, that server's icon and name. Then `•`
 and when the original was sent, from its id's snowflake: the time today,
 `Yesterday at …`, the weekday within the week before, the date alone
 beyond. Clicking it opens the original's conversation at it; one that
-isn't listed is asked for, as a link to a thread is. A forward from a DM,
-or from a listed channel of the same server this account can't read, has
-no footer.
+isn't listed is asked for, as a link to a thread is. Discord's client says
+nothing under a forward from a DM, or from a place this account can't see.
+Icebreak names the person or group of a DM this account is in, and otherwise
+says only when the original was sent. Who wrote it isn't known: Discord
+leaves the author out of the snapshot.
 
 Messages forward as Discord's client allows: those written, by a person or
 an app's command, with no poll, call or activity, and none of the flags it
