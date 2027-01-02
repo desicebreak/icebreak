@@ -228,6 +228,7 @@ impl Window {
     pub fn dispatch_now(&mut self, action: Action) {
         let action = self.mobile_joins(action);
         let enters = self.mobile_enters(&action);
+        self.feel_action(&action);
         self.client.dispatch(action);
         if enters {
             self.mobile_enter();

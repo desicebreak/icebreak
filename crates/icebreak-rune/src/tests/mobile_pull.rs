@@ -103,3 +103,34 @@ fn to_the_right_the_page_goes_as_before() {
     assert_eq!(runtime.state.mobile.pane, Pane::Home);
     assert_eq!(runtime.state.pulled(&item), None);
 }
+
+#[test]
+fn vibration_is_off_basic_or_more_as_chosen() {
+    use icebreak_app_state::Action;
+    use icebreak_model::voice::Command;
+    use icebreak_rune_kit::mobile::Vibration;
+
+    let (mut runtime, _, y) = opened(false);
+    let mut feels = |chosen: Option<&str>| {
+        match chosen {
+            Some(chosen) => runtime.state.prefs.put(Vibration::KEY, &chosen),
+            None => runtime.state.prefs.unset(Vibration::KEY),
+        }
+        runtime.take_haptics();
+        runtime.touch(1, TouchPhase::Started, 340.0, y, 1.0);
+        for (x, at) in [(300.0, 1.1), (270.0, 1.2), (320.0, 1.3)] {
+            runtime.touch(1, TouchPhase::Moved, x, y, at);
+            runtime.frame(1.0 / 60.0);
+        }
+        runtime.touch(1, TouchPhase::Ended, 320.0, y, 1.4);
+        frames(&mut runtime, 40);
+        let pulled = runtime.take_haptics().len();
+        runtime.state.dispatch(Action::Voice(Command::Mute(true)));
+        runtime.update(|_, _| {});
+        frames(&mut runtime, 40);
+        (pulled, runtime.take_haptics().len())
+    };
+    assert_eq!(feels(None), (1, 0), "basic is the default");
+    assert_eq!(feels(Some("off")), (0, 0));
+    assert_eq!(feels(Some("more")), (1, 1));
+}

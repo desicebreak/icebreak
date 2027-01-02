@@ -10,7 +10,7 @@ use icebreak_audio::{
 };
 
 use super::catalog::{Card, Key, keys};
-use icebreak_rune_kit::window::Window;
+use icebreak_rune_kit::{mobile::Vibration, window::Window};
 
 /// A switch kept under its `layout.toml` key, with its default, for the
 /// settings that need no field of their own.
@@ -104,6 +104,9 @@ pub(super) fn at_default(w: &Window, key: Key) -> bool {
         Key::TextSize => {
             super::accessibility::text_px(w) == icebreak_rune_kit::prefs::applied::DEFAULT_TEXT_SIZE
         }
+        Key::Vibration => prefs
+            .get::<String>(Vibration::KEY)
+            .is_none_or(|v| v == "basic"),
         Key::ScrollSpeed => prefs.get::<u16>("scroll_speed").is_none_or(|s| s == 100),
         Key::ChatDisplay => !prefs.message_display_compact,
         Key::GroupSpacing => prefs.get::<u8>("message_group_spacing").is_none(),
@@ -181,6 +184,7 @@ fn restore(w: &mut Window, key: Key) {
             prefs.unset("chat_text_size");
             prefs.unset("text_size");
         }
+        Key::Vibration => prefs.unset(Vibration::KEY),
         Key::ScrollSpeed => prefs.unset("scroll_speed"),
         Key::ChatDisplay => prefs.set_compact(false),
         Key::GroupSpacing => prefs.unset("message_group_spacing"),

@@ -11,6 +11,7 @@
 //! are the desktop's own, so a feature ported to one is on the other.
 
 mod bar;
+mod felt;
 mod pages;
 mod pull;
 mod sheet;
@@ -24,6 +25,7 @@ use crate::{
 };
 
 pub use bar::{TAP, back, header, tools};
+pub use felt::Vibration;
 pub use pages::{section_list, section_list_short, sections};
 pub use pull::{Pull, Reach};
 pub use sheet::bottom as bottom_sheet;

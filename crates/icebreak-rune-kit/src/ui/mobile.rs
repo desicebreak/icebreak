@@ -42,6 +42,8 @@ pub struct Mobile {
     pub swipe: crate::mobile::Swipe,
     /// The message a finger pulls to the side.
     pub pull: crate::mobile::Pull,
+    /// What an action just done is felt as, at the next frame.
+    pub feels: Option<rune::Haptic>,
     /// The conversation's "more" sheet, holding the header's actions.
     pub more_open: bool,
     /// A settings screen shows a section's page, not its list of sections.
@@ -66,6 +68,7 @@ impl Default for Mobile {
             touch: TOUCH,
             swipe: Default::default(),
             pull: Default::default(),
+            feels: None,
             more_open: false,
             detail: false,
             sections_at: 0.0,

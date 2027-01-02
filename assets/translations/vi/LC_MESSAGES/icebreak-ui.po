@@ -1894,6 +1894,14 @@ msgstr "Chặn"
 msgid "Bans by default are by account and IP. A user can circumvent an IP ban by using a proxy. Ban circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "Theo mặc định, lệnh cấm áp dụng cho tài khoản và IP. Người dùng có thể lách lệnh cấm IP bằng proxy. Bật xác minh điện thoại trong Thiết lập An toàn sẽ khiến việc lách lệnh cấm trở nên rất khó."
 
+#: crates/icebreak-rune-settings/src/settings/accessibility.rs
+msgid "Basic"
+msgstr "Cơ bản"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Basic is menus you hold for, reactions and swiped messages. More adds sending, switching pages and call buttons. Your device's own touch feedback setting can still turn all of it off."
+msgstr "Cơ bản gồm menu khi nhấn giữ, biểu cảm và tin nhắn được vuốt. Thêm còn có gửi tin, chuyển trang và các nút cuộc gọi. Cài đặt phản hồi chạm của thiết bị vẫn có thể tắt tất cả."
+
 #: crates/icebreak-rune-server-admin/src/server_settings/access.rs
 msgid "Be civil and respectful"
 msgstr "Cư xử văn minh và tôn trọng"
@@ -6765,7 +6773,7 @@ msgstr "Tháng/Ngày/Năm"
 msgid "Moon"
 msgstr "Mặt trăng"
 
-#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people/row.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people/row.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "More"
 msgstr "Những Mục Khác"
 
@@ -7654,7 +7662,7 @@ msgstr "Đánh số các dòng mã"
 msgid "Objects"
 msgstr "Các đối tượng"
 
-#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Off"
 msgstr "Tắt"
 
@@ -12400,6 +12408,10 @@ msgstr "Xác minh thiết bị này để gửi tin nhắn"
 msgid "Verify with something else"
 msgstr "Xác minh bằng tính năng khác"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
+msgid "Vibration"
+msgstr "Rung"
+
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Video"
 msgstr "Video"
@@ -12703,6 +12715,10 @@ msgstr "Những gì các thành viên trong server đang phát, nằm trên danh
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "What question do you want to ask?"
 msgstr "Câu hỏi bạn muốn đặt ra là gì?"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "What your device vibrates for as you touch it."
+msgstr "Khi nào thiết bị rung lúc bạn chạm vào."
 
 #: crates/icebreak-rune-people/src/status/editor.rs
 msgid "What's happening?"

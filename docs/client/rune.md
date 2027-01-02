@@ -609,8 +609,10 @@ nothing. To the right the same drag still goes Home.
 person's, a channel's or a server's menu. A server, folder or channel that may
 be moved is lifted by the same hold: let go where it was lifted it opens its
 menu, and dragged away it moves (`Window::held_in_place`). Opening a menu this
-way and reacting are felt (`Window::felt`, Rune's haptics, which follow the
-system's touch feedback setting).
+way and reacting are felt (`mobile/felt.rs`, Rune's haptics, which follow the
+system's touch feedback setting). Settings → Accessibility → Vibration
+(`vibration`) turns them off, or adds sending, swiping to another page, and a
+call's join, leave, mute and deafen.
 
 **The system's settings.** A touch screen's text size grows the whole view on
 top of the zoom level, as far as leaves 320 points across

@@ -142,6 +142,9 @@ impl Window {
                 let through = !drag.cancelled()
                     && (travel > width * COMMIT || (speed > FLICK && travel > 0.0));
                 let home = forward != through;
+                if through {
+                    self.felt_page(tx);
+                }
                 self.mobile.pane = if home { Pane::Home } else { Pane::Conversation };
                 let end = if home { width } else { 0.0 };
                 if self.motion_reduced() {

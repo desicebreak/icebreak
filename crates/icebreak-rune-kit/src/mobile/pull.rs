@@ -127,11 +127,14 @@ impl Window {
                 pull.due = None;
                 pull.reach = reach;
                 if more {
-                    tx.haptic(Haptic::Impact(if reach == Reach::Far {
-                        ImpactStrength::Medium
-                    } else {
-                        ImpactStrength::Light
-                    }));
+                    self.felt_as(
+                        Haptic::Impact(if reach == Reach::Far {
+                            ImpactStrength::Medium
+                        } else {
+                            ImpactStrength::Light
+                        }),
+                        tx,
+                    );
                 }
             }
             Phase::Up => {
