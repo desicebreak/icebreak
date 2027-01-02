@@ -192,8 +192,14 @@ pictures of the rows on screen first, then of three screens below and two
 above, and asks again as the rows change (`picker/rows.rs`). Past 2000 emoji
 and stickers (400 on a phone) that aren't among those held, the ones far from
 the rows on screen go. A tile whose picture isn't there yet is blank; an
-emoji or sticker that can't be had shows its name, and a GIF isn't listed. Only the rows on screen move: the rest draw their
-first frame.
+emoji or sticker that can't be had shows its name, and a GIF isn't listed.
+
+Only the pictures in view move, each at the pace its file gives. `picker/playing.rs`
+tells from where the list is, in the frame that scrolls it, which are in view
+and which are near, and those near have their next two frames ready. A tile
+holds its picture's Rune handle and frames go into that, so neither a frame nor
+a scroll builds the picker again
+([how pictures play](rune.md#how-animated-pictures-play)).
 
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
 cards at least 230 px wide and 110 high. Search results and favorites go in
@@ -210,7 +216,12 @@ the results. Back returns to the categories. Picking a GIF or an available stick
 sends it and closes the picker. Shift-click inserts a GIF link into the
 draft. Stickers are grouped by collection in
 96 px tiles with the same rail and hover controls as emoji. GIF preview
-loads run eight at a time, four on a phone. Scrolling past a tile or closing the picker cancels
+loads run eight at a time, four on a phone: the tiles on screen now first,
+a tall one that starts above it too, then the nearest, with the order taken
+anew at each scroll. The favorites decoded at a start to be held take the
+turns no tile waits for, three at a time. A video's
+frame times are read from its packets, so that only its first picture is
+decoded before it shows. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
 

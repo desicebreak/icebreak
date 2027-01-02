@@ -7,10 +7,10 @@ pub(super) fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Turns to download, the newest batch asked for going first, in its own
-/// order: rows scrolled past wait behind those on screen now, which go top
+/// Turns to download or decode, the newest batch asked for going first, in its
+/// own order: rows scrolled past wait behind those on screen now, which go top
 /// to bottom.
-pub(super) struct Turns {
+pub(crate) struct Turns {
     pub(super) state: Mutex<TurnState>,
 }
 
@@ -47,10 +47,10 @@ impl Drop for QueuedTurn {
 /// A turn to download, passed on to the newest waiting when dropped.
 /// An undelivered handoff can be disarmed without forgetting its Arc or
 /// recursively returning the turn while its scheduler is locked.
-pub(super) struct Turn(Option<Arc<Turns>>);
+pub(crate) struct Turn(Option<Arc<Turns>>);
 
 impl Turns {
-    pub(super) fn new(turns: usize) -> Arc<Self> {
+    pub(crate) fn new(turns: usize) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(TurnState {
                 free: turns,
@@ -65,7 +65,7 @@ impl Turns {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub(super) async fn take(self: &Arc<Self>, batch: &Arc<AtomicU64>) -> Option<Turn> {
+    pub(crate) async fn take(self: &Arc<Self>, batch: &Arc<AtomicU64>) -> Option<Turn> {
         let (queued, waiting) = {
             let mut state = self.state();
             if state.free > 0 {

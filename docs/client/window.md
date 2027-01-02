@@ -33,7 +33,8 @@ free heap, `memory short|pictures|previews|rest|status` forces or shows what
 end it, `destroy` drops the window without giving its memory back,
 `open` and `create` open it as the tray's Open Icebreak does, `theme ID`
 chooses a theme and keeps it, and `stage`, `stage-aside` and `pick` go to
-the core. The window runs only lines written after it started, so a
+the core. `gifs …` opens a picker, moves its list and meters how its pictures
+play ([how to measure it](../measurements/README.md#the-pickers-pictures)). The window runs only lines written after it started, so a
 Icebreak that restarts itself in place (the tray's Restart) doesn't run the
 session's earlier commands again.
 

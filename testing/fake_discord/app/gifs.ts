@@ -43,12 +43,13 @@ export function gifsFor(query: string) {
 // An env's favourite GIFs, each a Tenor page by its file's name, served
 // from /_favorites/N.gif; sent, one carries a gifv embed of its picture.
 // The picker shows the highest order first, so the env's first gets it.
-export const envFavorites = env?.env.favoriteGifs?.map((path, i) => {
+export const envFavorites = env?.env.favoriteGifs?.map((favorite, i) => {
+  const [path, size] = typeof favorite === "string" ? [favorite] : [favorite.file, favorite];
   const name = path.split("/").pop()!.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return {
     url: `https://tenor.com/view/${name}-gif-${9200 + i}`,
     extension: path.split(".").pop()!.toLowerCase(),
-    media: readMedia(env.dir, path),
+    media: readMedia(env.dir, path, size && { width: size.width, height: size.height }),
   };
 });
 

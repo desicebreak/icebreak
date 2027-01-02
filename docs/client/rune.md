@@ -289,6 +289,29 @@ covers it, and the rest from the root crate's `src/` modules through
 | Window placement | `placement.rs`, `area/display.rs` | `App::on_placement` hears where the window is (Windows, macOS, X11), kept in `layout.toml` under `placement` a moment after it stops changing; `App::window_placement` puts it back, and Rune itself drops a position no connected display shows and keeps the size. Wayland tells no place, so only the size is kept there (from the view's size and scale) |
 | Idle time | `away.rs`: `rune::power::system_idle_time` first; on Linux, where Rune has none, `idle.rs` asks `Desktop::system_idle` on the blocking pool and the window looks again a quarter second later; the reading is the root crate's `src/idle.rs` | Rune's Linux reading is GNOME's Mutter and `org.freedesktop.ScreenSaver` only. sway, Hyprland, COSMIC and X11 get none from it, so the compositor's `ext-idle-notify-v1` and the X11 screensaver extension are Icebreak's (a candidate to give to Rune) |
 
+## How animated pictures play
+
+`crates/icebreak-rune-kit/src/pictures/player.rs` gives each GIF, WebP, APNG,
+video or Lottie that moves one Rune handle, which every element drawing it
+holds. `pictures::tick`, run at each of the window's polls, puts the frame that's due into
+the handle: Rune draws that without the window's view being built again. The
+next frame is due a delay after the last one *was*, not after it was drawn, so
+a picture keeps its file's pace. Once a second passes with nothing drawing it, its
+player goes; in a hidden window none advances.
+
+Frames are decoded on threads of their own (`pictures/reel.rs`), for two
+thirds of the processor's, sixteen at most, which end when idle: 120 ms of
+frames ahead of each that plays, three to eight, the picture that
+runs out first going first. One that isn't decoded in time holds up that
+picture alone, and wakes the window once it's there. Before any of that go
+the first frames of what's in view with none; once a list has scrolled past
+a picture, no more of it is decoded.
+
+A picker's list says which of its pictures are in view or near
+(`pictures::play`, `image_in_list`); elsewhere a picture plays while an
+element draws it. A decoder that can't leave its thread stays on one:
+Lottie's renderer does (`icebreak-media`'s `decoders/sent.rs`).
+
 ## Settings the window applies
 
 Settings keeps its choices in `layout.toml`.

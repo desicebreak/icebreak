@@ -195,12 +195,12 @@ shell on Linux and natively on Windows.
 
 ### Moving Rune
 
-Every Rune crate comes from one commit, the `rev` in the manifests. Three of
+Every Rune crate comes from one commit, the `rev` in the manifests. Four of
 them are copies in `vendor/` with Icebreak's changes on top, each described in
 its `README.icebreak.md`. To move to another commit:
 
 1. Clone Rune at that commit and run `scripts/vendor-rune CHECKOUT`. It copies
-   the three crates, applies their patches and writes the commit everywhere the
+   the four crates, applies their patches and writes the commit everywhere the
    old one is named.
 2. If a patch no longer applies, or Rune's `video.wgsl` changed, make a second
    checkout: apply the patches there with `git apply --3way`, drop what Rune now

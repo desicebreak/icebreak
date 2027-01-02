@@ -273,6 +273,25 @@ one build. Keep the hardware, workload, warm-up, window state and memory
 metric with every result. Dated records of past measurements are in the
 private `records.md` beside this file.
 
+### The picker's pictures
+
+`testing/measure_gifs.py run OUT` scrolls a picker's list in a running
+`scripts/ui-session` with `--discord`, and tells how every picture in sight
+played against its own file's delays: how many dipped under their rate, frames
+late or skipped, tiles without a picture, the window's frame times, CPU and
+memory. `--pass fast` flings and jumps, `--pass human` reads, `--pass rest`
+waits; `--list emoji` and `--list stickers` measure those tabs, and
+`--relaunch` a cold start. It takes no picture of the window: with the
+window-control line `gifs meter start` Icebreak itself notes, for each frame
+the display showed, where the list was and which frame each picture had
+(`picker/meter.rs`), and it draws without pause while it does. The script's
+head says what counts as a dip. `--stall 40` holds the window's thread at
+every frame, to see the meter tell it.
+
+An `--env` gives the fake the content: `favoriteGifs`, and a server's `emojis`
+and `stickers`. Measure while nothing compiles, with the `measure` profile, at
+the display's own size and rate (`--size 3440x1440 --refresh 180`).
+
 ### A screen share
 
 A share on Linux needs the portal's dialog, which nobody answers on a

@@ -109,12 +109,11 @@ fn stickers_are_asked_for_before_they_scroll_into_view() {
     assert_eq!(last, 299);
 }
 
-#[test]
-fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
+/// The picker at 500 favourites of these sizes.
+fn favourites(sizes: &[(u32, u32)]) -> Runtime<Window> {
     let mut rt = discord_room();
     press(&mut rt, "composer/emoji-toggle");
     press(&mut rt, "picker/tab/gifs");
-    let src = |id: usize| format!("https://example.invalid/{id}.webp");
     rt.state.client.app.state.favorite_gifs = Some(
         (0..500)
             .map(|id| FavoriteGif {
@@ -122,7 +121,9 @@ fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
                 ..FavoriteGif::of(
                     &Gif {
                         url: format!("https://klipy.com/gifs/{id}"),
-                        src: src(id),
+                        src: format!("https://example.invalid/{id}.webp"),
+                        width: sizes[id % sizes.len()].0,
+                        height: sizes[id % sizes.len()].1,
                         ..Default::default()
                     },
                     &[],
@@ -133,6 +134,46 @@ fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
     rt.state.client.app.state.gifs.view = GifView::Favorites;
     rt.invalidate();
     frames(&mut rt, 3);
+    rt
+}
+
+#[test]
+fn the_gifs_on_screen_load_before_any_other() {
+    let mut rt = favourites(&[(200, 400), (400, 200), (300, 300)]);
+    for delta in [-5000.0, -130.0, -700.0, 400.0] {
+        let (x, y) = rt.find("picker/gif/scroll").expect("the list");
+        rt.wheel(x, y, delta);
+        frames(&mut rt, 60);
+        let rect =
+            |element: &rune::ElementInfo| (element.rect[1], element.rect[1] + element.rect[3]);
+        let elements = rt.elements();
+        let list =
+            |element: &&rune::ElementInfo| element.key.as_deref() == Some("picker/gif/scroll");
+        let (top, bottom) = rect(elements.iter().find(list).expect("the list"));
+        let within = |edge: f32| -> Vec<String> {
+            elements
+                .iter()
+                .filter(|element| rect(element).0 < bottom + edge && rect(element).1 > top - edge)
+                .filter_map(|element| element.key.as_deref()?.strip_prefix("picker/gif/item/"))
+                .map(|id| format!("https://example.invalid/{id}.webp"))
+                .collect()
+        };
+        // The list tells what's in view by bands of 100 px.
+        let (shown, nearly) = (within(0.0), within(100.0));
+        let pictures = &rt.state.client.state().gifs.pictures;
+        let urgency =
+            |asked: &AskedPicture| asked.urgency.load(std::sync::atomic::Ordering::Relaxed);
+        let least = shown.iter().map(|src| urgency(&pictures[src])).min();
+        let others = pictures.iter().filter(|(src, _)| !nearly.contains(src));
+        let most = others.map(|(_, asked)| urgency(asked)).max();
+        assert!(shown.len() > 3 && least > most, "{least:?} after {most:?}");
+    }
+}
+
+#[test]
+fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
+    let mut rt = favourites(&[(0, 0)]);
+    let src = |id: usize| format!("https://example.invalid/{id}.webp");
     let mounted = rt
         .elements()
         .iter()

@@ -96,6 +96,22 @@ impl Shared {
         }
     }
 
+    /// What puts the picture's pixels into `handle`, one of an animation's
+    /// own, for another thread to run.
+    pub(super) fn fill(&self, picture: &Picture, handle: &Pixels) -> Box<dyn FnOnce() + Send> {
+        let (width, height, handle) = (picture.width, picture.height, handle.clone());
+        match &self.pixels {
+            Held::Straight { bytes, .. } => {
+                let bytes = bytes.clone();
+                Box::new(move || handle.set_shared(width, height, bytes))
+            }
+            Held::Packed(packed) => {
+                let unpack = packed.unpacking();
+                Box::new(move || handle.set(width, height, unpack()))
+            }
+        }
+    }
+
     /// Whether an element draws it: Rune clones the handle into each that does.
     pub(super) fn drawn(&self) -> bool {
         match &self.pixels {

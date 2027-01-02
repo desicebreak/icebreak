@@ -125,6 +125,70 @@ void icebreak_video_pictures(struct icebreak_video *video, int on) {
   }
 }
 
+/* Whether a VP9 frame is one to show: its header's first bits say. */
+static int vp9_shown(const uint8_t *data, size_t size) {
+  if (size == 0) return 0;
+  /* Two bits of marker, two of profile, and one more in profile 3. */
+  const int at = (data[0] & 0x30) == 0x30 ? 2 : 3;
+  const int again = data[0] >> at & 1, shown = data[0] >> (at - 2) & 1;
+  return again || shown;
+}
+
+/* Whether the decoder gives a picture for the packet: VP8 and VP9 have
+ * frames that only others are made from, and VP9 may pack those with one
+ * that shows, listed at the packet's end. */
+static int shows(enum AVCodecID codec, const AVPacket *packet) {
+  const uint8_t *data = packet->data;
+  const size_t size = packet->size > 0 ? (size_t)packet->size : 0;
+  if (size == 0) return 0;
+  switch (codec) {
+    case AV_CODEC_ID_H264:
+      return !(packet->flags & AV_PKT_FLAG_DISCARD);
+    case AV_CODEC_ID_VP8:
+      return data[0] >> 4 & 1;
+    case AV_CODEC_ID_VP9: {
+      const uint8_t last = data[size - 1];
+      const size_t frames = (last & 7) + 1, bytes = (last >> 3 & 3) + 1;
+      const size_t list = 2 + frames * bytes;
+      if ((last & 0xe0) != 0xc0 || size < list || data[size - list] != last) {
+        return vp9_shown(data, size);
+      }
+      size_t from = 0;
+      for (size_t frame = 0; frame < frames; frame++) {
+        size_t length = 0;
+        for (size_t byte = 0; byte < bytes; byte++) {
+          length |= (size_t)data[size - list + 1 + frame * bytes + byte] << (8 * byte);
+        }
+        if (length > size - list - from) return 0;
+        if (vp9_shown(data + from, length)) return 1;
+        from += length;
+      }
+      return 0;
+    }
+    default:
+      return 1;
+  }
+}
+
+/* When the file's next picture shows, in the order the file has them, in
+ * milliseconds from the start, without decoding it: 1 with one, 0 at the
+ * file's end, or a negative number when it doesn't say. */
+int icebreak_video_next_time(struct icebreak_video *video, int64_t *time_ms) {
+  const enum AVCodecID codec = video->format->streams[video->stream]->codecpar->codec_id;
+  AVPacket *packet = video->packet;
+  while (!video->read_all) {
+    int read = icebreak_video_demux(video, packet);
+    if (read < 0) return read;
+    if (read == 0) continue;
+    const int shown = shows(codec, packet);
+    *time_ms = icebreak_video_milliseconds(video, video->stream, packet->pts);
+    av_packet_unref(packet);
+    if (!shown) continue;
+    return *time_ms < 0 ? UNSUPPORTED : 1;
+  }
+  return 0;
+}
+
 /* The video's AVCodecParameters, which live as long as the video. */
 const void *icebreak_video_parameters(const struct icebreak_video *video) {
   return video->stream < 0 ? NULL : video->format->streams[video->stream]->codecpar;

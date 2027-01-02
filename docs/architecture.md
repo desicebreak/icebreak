@@ -353,9 +353,9 @@ The window asks for a picture as a row that shows it is built
 (`pictures.rs` in the client), and missing pictures are fetched in one batch.
 `icebreak-media` decodes pictures into the renderer's own format (the window
 installs the buffers' maker with `set_pixel_buffers`, from `icebreak-model`), so
-the window draws a picture from the decoder's pixels rather than a copy. A one-second timer releases animation decoders and their
-last frames after they stop being used, and stops itself when no decoders
-need checking.
+the window draws a picture from the decoder's pixels rather than a copy. Animations are
+decoded ahead on threads of their own, and let go of a second after the last
+element drawing them ([how they play](client/rune.md#how-animated-pictures-play)).
 
 ## How a UI change flows through the code
 

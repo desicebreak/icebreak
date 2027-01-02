@@ -216,7 +216,8 @@ pub(super) async fn make_thumbnail(
     width: u32,
     cancelled: &mut watch::Receiver<bool>,
 ) -> Option<PathBuf> {
-    let permit = turn(&THUMBNAIL_TURNS, cancelled).await;
+    let turn = async { THUMBNAIL_TURNS.acquire().await.ok() };
+    let permit = unless_cancelled(turn, cancelled).await;
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
         let made = permit.and_then(|_turn| thumbnail(&url, &download, width));

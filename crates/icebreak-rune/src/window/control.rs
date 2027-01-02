@@ -54,6 +54,12 @@ impl WindowControl for Window {
                     tracing::warn!(id, "no such theme");
                 }
             }
+            Command::Gifs(what) => {
+                let ran = icebreak_rune_composer::picker::meter::control(self, &what, tx);
+                if let Err(error) = ran {
+                    tracing::warn!(%error, what, "could not run the window control");
+                }
+            }
             Command::Unknown => tracing::warn!(command, "unknown window control"),
         }
     }

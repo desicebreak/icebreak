@@ -2,8 +2,11 @@
 //! account's favourites, and the pictures the picker shows.
 
 use super::*;
+use crate::discord::Turns;
+use icebreak_discord_api::media_policy;
 use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
-use tokio::sync::{Semaphore, SemaphorePermit, watch};
+use std::sync::LazyLock;
+use tokio::sync::{Semaphore, watch};
 
 mod ahead;
 mod favorites;
@@ -23,23 +26,21 @@ use pictures::{
 /// client may be a full-size `.gif`.
 const MAX_GIF_BYTES: usize = 8 * 1024 * 1024;
 /// Keep download buffers and blocking decodes bounded during fast scrolling.
-static PICTURE_TURNS: Semaphore =
-    Semaphore::const_new(if icebreak_discord_api::media_policy::PHONE {
-        4
-    } else {
-        8
-    });
+/// What the list shows now goes first, and what nobody has scrolled to yet
+/// after everything a tile waits for.
+static PICTURE_TURNS: LazyLock<Arc<Turns>> =
+    LazyLock::new(|| Turns::new(if media_policy::PHONE { 4 } else { 8 }));
 
-/// A tile can leave while waiting for either a preview or a thumbnail
-/// encoder. Cancellation wins even if a slot has just opened.
-async fn turn<'a>(
-    slots: &'a Semaphore,
+/// A tile can leave while it waits. Cancellation wins even if `turn` has just
+/// come.
+async fn unless_cancelled<T>(
+    turn: impl Future<Output = Option<T>>,
     cancelled: &mut watch::Receiver<bool>,
-) -> Option<SemaphorePermit<'a>> {
+) -> Option<T> {
     tokio::select! {
         biased;
         _ = cancelled.wait_for(|cancelled| *cancelled) => None,
-        permit = slots.acquire() => permit.ok(),
+        turn = turn => turn,
     }
 }
 
@@ -289,10 +290,12 @@ pub(super) fn command(
             width,
             height,
             favorite,
+            urgency,
             mut cancelled,
         } => {
             tokio::spawn(async move {
-                let Some(_turn) = turn(&PICTURE_TURNS, &mut cancelled).await else {
+                let turn = PICTURE_TURNS.take(&urgency);
+                let Some(_turn) = unless_cancelled(turn, &mut cancelled).await else {
                     return;
                 };
                 let picture = if favorite {

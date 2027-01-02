@@ -236,6 +236,8 @@ dependency in Cargo.toml:
   copies one plane of NV12 or P010, for the DMA-BUFs video decodes into, and
   reuses its command pools, and whose DirectX 12
   backend offers the 16-bit formats, for the textures it decodes into on Windows.
+- `rune-staging`: what Rune copies a frame's changes to the GPU through, at the
+  window's rev, keeping enough memory for a picker full of playing pictures.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
   as zeros, each plane at its own modifier, and tone mapping HDR to SDR as

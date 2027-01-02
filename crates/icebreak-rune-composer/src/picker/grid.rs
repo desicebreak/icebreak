@@ -4,6 +4,8 @@ use icebreak_rune_kit::{icons, look::type_, window::Window};
 use icebreak_text::i18n::tr;
 use rune::{Color, El, Icon, ScrollSpec, TextStyle, Tx, col, el, row, text};
 
+use super::{meter, playing};
+
 /// How large the rail draws a server's picture.
 pub(super) const RAIL: f32 = 32.0;
 /// How large an icon is drawn on the rail, and in a section's head.
@@ -102,6 +104,10 @@ impl Grid {
                         .scroll(ScrollSpec {
                             stick_bottom: false,
                         })
+                        .on_scroll_offset(|at| meter::scrolled(at.offset[1]))
+                        .on_scroll_offset_state(|w: &mut Window, at, tx: &mut Tx| {
+                            playing::scrolled(w, at, tx);
+                        })
                         .child(self.groups),
                 )
                 .child(
@@ -150,6 +156,9 @@ pub(super) fn folded(w: &Window, title: &str) -> bool {
     query.text.trim().is_empty() && w.picker.folded.contains(title)
 }
 
+/// How tall a section's head is.
+pub(super) const HEADING: f32 = 32.0;
+
 /// A section's head: its picture, its name and the chevron that folds it.
 pub(super) fn heading(w: &Window, title: &str, face: El) -> El {
     let look = &w.look;
@@ -160,7 +169,7 @@ pub(super) fn heading(w: &Window, title: &str, face: El) -> El {
         .label(title)
         .focusable(true)
         .w_full()
-        .h(32.0)
+        .h(HEADING)
         .gap(6.0)
         .items_center()
         .child(face)

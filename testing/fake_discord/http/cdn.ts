@@ -24,9 +24,11 @@ export async function cdnRoutes(req: Request, path: string, origin: string, url:
     return notFound();
   }
   // Discord's CDN: custom emoji and stickers.
-  if (req.method === "GET" && /^\/stickers\/\d+\.json$/.test(path)) {
+  const lottie = req.method === "GET" ? path.match(/^\/stickers\/(\d+)\.json$/) : null;
+  if (lottie) {
     if (cdnDelay > 0) await Bun.sleep(cdnDelay);
-    return new Response(Bun.file(new URL("../../fixtures/sticker.json", import.meta.url)), {
+    const uploaded = expressions.pictures.get(lottie[1]!);
+    return new Response(uploaded?.data ?? Bun.file(new URL("../../fixtures/sticker.json", import.meta.url)), {
       headers: { "content-type": "application/json" },
     });
   }

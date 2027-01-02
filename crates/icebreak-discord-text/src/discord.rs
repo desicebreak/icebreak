@@ -61,7 +61,8 @@ use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};
 use prefetch::Prefetch;
 use rooms::{dm_room, server_rooms};
-use turns::{Backoff, Turn, Turns, locked};
+use turns::{Backoff, locked};
+pub(crate) use turns::{Turn, Turns};
 pub use view::Views;
 
 pub use icebreak_model::chat::{KEPT_CHANNELS, KEPT_MESSAGES, REQUESTS, SPAM};

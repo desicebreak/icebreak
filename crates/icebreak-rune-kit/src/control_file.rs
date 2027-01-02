@@ -73,6 +73,8 @@ pub enum Command {
     Theme(String),
     /// Forces short memory, or one of the things it lets go of.
     Memory(String),
+    /// Shows the favourite GIFs, or measures them.
+    Gifs(String),
     Unknown,
 }
 
@@ -96,6 +98,8 @@ pub fn parse(command: &str) -> Command {
                 Command::Act(pick(kind, PathBuf::from(path)))
             } else if let Some(what) = command.strip_prefix("memory ") {
                 Command::Memory(what.to_owned())
+            } else if let Some(what) = command.strip_prefix("gifs ") {
+                Command::Gifs(what.to_owned())
             } else if let Some(id) = command.strip_prefix("theme ") {
                 Command::Theme(id.to_owned())
             } else {

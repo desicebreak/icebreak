@@ -3,138 +3,29 @@
 //! row showing that picture ([`shared`]).
 
 use icebreak_app_account::prelude::*;
-use std::{cell::RefCell, collections::HashMap, ops::Range, sync::Arc};
+use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::Picture;
-use rune::{El, Pixels, SurfaceFit, Tx, WakeKey, el};
+use rune::{El, SurfaceFit, Tx, el};
 
 use crate::{lists::Row, window::Window};
 
+mod player;
 mod playing;
+mod reel;
 mod shared;
 
+pub use player::{frame_shown, has_active, moving, play, ready, tick, wake};
 pub use playing::{Kind, plays, set_playing};
 pub(crate) use playing::{Moving, set_moving};
 pub(crate) use shared::Shared;
 pub use shared::{install, let_go_of_unpacked};
 
-const ANIM_WAKE: WakeKey = WakeKey::new(0x616e_696d_6672);
-/// Drop decoders for animated pictures not drawn within this many seconds.
-const ANIM_IDLE_SECS: f64 = 1.0;
-const MIN_DELAY_SECS: f64 = 0.02;
-
-struct AnimEntry {
-    width: u32,
-    height: u32,
-    delays: Vec<u32>,
-    plays: u32,
-    frames: Box<dyn Iterator<Item = Vec<u8>>>,
-    current: Option<Pixels>,
-    index: usize,
-    loops: u32,
-    next_at: f64,
-    last_seen: Option<f64>,
-    needs_restart: bool,
-    finished: bool,
-}
-
-impl AnimEntry {
-    fn delay_secs(&self, index: usize) -> f64 {
-        let ms = self.delays.get(index).copied().unwrap_or(100);
-        (f64::from(ms) / 1000.0).max(MIN_DELAY_SECS)
-    }
-}
-
-thread_local! {
-    static ANIM_NOW: RefCell<Option<f64>> = const { RefCell::new(None) };
-    static ANIMS: RefCell<HashMap<u64, AnimEntry>> = RefCell::new(HashMap::new());
-}
-
 /// Whether the clock has anything to do: a picture moves, or which ones do
 /// changed.
 pub fn ticks() -> bool {
     has_active() || playing::changed()
-}
-
-/// True when at least one animated picture is currently being tracked.
-pub fn has_active() -> bool {
-    moving() > 0
-}
-
-/// How many animated pictures were drawn moving within the last second.
-pub fn moving() -> usize {
-    ANIMS.with(|map| map.borrow().len())
-}
-
-/// Advances any visible animated pictures whose next frame is due and schedules
-/// the next wake on Rune's clock. One that may no longer move goes back to its
-/// first frame.
-pub fn tick(now: f64, tx: &mut Tx) -> bool {
-    let mut changed = playing::take_change();
-    let started = changed;
-    let mut earliest: Option<f64> = None;
-    ANIM_NOW.with(|cell| *cell.borrow_mut() = Some(now));
-    ANIMS.with(|map| {
-        let mut map = map.borrow_mut();
-        map.retain(|id, entry| {
-            if !playing::moves(*id) {
-                return false;
-            }
-            // Nothing draws again before a frame is over, however long it is.
-            let frame = entry.delay_secs(entry.index.saturating_sub(1));
-            let seen = *entry.last_seen.get_or_insert(now);
-            now - seen <= ANIM_IDLE_SECS + frame
-        });
-        for entry in map.values_mut() {
-            if entry.finished || entry.needs_restart {
-                continue;
-            }
-            if entry.next_at == 0.0 {
-                entry.next_at = now + entry.delay_secs(0);
-            }
-            if now >= entry.next_at {
-                match entry.frames.next() {
-                    Some(rgba) => {
-                        entry.current = Some(Pixels::from_rgba(entry.width, entry.height, rgba));
-                        let delay = entry.delay_secs(entry.index);
-                        entry.index = entry.index.saturating_add(1);
-                        entry.next_at = now + delay;
-                        changed = true;
-                    }
-                    None => {
-                        entry.loops = entry.loops.saturating_add(1);
-                        if entry.plays == 0 || entry.loops < entry.plays {
-                            entry.needs_restart = true;
-                            entry.index = 0;
-                            entry.next_at = now + entry.delay_secs(0);
-                            changed = true;
-                        } else {
-                            entry.finished = true;
-                            continue;
-                        }
-                    }
-                }
-            }
-            earliest = Some(match earliest {
-                Some(best) => best.min(entry.next_at),
-                None => entry.next_at,
-            });
-        }
-    });
-    match earliest {
-        Some(due) => tx.wake_at_key(ANIM_WAKE, due),
-        // The view that's drawn now is what has the pictures start.
-        None if started => wake(tx),
-        None => tx.cancel_wake(ANIM_WAKE),
-    }
-    changed
-}
-
-/// Has the clock tick once the view is drawn: pictures held till now start
-/// again though nothing else happens in the window.
-pub(crate) fn wake(tx: &mut Tx) {
-    tx.wake_at_key(ANIM_WAKE, tx.clock() + MIN_DELAY_SECS);
 }
 
 pub fn image(picture: &Picture) -> Option<El> {
@@ -146,15 +37,6 @@ pub fn image_as(picture: &Picture, kind: Kind) -> Option<El> {
     image_kind(picture, SurfaceFit::Fit, kind)
 }
 
-/// A picture of `kind` that `moves`, or its first frame.
-pub fn image_or_still(picture: &Picture, kind: Kind, moves: bool) -> Option<El> {
-    if moves {
-        image_as(picture, kind)
-    } else {
-        still(picture, SurfaceFit::Fit)
-    }
-}
-
 /// A picture that isn't a GIF, sticker or emoji: an avatar, a banner, a
 /// server's icon.
 pub fn image_fit(picture: &Picture, fit: SurfaceFit) -> Option<El> {
@@ -164,6 +46,16 @@ pub fn image_fit(picture: &Picture, fit: SurfaceFit) -> Option<El> {
 /// A picture of `kind`, which holds its first frame while Settings has that
 /// kind's animation off, or "Play animations" has it still.
 pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> {
+    moving_or_still(picture, fit, kind, false)
+}
+
+/// A picture of `kind` in a list that says with [`play`] which of its
+/// pictures are in view: it moves only while it's one of them.
+pub fn image_in_list(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> {
+    moving_or_still(picture, fit, kind, true)
+}
+
+fn moving_or_still(picture: &Picture, fit: SurfaceFit, kind: Kind, listed: bool) -> Option<El> {
     let animated = picture
         .animation
         .as_ref()
@@ -172,63 +64,8 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
         return still(picture, fit);
     }
     let id = picture.rgba.buffer::<Shared>()?.id;
-    Some(playing::follow_pointer(frame(picture, fit)?, id))
-}
-
-/// The frame an animated picture is at, its first while it's still.
-fn frame(picture: &Picture, fit: SurfaceFit) -> Option<El> {
-    let source = picture.rgba.buffer::<Shared>()?;
-    if let Some(anim) = &picture.animation
-        && playing::moves(source.id)
-    {
-        let now = ANIM_NOW.with(|c| *c.borrow());
-        let mut waiting = false;
-        let active = ANIMS.with(|map| {
-            let mut map = map.borrow_mut();
-            let entry = map.entry(source.id).or_insert_with(|| {
-                let mut frames = picture.frames();
-                // Frame 0 is already in `picture.rgba`; skip it so the first tick shows frame 1.
-                let _ = frames.next();
-                AnimEntry {
-                    width: picture.width,
-                    height: picture.height,
-                    delays: anim.delays.clone(),
-                    plays: anim.plays,
-                    frames,
-                    current: None,
-                    index: 1,
-                    loops: 0,
-                    next_at: 0.0,
-                    // The clock's last tick may be long past: the next says.
-                    last_seen: None,
-                    needs_restart: false,
-                    finished: false,
-                }
-            });
-            if entry.needs_restart {
-                entry.frames = picture.frames();
-                entry.needs_restart = false;
-            }
-            waiting = entry.next_at == 0.0;
-            if now.is_some() && !waiting {
-                entry.last_seen = now;
-            }
-            entry.current.clone()
-        });
-        if let Some(pixels) = active {
-            return Some(el().pixels_fit(&pixels, fit));
-        }
-        if waiting {
-            // Starts the clock, which nothing else may in a window at rest.
-            let first = still(picture, fit)?;
-            return Some(first.on_visible_any(|visible, tx| {
-                if visible {
-                    wake(tx);
-                }
-            }));
-        }
-    }
-    still(picture, fit)
+    let drawn = player::drawn(picture, fit, listed).or_else(|| still(picture, fit))?;
+    Some(playing::follow_pointer(drawn, id))
 }
 
 /// A picture that doesn't move, an animation's first frame: what a list draws
@@ -245,35 +82,22 @@ fn held(picture: &Picture) -> bool {
     let Some(shared) = picture.rgba.buffer::<Shared>() else {
         return false;
     };
-    ANIMS.with(|map| map.borrow().contains_key(&shared.id)) || shared.drawn()
+    player::tracks(shared.id) || shared.drawn()
 }
 
-/// A stamp identifying `picture`'s current pixel source (handle id and, for
-/// animating pictures of `kind`, animation playback state). Zero when
-/// `picture` has no Rune [`Shared`] pixel buffer yet.
+/// A stamp identifying the pixel source `picture` is drawn from as one of
+/// `kind`, and whether it moves. Its frames change without it: they're put
+/// into the handle that an element holds already. Zero when `picture` has no
+/// Rune [`Shared`] pixel buffer yet.
 pub(crate) fn picture_stamp(picture: &Picture, kind: Kind) -> u64 {
     let Some(shared) = picture.rgba.buffer::<Shared>() else {
         return 0;
     };
-    let mut stamp = shared.id;
-    if let Some(anim) = &picture.animation
-        && anim.delays.len() > 1
-    {
-        let playing = plays(kind);
-        stamp = stamp.rotate_left(1) ^ u64::from(playing);
-        stamp = stamp.rotate_left(2) ^ playing::stamp(shared.id);
-        if playing
-            && let Some((index, has_frame)) = ANIMS.with(|map| {
-                map.borrow()
-                    .get(&shared.id)
-                    .map(|entry| (entry.index, entry.current.is_some()))
-            })
-        {
-            let bits = (index as u64) << 1 | u64::from(has_frame);
-            stamp = stamp.rotate_left(17) ^ bits.wrapping_add(1);
-        }
+    if plays(kind) {
+        player::stamp(picture, shared.id).rotate_left(3) ^ playing::stamp(shared.id)
+    } else {
+        shared.id << 1
     }
-    stamp
 }
 
 impl Window {
