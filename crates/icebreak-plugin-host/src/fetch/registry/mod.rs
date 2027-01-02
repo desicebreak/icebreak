@@ -5,10 +5,10 @@
 //! browsing fetches the repository and reads files.
 //!
 //! ```text
-//! icebreak-plugins/
-//!   plugins/com.example.word-filter.json   kind, repo, path, rev, sha256, category, tags
+//! marketplace/
+//!   plugins/com.example.word-filter.toml   kind, repo, path, rev, sha256, category, tags
 //!   icons/com.example.word-filter.webp     128×128, ≤ 24 KiB
-//!   index.json                             built by CI
+//!   index.toml                             built by CI
 //! ```
 //!
 //! Two subcommands use this module:
@@ -77,7 +77,7 @@ const ICON_CAP: Cap = Cap {
     label: "a registry icon is at most 24 KiB",
 };
 
-/// What `index.json` holds.
+/// What `index.toml` holds.
 #[derive(Debug, Deserialize)]
 pub struct Index {
     pub api: u32,
@@ -105,11 +105,11 @@ pub struct Delisted {
 pub enum Kind {
     #[default]
     Plugin,
-    /// A `theme.json` package: no module, and so no permissions.
+    /// A `theme.toml` package: no module, and so no permissions.
     Theme,
 }
 
-/// One entry, as `plugins/<id>.json` writes it.
+/// One entry, as `plugins/<id>.toml` writes it.
 #[derive(Debug, Deserialize)]
 pub struct Entry {
     #[serde(default)]
@@ -385,7 +385,7 @@ pub struct Verified {
 /// and source link a listing promises, the commit the entry pins, the hash of
 /// the module at that commit, the manifest's own validity and hosts, and the
 /// icon's size. A theme has no module and no manifest: its entry pins the hash
-/// of its `theme.json`, which has to declare the entry's id. What is left for
+/// of its `theme.toml`, which has to declare the entry's id. What is left for
 /// the person merging the pull request is reading the source, which is what
 /// *Reviewed* then means.
 pub fn verify_entry(file: &Path) -> anyhow::Result<Verified> {

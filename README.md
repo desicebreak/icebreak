@@ -1,531 +1,141 @@
 <p align="center">
-  <img src="assets/icons/app/icon.svg" width="96" height="96" alt="">
+  <img src="assets/icons/app/icon.svg" width="112" height="112" alt="">
 </p>
 
 <h1 align="center">Icebreak</h1>
 
 <p align="center">
-  <a href="https://github.com/desicebreak/icebreak/releases/latest"><img src="https://img.shields.io/github/v/release/desicebreak/icebreak?label=beta&color=f0b232" alt="The latest release, a beta"></a>
-  <a href="#get-started"><img src="https://img.shields.io/badge/Windows%20%7C%20Linux-0078D4" alt="Windows and Linux"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/desicebreak/icebreak?color=blue" alt="License: GPL 3.0"></a>
-  <a href="https://yapfast.com/discord-invite"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Icebreak Discord server"></a>
-  <a href="https://github.com/sponsors/yapfast"><img src="https://img.shields.io/badge/Sponsor-db61a2?logo=githubsponsors&logoColor=white" alt="Sponsor Icebreak on GitHub"></a>
+  <b>A native Discord client that doesn't keep you waiting.</b><br>
+  Written in Rust. No browser engine inside.
 </p>
 
 <p align="center">
-  <b>A Discord client without the web browser.</b><br>
-  About 30 MB of RAM idle, where Discord's app takes 720 MB (<a href="#measured-against-discord">measured as Vesktop</a>).
-</p>
-
-<p align="center">
-  Native app written in Rust · Voice, video and screen sharing
-</p>
-
-<p align="center">
-  <a href="#windows-10-and-11"><b>Download for Windows</b></a>
+  <a href="https://github.com/desicebreak/icebreak/releases"><b>Download</b></a>
   &nbsp;·&nbsp;
-  <a href="#linux"><b>Download for Linux</b></a>
+  <a href="#build-it-yourself">Build it</a>
   &nbsp;·&nbsp;
-  <a href="https://yapfast.com">yapfast.com</a>
+  <a href="docs/discord/README.md">What works</a>
+  &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-<p align="center">
-  <img src="assets/images/icebreak.png" alt="Icebreak showing a group DM, with the server list on the left, the conversation in the middle and its members on the right"><br>
-  <sub>A test account on a fake Discord server. Nobody in there said any of this, or endorses Icebreak (sadly).</sub>
-</p>
-
-## Why?
-
-Discord's desktop app is a whole ass Chromium running Discord's website, and it
-sits at about 720 MB of RAM doing nothing (insane, I know right?!?). That
-annoyed me enough to write my own in Rust.
-
-Icebreak does the same job (doing nothing) in about 30 MB. There's no browser
-engine anywhere in it or near it: it talks to Discord's API itself and draws its
-own window with [Rune](https://github.com/anomalyco/rune), like a game would. Your
-servers, DMs, friends, voice and GIFs are all there, and if you know Discord,
-you already know where everything is.
-
-It opens fast af, too. I timed both, from clicking the icon to reading my
-messages: Discord took 8 seconds on my Windows PC, Icebreak took 0.22 seconds,
-because it shows the messages it saved last time and catches up while you read.
-
-## Measured against Discord
-
-<table>
-  <tr><th></th><th>Vesktop memory</th><th>Icebreak memory</th><th>Vesktop CPU</th><th>Icebreak CPU</th></tr>
-  <tr><td>Idle</td><td>724 MB</td><td>30 MB (−96%)</td><td>0.11%</td><td>0.015% (−86%)</td></tr>
-  <tr><td>Image-heavy channel</td><td>706 MB</td><td>41 MB (−94%)</td><td>0.17%</td><td>0.008% (−95%)</td></tr>
-  <tr><td>In a call</td><td>888 MB</td><td>44 MB (−95%)</td><td>0.46%</td><td>0.33% (−28%)</td></tr>
-  <tr><td>Sharing your screen¹</td><td>1,013 MB</td><td>113 MB (−89%)</td><td>2.15%</td><td>1.1% (−48%)</td></tr>
-  <tr><th></th><th colspan="2">Discord</th><th colspan="2">Icebreak</th></tr>
-  <tr><td>Opening the app²</td><td colspan="2" align="center">8 s</td><td colspan="2" align="center">0.22 s (36× faster)</td></tr>
-</table>
-
-<details>
-<summary><b>About these numbers</b></summary>
-
-<br>
-
-Vesktop is basically Discord's own app: the same Discord web app, in the same
-Electron, with Vencord on top. So its numbers stand in for Discord's. CPU counts
-the whole processor as 100%.
-
-¹ Sharing a 1920×1080 monitor at 30 frames a second, while in the call.
-Icebreak encodes on the graphics card when it has an encoder, here an NVIDIA
-RTX 3090 sending H264. Encoding on the processor with x264 instead, it takes
-2.5%, a little more than Vesktop.
-
-² From clicking the icon to reading your messages, against Discord's own app
-rather than Vesktop, timed on my Windows PC. Icebreak shows the messages it saved
-last time and catches up while you read.
-
-Memory and CPU measured on 25 October 2026, and screen sharing on 27 October,
-all on the same PC. The machine, what "memory" counts and how each scenario ran
-are in [the measurements](docs/measurements/README.md). Your numbers will depend
-on how many servers and DMs you have.
-
-</details>
-
-## Features
-
-### Favorites
-
-Discord's saved Favorites appear behind the star in the server rail, with their
-categories and order. Right-click a channel, DM or group DM to add or remove it;
-the change syncs to the same Discord account list. See [Favorites](docs/discord/favorites.md).
-
-### The GIF picker
-
-My favorite part :p Your favorites live on disk as 40 KB clips, so they're
-there the moment it opens, and you're done sitting there cringing while the
-GOATed GIF loads.
-
-<img src="assets/images/features/gif-picker.webp" alt="The GIF picker opening on its favorites over #general, and one of them sent to the channel.">
-
-### Voice, cameras and Go Live
-
-Voice channels and DM calls, with mute, deafen, a volume for each person,
-noise suppression, echo removal, and a voice gate you can tune, or
-push-to-talk on any key or combination, held in any app. Keybinds mute,
-deafen or push to mute from any app too ([keybinds](docs/keybinds.md)). Go
-Live, watch other people's streams, as many at once as you like, turn on
-your camera and play the soundboard. The call stays up while you read other
-channels, busy voice channels say how long their call has gone on, and
-pointing at a Discord voice channel shows who is in it, who is live and
-whose camera is on.
-
-The noise suppression could be better, though. Know an open source one that
-does a better job? PLEASE tell me.
-
-<img src="assets/images/features/voice.webp" alt="A voice channel of seven people, two with their cameras on. One person's stream opens large, then the grid comes back.">
-
-### Forums and polls
-
-Browse a forum's posts as cards, with their tags, first message, top reaction
-and thumbnail, search them, post in them, and read one beside the forum. Vote
-in polls, watch the votes come in, make your own and end them early.
-
-<img src="assets/images/features/forum.webp" alt="A help forum's posts as cards; one opens beside the list with its replies, then closes.">
-
-<p align="center">
-  <img src="assets/images/features/poll.webp" width="640" alt="A movie night poll: an answer is picked and voted for, and the results fill in.">
-</p>
-
-### Themes
-
-Twenty-one of them, Catppuccin, Solarized and Tokyo Night among them, and
-Bonfire, which is Discord's own colors. **Settings → Themes** installs more
-from the [themes catalog](https://github.com/yapfast/themes) or a GitHub link,
-or make your own in the theme creator and watch the window change as you type
-each color.
-
-<img src="assets/images/features/themes.webp" alt="The same channel in ten of the built-in themes, one after another.">
-
-### Games on your profile
-
-The game you play, found among your running programs on Linux, Windows and
-macOS, Steam's and Wine's included, and on Linux and Windows the Rich Presence
-games send, with details, elapsed time, images and buttons.
-
-**Settings → Game activity** turns sharing on and off as Discord's own setting
-does, names games Icebreak doesn't know, and lists programs it never shows as a
-game. See
-[game detection](docs/discord/people.md#game-detection) and
-[Rich Presence](docs/discord/people.md#rich-presence).
-
-What your linked Spotify account plays shows as "Listening to Spotify" with only
-Icebreak open, from any player, as Discord's own "Display Spotify as your status"
-setting says. See [Spotify](docs/discord/people.md#listening-to-spotify).
-
-**Settings → Connected Apps** lists the accounts linked to yours, links more
-through your browser, shows them on your profile or as your status, and lists
-the apps you authorized, to see what each may do or deauthorize it. See
-[Connected Apps](docs/discord/people.md#connected-apps).
-
-<p align="center">
-  <img src="assets/images/features/playing.webp" width="260" alt="A profile card saying Playing Deadlock, with the game's icon.">
-</p>
-
-### Running a server
-
-Server Settings with roles, emoji, stickers, bans, the audit log and the rest of
-the pages your roles let you use, and channel settings with their permissions.
-Make and edit channels and categories, invite people, hand out roles, change
-nicknames, time out, kick and ban. In voice, server mute, deafen and move people
-to another channel, from their menu or by dragging them there. Edit your server
-profile, and leave. Join a server by invite, from the + under your servers or a
-link in chat: the invite opens in Discord in your browser for now, and Icebreak
-takes over once you're in, with the server's onboarding and rules. Open a scheduled event from its link to mark yourself
-interested. Folders show up as they do in Discord.
-
-<p align="center">
-  <img src="assets/images/features/server-settings.webp" width="640" alt="Server Settings on a role's Display page: its name, a gold color picked, and its icon.">
-</p>
-
-### Everything else
-
-- **Servers, channels, DMs and group DMs**, all live, with member lists. Pin,
-  mute or close a DM from its menu, leave a group DM, and accept or ignore
-  message requests.
-- **Messages** you can send, reply to, edit, react to, pin, forward, mark
-  unread, copy a link to and attach files to, with Markdown, embeds, custom
-  emoji, stickers and spoilers. Voice messages play, with their speed and
-  volume. Bots' buttons, dropdown menus and forms work too, radio buttons,
-  checkboxes and file uploads included, and so do apps' slash commands: type
-  `/`, pick one and fill in its options, files and autocomplete included; an
-  app's answer says who used which command. Apps' message and user commands
-  are under Apps in a message's or a person's menu. Discord's own links to servers, channels, messages and profiles open in
-  Icebreak, including one handed to it by the desktop.
-- **Threads**: start one from a message, browse a channel's threads, join or
-  leave one, and read it beside its channel.
-- **Search** a whole server with Discord's filters, and browse a channel's pins.
-- **Profiles** as Discord draws them: badges, server tags, avatar decorations,
-  nameplates, name styles, profile effects and frames, what others are doing
-  with their Rich Presence buttons, and the full profile's Board, Wishlist and
-  recent activity. Edit Profile changes your own theme, name style and server
-  tag.
-- **Friends**: requests, adding by username, nicknames, notes, profile cards,
-  your status and custom status (custom emoji included). Block and ignore
-  people from their menu, block and unblock them from their profile, hide what
-  blocked people write, and unblock them from a list in Settings. Active Now
-  sits beside the friends list.
-- **Several accounts**: link as many as you like, and switch between them from your
-  account card or manage them in a dialog, as Discord's own apps do.
-- **Notifications** that follow your Discord settings, muting for channels,
-  categories and servers, and unread markers. The inbox lists unread channels
-  and your recent mentions, filtered by ping, jumping to their messages.
-- **Soft sounds** for joining, leaving, muting and messages, in six sets.
-
-### Not there yet
-
-- Activities.
-- Making and changing server folders.
-- Captchas, sort of. If Discord asks for one while you link or join a server,
-  Icebreak opens it in your browser, but I haven't hit one against real
-  Discord yet, so who knows..
-
-Use Discord in a browser for these until then; it has all of it, and you have a
-browser open anyway. [The Discord plan](docs/discord/README.md) has the rest, in the
-order I'm working on it.
-
-It's a beta, and it's what I use for Discord every day, so it had better
-be usable. Still, there are rough edges; when you hit one,
-[open an issue](https://github.com/desicebreak/icebreak/issues) and I'll fix it, or
-come hang out on the [Icebreak Discord server](https://yapfast.com/discord-invite)
-and tell me there.
-
-### Not for you?
-
-- [Vesktop](https://vesktop.dev) if you want Vencord's plugin set as it is.
-  Icebreak's plugins are its own: WebAssembly modules installed from a git URL,
-  each with a permission list you agree to at install. See
-  [plugins](docs/plugins/README.md).
-- [Ripcord](https://cancel.fm/ripcord/) if you want something even plainer.
-  It's native too, but closed source, and it does Slack on the side.
-
-## Will Discord ban me?
+Icebreak talks to Discord directly and draws its own window with
+[Rune](https://github.com/anomalyco/rune). It runs on Linux, Windows, macOS,
+Android and iOS, and it's meant to be a complete client, not a light one.
 
 > [!WARNING]
-> Probably not, but I can't promise it. Third-party clients, Icebreak included,
-> are against Discord's Terms of Service. In practice Discord rarely bans anyone
-> for using one; the accounts that get banned are almost always spamming or
-> running automation. Icebreak only does what you click, and keeps to the same
-> limits Discord's own app does.
->
-> If losing your account would be a disaster, don't use any third-party client,
-> this one or another. And don't post screenshots of it in a server whose
-> moderators might ban you for it. Icebreak tells you all this again before it
-> shows the sign-in code.
+> Discord's terms don't allow third-party clients. Bans for using one are
+> uncommon, but they happen. If losing your account would be a disaster, don't
+> link it here or to any other third-party client.
 
-## Where your messages go
+## What it's about
 
-Straight from your PC to Discord, or to your Matrix server. I don't run a
-Icebreak server, so nothing in between could keep a copy (I'd have to pay for
-servers just to snoop on your DMs, and no thanks :D).
+**Responsiveness first.** A click, a send or a scroll never waits so that
+something else can be smaller or simpler. Icebreak gets what you're likely to
+open before you open it: the DMs and channels in view, unread ones first, and
+whatever your pointer rests on, each with its first page of messages and their
+pictures. Messages it has seen before show from disk while it catches up.
 
-- You link your account by scanning a QR code with Discord's phone app, so
-  Icebreak never sees your password.
-- The login token stays in your system's credential store, and only ever goes
-  to Discord. Unlinking deletes it, and signs out the session the QR code
-  made. A pasted token's session stays, as it's the app you copied it from.
-- It sends no analytics or crash reports. It looks for updates only if you
-  turn on **Check for updates** in **Settings → About**, with one request to
-  GitHub that says nothing about you.
-- Pictures and GIFs load from wherever they're hosted, such as Discord or
-  Tenor.
+**Empty space is wasted space.** If you know Discord, you know where things are.
+But where a wide window leaves room, Icebreak uses it: friends, settings and
+profiles spread over columns instead of down a narrow strip.
 
-Don't want to take my word for it? Fair, the code's all right here.
+**Code that stays workable.** The app is split into small crates, with rules about
+which may depend on which that every check enforces, and source files are kept to
+600 lines. The tests run against a [fake Discord](docs/discord/fake.md), never the real one.
+[Architecture](docs/architecture.md) has the map.
 
-## Get started
+## What it does
 
-### Windows 10 and 11
+- **Messages:** replies, edits, reactions, forwarding, pins, threads, forums,
+  polls, files, stickers, voice messages, bookmarks and reminders, search with
+  Discord's filters, and apps' commands, buttons and forms.
+- **Calls:** voice channels and DM calls, cameras, and Go Live with sound. Noise
+  suppression, echo removal, a voice gate, push-to-talk, the soundboard, and a
+  volume for each person. [More](docs/voice.md)
+- **People:** friends, group DMs, full profiles with their decorations, several
+  accounts, game activity, Rich Presence and Spotify. [More](docs/discord/people.md)
+- **Servers:** roles, members, invites, emoji, bans, the audit log, and channels
+  with their permissions. [More](docs/discord/server-settings.md)
+- **Favorites and GIFs:** Discord's favorites, kept in step with your account,
+  and your favorite GIFs kept on disk.
+- **Themes:** a set to choose from, a creator to make your own, and more to
+  install from the [marketplace](https://github.com/desicebreak/marketplace)
+  or a link. [More](docs/themes.md)
+- **Plugins:** written in TypeScript and run in a process of their own. Each asks
+  for the permissions it needs when you install it; iOS has none.
+  [More](docs/plugins/README.md)
+- **Other networks:** [Matrix](docs/matrix) and [Fluxer](docs/fluxer), in the
+  same window.
+- **Languages:** English and 18 translations. [More](docs/i18n.md)
 
-1. Download `Icebreak-…-windows-x64-setup.exe` from the
-   [latest release](https://github.com/desicebreak/icebreak/releases/latest).
-2. Run it. It installs just for you, with no administrator prompt. The
-   installer isn't signed yet, so SmartScreen may get nervous: choose **More
-   info**, then **Run anyway**.
-3. Icebreak shows a QR code. On your phone, open Discord, go to **Settings →
-   Scan QR Code**, and point the camera at it.
+Not there yet: Activities, and renaming or recolouring server folders.
+[The Discord page](docs/discord/README.md) keeps the full list.
 
-Rather skip the installer? The release has a portable ZIP too: extract it and
-double-click `icebreak.exe`. On an ARM64 PC, such as a Snapdragon laptop, the
-portable ZIP for ARM64 is in the nightly builds for now; releases are x64 only.
+## Install
 
-Icebreak starts with Windows and waits in the tray, so messages and calls still
-reach you. Untick that in the installer, or turn it off later in **Settings →
-Advanced**.
+Builds are on the [releases page](https://github.com/desicebreak/icebreak/releases).
+They're nightlies for now, marked **Pre-release**, so expect a rough edge here and
+there.
 
-### Linux
+| System | File | |
+| --- | --- | --- |
+| Windows 10 and 11 | `windows-x64-setup.exe` | Installs for you only. It isn't signed, so SmartScreen may ask: **More info**, then **Run anyway**. |
+| Windows, portable | `windows-x64.zip` or `windows-arm64.zip` | Extract it and run `icebreak.exe`. |
+| Linux | `x86_64.AppImage` | Needs glibc 2.39 or later. Make it executable and run it. |
+| Arch Linux | `x86_64.pkg.tar.zst` | `sudo pacman -U FILE` |
+| macOS 13 or later | `macos-universal.zip` | Not notarized, so macOS asks before it opens. See [the macOS app](docs/packaging.md#macos-app). |
+| Android 8 or later | `android-arm64.apk` | |
+| iOS 15 or later | `ios-arm64.ipa` | Through AltStore or SideStore; [this source](https://github.com/desicebreak/icebreak/releases/download/altstore/nightly.json) keeps it up to date. |
 
-It runs great on both X11 and Wayland, screen sharing too (Hyprland here).
-Every release has two packages, on the
-[latest release](https://github.com/desicebreak/icebreak/releases/latest):
+With Nix: `nix profile add github:desicebreak/icebreak#icebreak`. The
+[binary cache](docs/building.md#nix-binary-cache) saves building it.
 
-- **AppImage**, `Icebreak-…-x86_64.AppImage`, for any distro with glibc 2.39
-  or newer, like Ubuntu 24.04, Fedora 40 or Debian 13. Make it executable
-  (`chmod +x`, or "Allow executing" in its properties) and run it. It adds
-  itself to your app menu, and uses your own graphics driver, Mesa or NVIDIA.
-  The aarch64 AppImage, for ARM64, is in the nightly builds for now.
-- **Arch package**, `icebreak-…-x86_64.pkg.tar.zst`. Install it with
-  `sudo pacman -U` and the file or its link. Rather build it yourself? The
-  [PKGBUILD](packaging/arch/PKGBUILD) builds the release's tag from source.
+To sign in, scan the QR code with Discord on your phone (**Settings → Scan QR
+Code**).
 
-Then link your account with the QR code, as on Windows.
+Coming from Yapfast? Your settings and accounts [carry over](docs/legacy.md).
 
-<details>
-<summary><b>With Nix</b></summary>
+## Your account and your data
 
-<br>
-
-For prebuilt packages, [set up the optional binary cache](docs/building.md#nix-binary-cache)
-once. Nix builds locally if it can't find a matching package.
-
-Install Icebreak from `main` and add it to your launcher.
-
-```sh
-nix profile add github:desicebreak/icebreak#icebreak
-```
-
-The maintainer's separate daily build is available with
-`nix profile add github:blockgameentity/pkgs#icebreak`. That flake may prompt
-you about the same cache.
-
-An older glibc and no Nix?
-Then [build it yourself](#build-it-yourself).
-
-</details>
-
-### Updates
-
-Turn on **Check for updates** in **Settings → About**, and Icebreak tells you
-when a new release is out. The Windows installer's copy and the AppImage can
-then update themselves with **Update and restart**; they install only a
-release signed with Icebreak's key. Update the portable ZIP and the Arch
-package the way you installed them.
-
-### macOS
-
-Not yet, sorry :( I'd love to make one, but I don't own an Apple machine to
-test it on.
-
-<details>
-<summary><b>Nightly builds</b></summary>
-
-<br>
-
-Want what's on `main` right now, without waiting for a release or building it
-yourself? Every now and then I put out a nightly build of the Discord-only app.
-They're on the [releases page](https://github.com/desicebreak/icebreak/releases),
-marked **Pre-release**, newest first, each with a list of what changed:
-
-- **Windows:** the installer, or the portable ZIP for x64 or ARM64. Extract
-  the ZIP and double-click `icebreak.exe`.
-- **Linux:** the AppImage for x86_64 or aarch64. `chmod +x` it and run it.
-- **Arch Linux:** the `.pkg.tar.zst`. Install it with `sudo pacman -U` and the
-  file or its link.
-
-They're untested between releases, so expect the odd rough edge.
-
-</details>
-
-## Other questions
-
-<details>
-<summary><b>What about Matrix?</b></summary>
-
-<br>
-
-Icebreak started as a [Matrix](https://matrix.org) client, and Matrix still
-works: encrypted rooms, Spaces as servers, and voice channels over MatrixRTC, in
-the same window as Discord and Fluxer. All three are enabled in the
-[default build](#build-it-yourself).
-
-After that I'd like Telegram, Signal, WhatsApp, Instagram and Messenger in there
-too. No clue when, but hopefully at some point :p
-
-</details>
-
-<details>
-<summary><b>Why not Tauri?</b></summary>
-
-<br>
-
-Tauri apps run a website too; they just borrow your system's web view instead
-of shipping their own Chromium. The browser is the exact thing I wanted gone, so
-hell no.
-
-</details>
-
-<details>
-<summary><b>Why draw on the processor?</b></summary>
-
-<br>
-
-It already keeps a 180 Hz monitor fed, and it takes less memory. There's a GPU
-renderer too, behind **Render with the GPU** in Settings, if you'd rather use
-that.
-
-</details>
-
-<details>
-<summary><b>Can I use my Vencord plugins?</b></summary>
-
-<br>
-
-Nope. They need a JavaScript runtime, and Icebreak's insides look nothing like
-what they expect. Icebreak's own plugins are WebAssembly modules installed from a
-git URL, with a small JSON API and a permission list shown at install; see
-[plugins](docs/plugins/README.md). An open source Vencord plugin could be ported
-to one.
-
-</details>
-
-<details>
-<summary><b>How is it different from Serein?</b></summary>
-
-<br>
-
-Serein draws with wgpu, which costs more memory before you've opened a single
-channel. Icebreak draws with Rune, on the GPU by default or the processor if you
-ask (Settings, Advanced, Render with the GPU). It also does Matrix (from source, for now), DeepFilterNet
-noise suppression on top of RNNoise, voice gates, and the cached GIF picker.
-It's still missing a few things, like activities and making server folders.
-
-</details>
-
-<details>
-<summary><b>Did you use AI to write it?</b></summary>
-
-<br>
-
-Yep. Opus 5.5 wrote most of the code, and 6.1 Sol and 6 Astra did adversarial
-review and helped with the nastiest bugs (networking protocols mixed with VP8 is
-a bit much for a side project :D). It wasn't one prompt and done, though. I've
-used it every day for weeks, profiled it with perf, read the code, and bent the
-UX to my muscle memory, so switching over hurts as little as it can.
-
-</details>
+- Icebreak has no server of its own. It talks to Discord, or to your Matrix or
+  Fluxer server, and pictures load from where they're hosted.
+- With the QR code, Icebreak never sees your password. The login is kept in your
+  system's credential store and goes only to Discord.
+- It sends no analytics and no crash reports. It looks for updates only if you
+  turn that on in **Settings → About**.
 
 ## Build it yourself
 
-On Windows, develop, build and test directly with Cargo. Install Visual
-Studio Build Tools with C++ and a Windows SDK, LLVM/Clang (including
-`clang-cl` and `libclang`) and NASM as described in the
-[native prerequisites](docs/building.md#windows), then run from the project
-folder in Developer PowerShell for VS:
-
-```powershell
-cargo build --locked --profile fast
-cargo run --locked --profile fast -- --preview
-cargo test --locked --profile fast --workspace
-```
-
-On Linux, use the pinned [Nix](https://nixos.org) environment, which brings
-the right Rust, Clang and native libraries. From the project folder:
+On Linux, [Nix](https://nixos.org) brings the right Rust and libraries:
 
 ```sh
-# Try the UI without an account
+# Try the window without an account
 nix develop path:./nix --command cargo run --locked --profile fast -- --preview
 
-# Run with Discord, Fluxer and Matrix
+# The whole app
 nix develop path:./nix --command cargo run --locked --profile fast
-
-# Discord alone
-nix develop path:./nix --command cargo run --locked --profile fast --no-default-features --features desktop,plugins
-
-# Windows installer and ZIP, cross-built from Linux, into target/dist
-nix develop path:./nix#windows --command scripts/build-windows
-# The ARM64 ZIP, the same way
-nix develop path:./nix#windows-arm64 --command scripts/build-windows
-
-# Format, lint and test everything
-scripts/check --fast
 ```
 
-The Windows commands use the Rust version pinned in `rust-toolchain.toml`.
-See [Contributing](CONTRIBUTING.md#build-and-test) for the complete checks
-on each system and for running against the fake Discord server.
+On Windows, install the [prerequisites](docs/building.md#windows), then run
+`cargo run --locked --profile fast` in Developer PowerShell for VS.
+[Building](docs/building.md) covers the phones, building without Nix, and
+packaging. [Contributing](CONTRIBUTING.md) covers the checks, and
+[Measurements](docs/measurements/README.md) how memory and CPU are measured.
 
-### Without Nix
+Much of Icebreak is written with AI models.
 
-On Linux, `cargo run --locked` works without Nix too, with rustup, which
-installs Rust 1.100.1 from `rust-toolchain.toml`, and the tools and libraries
-the Arch package builds with, in `packaging/arch/PKGBUILD`. Cargo downloads
-the same libwebrtc archive the Nix shell pins.
+## Credits
 
-| Read this | For |
-| --- | --- |
-| [Contributing](CONTRIBUTING.md) | Planning a change, preparing a pull request, and reporting checks |
-| [Code style](docs/code-style.md) | Rust design principles and formatting tools |
-| [Development](docs/development.md) | Day-to-day work: the preview, local Matrix and LiveKit servers, voice tests |
-| [Architecture](docs/architecture.md) | How `icebreak-core` and the window fit together |
-| [Building](docs/building.md) | Toolchain, Cargo features, checks, releases |
-| [Discord](docs/discord/README.md) | What's done, what's next, and the fake server the tests use |
-| [Voice](docs/voice.md) | Calls, devices and audio processing |
-| [Languages](docs/i18n.md) | How texts are translated, adding a language, what stays English |
-| [Windows](docs/windows-beta.md) | Packaging, the installer and Windows checks |
-| [Before the rename](docs/legacy.md) | What carries an install from the old name over, and how to remove it |
-| [Measurements](docs/measurements/README.md) | How memory and CPU are measured |
+Icebreak began as a fork of [Yapfast](https://github.com/yapfast/yapfast) and has
+gone its own way since. It stands on
+[Rune](https://github.com/anomalyco/rune), [LiveKit](https://livekit.io) and
+WebRTC, [matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk) and
+[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), and it couldn't speak
+to Discord without [Discord Userdoccers](https://docs.discord.food).
 
-## License
-
-Icebreak is free software under the [GNU General Public License](LICENSE),
-version 3 or later. Builds with Matrix also include MatrixRTC libraries under
-the AGPL. Every release carries its dependencies' own licenses. Take it, I
-don't even care, baka.
-
-## Thanks
-
-Icebreak speaks to Discord the way its own apps do, as documented by
-[Discord Userdoccers](https://docs.discord.food), a community effort to
-document the user side of Discord's API. Thanks to everyone who writes it <3
-
-It stands on [Rune](https://github.com/anomalyco/rune), [LiveKit](https://livekit.io) and WebRTC,
-[matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk) and
-[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet). My patches to
-the libraries it uses live in [`vendor/`](vendor), with the rest of the code.
+Icebreak is free software under the [GNU GPL](LICENSE), version 3 or later. Builds
+with Matrix also include MatrixRTC libraries under the AGPL.
 
 <sub>Icebreak isn't affiliated with or endorsed by Discord Inc. Discord is a
 trademark of Discord Inc.</sub>

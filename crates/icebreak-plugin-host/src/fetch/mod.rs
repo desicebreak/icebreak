@@ -155,7 +155,7 @@ pub enum Report {
         source: String,
         /// The commit it was read at.
         rev: String,
-        /// `index.json`'s text, which the app reads the ids and the delistings
+        /// `index.toml`'s text, which the app reads the ids and the delistings
         /// from.
         index: String,
         /// Each entry file, by its path in the registry.

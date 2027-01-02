@@ -5,7 +5,7 @@
 On Windows, build, run and test directly with Cargo in PowerShell; see
 [Windows](#windows) for prerequisites. On Linux, Nix brings the pinned
 toolchain and libraries for development, building and testing
-([without Nix](../README.md#without-nix) works too). The Nix shells cover
+([without Nix](#without-nix) works too). The Nix shells cover
 development and cross-builds:
 
 - `nix develop path:./nix` is the x86_64 and aarch64 Linux development shell.
@@ -33,6 +33,13 @@ package the [AppImage](packaging.md#linux-appimage).
 `nix/package.nix` holds one hash per Git dependency's repository and commit,
 in `outputHashes`. Moving a Git dependency to another commit needs a new
 hash there; a `nix build` with the old one prints it.
+
+### Without Nix
+
+On Linux, `cargo run --locked` works without Nix too, with rustup, which installs
+the Rust version in `rust-toolchain.toml`, and the tools and libraries the Arch
+package builds with, in `packaging/arch/PKGBUILD`. Cargo downloads the same
+libwebrtc archive the Nix shell pins.
 
 ## Nix binary cache
 

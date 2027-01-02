@@ -19,12 +19,12 @@ pub struct Rgba {
 
 const ICON_SIZE: u32 = 256;
 const MAX_ICON_CACHE: usize = 32;
-const DEFAULT_ACCENT: u32 = 0xffbf47;
-#[cfg(any(target_os = "linux", windows))]
-const DEFAULT_ON_ACCENT: u32 = 0x1d1607;
-#[cfg(any(target_os = "linux", windows))]
+/// The icon, whose colours a theme's replace: its ground, the piece left
+/// behind, and the piece ahead.
 const WINDOW_SVG: &str = include_str!("../assets/icons/app/icon.svg");
-const LOGO_SVG: &str = include_str!("../assets/icons/ui/logo.svg");
+const GROUND: &str = "#08090c";
+const BEHIND: &str = "#4a505c";
+const AHEAD: &str = "#f4fbff";
 const BADGE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78">
     <circle cx="61" cy="61" r="16" fill="#202126"/>
     <circle cx="61" cy="61" r="12" fill="#f0545e"/>
@@ -32,16 +32,10 @@ const BADGE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="78"
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IconCacheKey {
-    #[cfg(any(target_os = "linux", windows))]
     Window {
         size: u32,
-        accent: u32,
-        on_accent: u32,
-    },
-    Tray {
-        size: u32,
-        accent: u32,
-        unread: bool,
+        /// A theme's accent and the ink on it, or Icebreak's own colours.
+        theme: Option<(u32, u32)>,
     },
     TrayBadge {
         size: u32,
@@ -97,16 +91,9 @@ fn parse_tree(svg: &[u8]) -> Option<resvg::usvg::Tree> {
     usvg::Tree::from_data(svg, &usvg::Options::default(), &usvg::Resolvers::default()).ok()
 }
 
-#[cfg(any(target_os = "linux", windows))]
 fn window_tree() -> Option<&'static resvg::usvg::Tree> {
     static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
     TREE.get_or_init(|| parse_tree(WINDOW_SVG.as_bytes()))
-        .as_ref()
-}
-
-fn logo_tree() -> Option<&'static resvg::usvg::Tree> {
-    static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
-    TREE.get_or_init(|| parse_tree(LOGO_SVG.as_bytes()))
         .as_ref()
 }
 
@@ -244,78 +231,45 @@ impl Artwork {
         }
     }
 
-    #[cfg(any(target_os = "linux", windows))]
     pub fn window(&self, size: u32) -> Option<Rgba> {
-        let (accent, on_accent) = match self {
-            Self::Default => (DEFAULT_ACCENT, DEFAULT_ON_ACCENT),
-            Self::Theme(theme) => (theme.accent.rgb_part(), theme.on_accent.rgb_part()),
+        let theme = match self {
+            Self::Default => None,
+            Self::Theme(theme) => Some((theme.accent.rgb_part(), theme.on_accent.rgb_part())),
             Self::Custom(image) => return Some(rgba(scale(image, size))),
         };
-        let key = IconCacheKey::Window {
-            size,
-            accent,
-            on_accent,
-        };
-        cached_icon(key, || {
-            if (accent, on_accent) == (DEFAULT_ACCENT, DEFAULT_ON_ACCENT) {
-                return render_tree(window_tree()?, size);
-            }
-            let svg = WINDOW_SVG
-                .replace("#ffbf47", &format!("#{accent:06x}"))
-                .replace("#1d1607", &format!("#{on_accent:06x}"));
-            rasterize(svg.as_bytes(), size)
+        cached_icon(IconCacheKey::Window { size, theme }, || match theme {
+            None => render_tree(window_tree()?, size),
+            Some((accent, on_accent)) => rasterize(themed(accent, on_accent).as_bytes(), size),
         })
     }
 
+    /// The application icon, a red dot over its corner while something waits.
     pub fn tray(&self, size: u32, unread: bool) -> Option<Rgba> {
-        let accent = match self {
-            Self::Default => DEFAULT_ACCENT,
-            Self::Theme(theme) => theme.accent.rgb_part(),
-            Self::Custom(image) => {
-                let mut pixels = scale(image, size);
-                if unread {
-                    let badge = cached_icon(IconCacheKey::TrayBadge { size }, || {
-                        render_tree(badge_tree()?, size)
-                    })?;
-                    let badge = RgbaImage::from_raw(badge.width, badge.height, badge.pixels)?;
-                    imageops::overlay(&mut pixels, &badge, 0, 0);
-                }
-                return Some(rgba(pixels));
-            }
-        };
-        let key = IconCacheKey::Tray {
-            size,
-            accent,
-            unread,
-        };
-        cached_icon(key, || {
-            if !unread {
-                let mut rendered = render_tree(logo_tree()?, size)?;
-                let [_, r, g, b] = accent.to_be_bytes();
-                for pixel in rendered.pixels.as_chunks_mut::<4>().0 {
-                    if pixel[3] > 0 {
-                        pixel[0] = r;
-                        pixel[1] = g;
-                        pixel[2] = b;
-                    }
-                }
-                return Some(rendered);
-            }
-            let svg = LOGO_SVG
-                .replacen(
-                    r#"fill="currentColor" mask"#,
-                    &format!("fill=\"#{accent:06x}\" mask"),
-                    1,
-                )
-                .replacen("</mask>", r#"<circle cx="74" cy="74" r="21" /></mask>"#, 1)
-                .replacen(
-                    "</svg>",
-                    r##"<circle cx="74" cy="74" r="15" fill="#f0545e" /></svg>"##,
-                    1,
-                );
-            rasterize(svg.as_bytes(), size)
-        })
+        let icon = self.window(size)?;
+        if !unread {
+            return Some(icon);
+        }
+        let badge = cached_icon(IconCacheKey::TrayBadge { size }, || {
+            render_tree(badge_tree()?, size)
+        })?;
+        let mut pixels = RgbaImage::from_raw(icon.width, icon.height, icon.pixels)?;
+        let badge = RgbaImage::from_raw(badge.width, badge.height, badge.pixels)?;
+        imageops::overlay(&mut pixels, &badge, 0, 0);
+        Some(rgba(pixels))
     }
+}
+
+/// The icon in a theme's colours: the piece ahead in its accent, over the ink
+/// that reads on it, and the piece left behind between the two.
+fn themed(accent: u32, on_accent: u32) -> String {
+    let [_, ar, ag, ab] = accent.to_be_bytes();
+    let [_, or, og, ob] = on_accent.to_be_bytes();
+    let between = |accent: u8, ink: u8| (u16::from(accent) * 2 + u16::from(ink) * 3) / 5;
+    let (r, g, b) = (between(ar, or), between(ag, og), between(ab, ob));
+    WINDOW_SVG
+        .replace(GROUND, &format!("#{on_accent:06x}"))
+        .replace(BEHIND, &format!("#{r:02x}{g:02x}{b:02x}"))
+        .replace(AHEAD, &format!("#{accent:06x}"))
 }
 
 fn scale(image: &RgbaImage, size: u32) -> RgbaImage {
@@ -374,7 +328,6 @@ mod tests {
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn the_window_icon_is_drawn_square() {
         let icon = Artwork::Default.window(64).unwrap();
@@ -386,6 +339,26 @@ mod tests {
                 .iter()
                 .any(|pixel| pixel[3] == 255)
         );
+    }
+
+    #[test]
+    fn a_theme_colours_every_part_of_the_icon() {
+        let svg = themed(0x112233, 0xffffff);
+        for own in [GROUND, BEHIND, AHEAD] {
+            assert!(WINDOW_SVG.contains(own), "{own} is in the drawing");
+            assert!(!svg.contains(own), "{own} gives way to the theme's");
+        }
+        assert!(svg.contains("#112233") && svg.contains("#ffffff"));
+    }
+
+    #[test]
+    fn the_tray_marks_its_own_icon_unread() {
+        let red = |icon: Rgba| {
+            let mut pixels = icon.pixels.as_chunks::<4>().0.iter();
+            pixels.any(|pixel| *pixel == [0xf0, 0x54, 0x5e, 255])
+        };
+        assert!(!red(Artwork::Default.tray(32, false).unwrap()));
+        assert!(red(Artwork::Default.tray(32, true).unwrap()));
     }
 
     #[test]

@@ -569,7 +569,7 @@ msgstr "タグを追加"
 msgid "Add to Channel List"
 msgstr "チャンネルリストに追加"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "お気に入りに追加"
 
@@ -3875,7 +3875,7 @@ msgstr "転送"
 msgid "Forward To"
 msgstr "転送先"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "転送済み"
 
@@ -4907,7 +4907,7 @@ msgstr "ジャンプ"
 msgid "Jump to"
 msgstr "移動先"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "最新のメッセージへ"
 
@@ -7608,7 +7608,7 @@ msgstr "フレンドを削除"
 msgid "Remove from Channel List"
 msgstr "チャンネルリストから削除"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "お気に入りから削除"
 
@@ -8927,6 +8927,10 @@ msgstr "ネタバレ"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "ネタバレ"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "スポンサーになる"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11305,7 +11309,7 @@ msgstr "あなたはこのサーバーで {} までタイムアウトしてい�
 msgid "You're up to date."
 msgstr "最新バージョンです。"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "古いメッセージを表示中"
 

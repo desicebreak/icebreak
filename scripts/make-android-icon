@@ -15,11 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "crates" / "icebreak-mobile" / "res"
 SVG = "{http://www.w3.org/2000/svg}"
 # The layers are 108 dp across, of which a launcher's mask may leave only the
-# middle circle of 66 dp. The picture reaches 41 units from its centre.
+# middle circle of 66 dp. The logo reaches 46 units from its centre.
 LAYER = 108.0
 SAFE_RADIUS = 31.0
-REACH = 41.0
-BACKGROUND = "#1D1607"
+REACH = 46.0
+# The middle of the logo's two pieces, which isn't the icon's.
+CENTRE = (50.5, 50.0)
+# How strong the piece left behind is where there is only one colour.
+BEHIND = 0.5
 
 HEADER = '<?xml version="1.0" encoding="utf-8"?>\n<!-- From assets/icons/app/icon.svg by scripts/make-android-icon. -->\n'
 
@@ -28,26 +31,10 @@ def number(value):
     return f"{value:.3f}".rstrip("0").rstrip(".")
 
 
-def circle(x, y, radius):
-    return (
-        f"M{number(x - radius)},{number(y)}"
-        f"a{number(radius)},{number(radius)} 0 1,0 {number(2 * radius)},0"
-        f"a{number(radius)},{number(radius)} 0 1,0 -{number(2 * radius)},0Z"
-    )
-
-
-def path(data, fill=None, stroke=None, width=None, even_odd=False):
-    attributes = [f'android:pathData="{data}"']
-    if fill:
-        attributes.append(f'android:fillColor="{fill}"')
-    if even_odd:
-        attributes.append('android:fillType="evenOdd"')
-    if stroke:
-        attributes += [
-            f'android:strokeColor="{stroke}"',
-            f'android:strokeWidth="{width}"',
-            'android:strokeLineJoin="round"',
-        ]
+def path(data, fill, alpha=None):
+    attributes = [f'android:pathData="{data}"', f'android:fillColor="{fill}"']
+    if alpha:
+        attributes.append(f'android:fillAlpha="{number(alpha)}"')
     return "        <path\n            " + "\n            ".join(attributes) + " />\n"
 
 
@@ -66,53 +53,37 @@ def vector(dp, viewport, scale, shift_x, shift_y, paths):
 
 def main():
     svg = ElementTree.parse(ROOT / "assets" / "icons" / "app" / "icon.svg").getroot()
-    left, top, width, height = (float(part) for part in svg.get("viewBox").split())
-    centre_x, centre_y = left + width / 2, top + height / 2
-    logo = svg.find(f"{SVG}path")
-    shape, colour, weight = logo.get("d"), logo.get("fill").upper(), logo.get("stroke-width")
-    dots = [
-        (float(dot.get("cx")), float(dot.get("cy")), float(dot.get("r")), dot.get("fill").upper())
-        for dot in svg.findall(f"{SVG}circle")
-    ]
-    holes = "".join(circle(x, y, radius) for x, y, radius, _ in dots)
+    background = svg.find(f"{SVG}rect").get("fill").upper()
+    behind, ahead = svg.findall(f"{SVG}path")
+    centre_x, centre_y = CENTRE
+
+    def one_colour(fill):
+        return [path(behind.get("d"), fill, BEHIND), path(ahead.get("d"), fill)]
 
     scale = SAFE_RADIUS / REACH
     shift_x, shift_y = LAYER / 2 - centre_x * scale, LAYER / 2 - centre_y * scale
     layer = lambda paths: vector(108, LAYER, scale, shift_x, shift_y, paths)
     drawables = {
         "drawable/ic_launcher_foreground.xml": layer(
-            [path(shape, fill=colour, stroke=colour, width=weight)]
-            + [path(circle(x, y, radius), fill=fill) for x, y, radius, fill in dots]
+            [path(part.get("d"), part.get("fill").upper()) for part in (behind, ahead)]
         ),
-        # One colour, which the launcher replaces; the dots are holes. The
-        # outline is apart, so that it doesn't eat into them.
-        "drawable/ic_launcher_monochrome.xml": layer(
-            [
-                path(shape + holes, fill="#000000", even_odd=True),
-                path(shape, stroke="#000000", width=weight),
-            ]
-        ),
+        # One colour, which the launcher replaces.
+        "drawable/ic_launcher_monochrome.xml": layer(one_colour("#000000")),
     }
     # The status bar draws only the alpha, 24 dp across with 1 dp around.
-    side = 2 * REACH * 24 / 22
+    side = 77 * 24 / 22
     drawables["drawable/ic_stat_icebreak.xml"] = vector(
         24,
         side,
         1.0,
         side / 2 - centre_x,
         side / 2 - centre_y,
-        [
-            path(
-                shape + "".join(circle(x, y, radius * 1.2) for x, y, radius, _ in dots),
-                fill="#FFFFFF",
-                even_odd=True,
-            )
-        ],
+        one_colour("#FFFFFF"),
     )
     drawables["values/colors.xml"] = (
         HEADER
         + "<resources>\n"
-        + f'    <color name="ic_launcher_background">{BACKGROUND}</color>\n'
+        + f'    <color name="ic_launcher_background">{background}</color>\n'
         + "</resources>\n"
     )
     drawables["mipmap-anydpi-v26/ic_launcher.xml"] = (

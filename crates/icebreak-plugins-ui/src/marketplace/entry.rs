@@ -153,7 +153,7 @@ pub fn names(source: &str, repo: &str) -> bool {
     source.starts_with(repo) && (rest.is_empty() || rest.starts_with('#') || rest.starts_with('@'))
 }
 
-/// What `index.json` holds: which plugin ids this registry lists, one entry
+/// What `index.toml` holds: which plugin ids this registry lists, one entry
 /// file each, and which it has taken down.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Index {

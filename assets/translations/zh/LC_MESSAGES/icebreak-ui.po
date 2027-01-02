@@ -569,7 +569,7 @@ msgstr "添加标签"
 msgid "Add to Channel List"
 msgstr "添加至频道列表"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "添加到收藏"
 
@@ -3875,7 +3875,7 @@ msgstr "转发"
 msgid "Forward To"
 msgstr "转发给："
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "已转发"
 
@@ -4907,7 +4907,7 @@ msgstr "跳到"
 msgid "Jump to"
 msgstr "跳转到"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "跳转至当前"
 
@@ -7608,7 +7608,7 @@ msgstr "删除好友"
 msgid "Remove from Channel List"
 msgstr "从频道列表中移除"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "从收藏中移除"
 
@@ -8927,6 +8927,10 @@ msgstr "警告内容"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "剧透"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "赞助"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11305,7 +11309,7 @@ msgstr "你在此服务器中已被限制，直到 {}。"
 msgid "You're up to date."
 msgstr "你已是最新版本。"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "您正在查看历史消息"
 

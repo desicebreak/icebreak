@@ -569,7 +569,7 @@ msgstr "Tambahkan Tag"
 msgid "Add to Channel List"
 msgstr "Tambahkan ke daftar saluran"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "Tambahkan ke Favorit"
 
@@ -3875,7 +3875,7 @@ msgstr "Kirim ke depan"
 msgid "Forward To"
 msgstr "Kirim ke"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "Diteruskan"
 
@@ -4907,7 +4907,7 @@ msgstr "Langsung ke"
 msgid "Jump to"
 msgstr "Lompat ke"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "Langsung ke saat ini"
 
@@ -7608,7 +7608,7 @@ msgstr "Hapus teman"
 msgid "Remove from Channel List"
 msgstr "Hapus dari daftar saluran"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "Hapus dari Favorit"
 
@@ -8927,6 +8927,10 @@ msgstr "SPOILER"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "Spoiler"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "Sponsori"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11305,7 +11309,7 @@ msgstr "Anda telah di-waktu-out di server ini hingga {}."
 msgid "You're up to date."
 msgstr "Anda sudah terkini."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "Anda sedang melihat pesan-pesan lebih tua"
 

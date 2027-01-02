@@ -1,7 +1,7 @@
 # The tray
 
 Closing the window leaves Icebreak running in the system tray: the session, a call, notifications, ringing and sounds go on. The
-tray icon is Icebreak's logo in Yap's marigold, with a red dot cut into its
+tray icon is the application icon, with a red dot over its lower-right
 corner while a mention or a DM waits unread, as Discord counts them. Clicking
 it opens the window. Its menu has Open Icebreak, Disconnect during a call,
 Check for updates, Restart Icebreak and Quit; Discord's has Open Discord,
@@ -14,8 +14,7 @@ with the saved settings.
 
 Settings → Window uses the application icon's choice in the tray by
 default. Turn off “Use the application icon in the tray” to choose a
-separate icon while Icebreak runs. A custom image keeps the unread dot in
-its lower-right corner. A separate choice is kept as `tray_icon` in
+separate icon while Icebreak runs. Each keeps the unread dot. A separate choice is kept as `tray_icon` in
 `layout.toml`, with an imported image saved as `tray-icon.png` beside it.
 
 Settings → Window has "Close to tray", on unless turned off

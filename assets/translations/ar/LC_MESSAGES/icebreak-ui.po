@@ -579,7 +579,7 @@ msgstr "إضافة علامات"
 msgid "Add to Channel List"
 msgstr "إضافة إلى قائمة القنوات"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "إضافة إلى المفضلة"
 
@@ -3895,7 +3895,7 @@ msgstr "تَحَوُّل"
 msgid "Forward To"
 msgstr "إرسال إلى"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "مُرسلة مسبقًا"
 
@@ -4927,7 +4927,7 @@ msgstr "الانتقال"
 msgid "Jump to"
 msgstr "الانتقال إلى"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "انتقل إلى الحاضر"
 
@@ -7633,7 +7633,7 @@ msgstr "إزالة الصديق"
 msgid "Remove from Channel List"
 msgstr "إزالة من قائمة القنوات"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "إزالة من المفضلة"
 
@@ -8952,6 +8952,10 @@ msgstr "تلميح"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "تلميح"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "الرعاية"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11335,7 +11339,7 @@ msgstr "تم إيقافك في هذا الخادم حتى {}."
 msgid "You're up to date."
 msgstr "أنت على أحدث إصدار."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "تُعرض رسائل قديمة"
 
