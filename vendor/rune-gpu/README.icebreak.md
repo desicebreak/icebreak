@@ -27,6 +27,11 @@ Changes, marked `Icebreak:` in the source:
   `VkCommandPool` instead of destroying and recreating it whenever `free` is
   non-empty; it only reclaims when unused buffers exceed 32 (or cooldown trim
   fires).
+- `src/vulkan/spare_images.rs`: an image the GPU is done with is kept two
+  seconds, with its memory, for the next texture of the same shape; 64 MiB at
+  most, and none once the window rests. A scrolling window lets its full-size
+  targets go and makes them again, and a phone's driver takes milliseconds to
+  allocate one. Its tests need only the store, `Spares`.
 - `Cargo.toml`: `workspace = true` keys written out from Rune's workspace as
   of that rev (the Rune crates as git dependencies on the same rev, the lints,
   the edition, the licence), because the crate is no longer in Rune's

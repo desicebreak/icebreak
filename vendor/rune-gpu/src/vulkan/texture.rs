@@ -511,7 +511,19 @@ impl Drop for VulkanTextureInner {
         }
         match &mut self.memory {
             TextureMemoryKind::Owned(alloc) => {
-                let obj = RetainedObject::Image { raw: self.raw, allocation: alloc.take() };
+                let obj = RetainedObject::Image {
+                    raw: self.raw,
+                    allocation: alloc.take(),
+                    shape: super::spare_images::ImageShape {
+                        format: self.format,
+                        extent: self.extent,
+                        mip_level_count: self.mip_level_count,
+                        sample_count: self.sample_count,
+                        dimension: self.dimension,
+                        usage: self.usage,
+                        view_formats: Arc::clone(&self.view_formats),
+                    },
+                };
                 self.shared.sync.retire_at(&self.shared, used, obj);
             }
             TextureMemoryKind::External { drop_callback } => {

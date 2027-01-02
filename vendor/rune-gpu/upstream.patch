@@ -215,3 +215,334 @@ index 4f948a8f50..6a9dab0fba 100644
 +        assert!(copy(TextureAspect::Plane1, TextureFormat::R8Unorm, 32, 16).is_err());
 +    }
  }
+diff --git a/crates/rune-gpu/src/vulkan/device.rs b/crates/rune-gpu/src/vulkan/device.rs
+index 6b85242a13..45c37e44b4 100644
+--- a/crates/rune-gpu/src/vulkan/device.rs
++++ b/crates/rune-gpu/src/vulkan/device.rs
+@@ -128,6 +128,8 @@ pub struct VulkanDeviceShared {
+     pub(crate) encoder_scratch: EncoderScratchPool,
+     pub(crate) descriptor_arena: DescriptorArena,
+     pub(crate) upload_ring: UploadRing,
++    /// Icebreak: `spare_images.rs`.
++    pub(crate) spare_images: Mutex<super::spare_images::SpareImages>,
+     pub(crate) pending_init_textures: Mutex<Vec<Weak<VulkanTextureInner>>>,
+     pub(crate) pending_writes: super::sync::PendingWritesSlot,
+     pub(crate) sync: VulkanSync,
+@@ -180,6 +182,7 @@ impl Drop for VulkanDeviceShared {
+             core::mem::forget(Arc::clone(&self.instance));
+             return;
+         }
++        self.trim_spare_images(true);
+         self.upload_ring.destroy_all(&self.raw, &self.allocator);
+         self.descriptor_arena.destroy_all(&self.raw);
+         self.command_pools.destroy_all(&self.raw);
+@@ -384,6 +387,7 @@ impl VulkanDevice {
+             encoder_scratch: EncoderScratchPool::default(),
+             descriptor_arena: DescriptorArena::new(),
+             upload_ring: UploadRing::new(),
++            spare_images: Mutex::default(),
+             pending_init_textures: Mutex::new(Vec::new()),
+             pending_writes: super::sync::PendingWritesSlot::default(),
+             sync,
+@@ -447,8 +451,8 @@ impl VulkanDevice {
+         VulkanBuffer::new(&self.shared, desc)
+     }
+ 
+-    pub fn create_texture(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<VulkanTexture, VulkanError> {
+-        super::texture::validate_texture_desc(&self.shared, desc)?;
++    /// A new `VkImage` for a validated `desc`, bound to memory of its own.
++    fn create_image(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<(vk::Image, super::allocator::VulkanAllocation), VulkanError> {
+         let vk_format = super::texture_format_to_vk(desc.format);
+         let mut vk_view_formats = vec![vk_format];
+         let mut has_distinct_alias = false;
+@@ -522,6 +526,28 @@ impl VulkanDevice {
+             unsafe { self.shared.allocator.free(&self.shared.raw, alloc) };
+             return Err(VulkanError::from_vk("vkBindImageMemory", err));
+         }
++        Ok((raw, alloc))
++    }
++
++    pub fn create_texture(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<VulkanTexture, VulkanError> {
++        super::texture::validate_texture_desc(&self.shared, desc)?;
++        // Icebreak: an image let go a moment ago is one not allocated now.
++        let shape = super::spare_images::ImageShape {
++            format: desc.format,
++            extent: desc.size,
++            mip_level_count: desc.mip_level_count,
++            sample_count: desc.sample_count,
++            dimension: desc.dimension,
++            usage: desc.usage,
++            view_formats: Arc::from(desc.view_formats),
++        };
++        let (raw, alloc) = match self.shared.take_spare_image(&shape) {
++            Some(spare) => spare,
++            None => self.create_image(desc)?,
++        };
++        let is_transient = desc.usage.contains(TextureUsages::TRANSIENT_ATTACHMENT);
++        let array_layers = if desc.dimension == TextureDimension::D3 { 1 } else { desc.size.depth_or_array_layers };
++        let mip_levels = desc.mip_level_count;
+ 
+         let init_layout = super::texture::initial_texture_layout(desc.usage);
+         let init_state = super::state_for_layout(init_layout);
+@@ -541,7 +567,7 @@ impl VulkanDevice {
+                 sample_count: desc.sample_count,
+                 dimension: desc.dimension,
+                 usage: desc.usage,
+-                view_formats: Arc::from(desc.view_formats),
++                view_formats: shape.view_formats,
+                 view_components: vk::ComponentMapping::default(),
+                 subresource_states: Mutex::new(vec![init_state; subresources]),
+                 transient_valid_aspects,
+diff --git a/crates/rune-gpu/src/vulkan/mod.rs b/crates/rune-gpu/src/vulkan/mod.rs
+index 548a9ea33c..d0a753bcf0 100644
+--- a/crates/rune-gpu/src/vulkan/mod.rs
++++ b/crates/rune-gpu/src/vulkan/mod.rs
+@@ -39,6 +39,7 @@ mod pipeline_check_tests;
+ pub(crate) mod shader_f16;
+ #[cfg(test)]
+ mod shader_f16_tests;
++pub(crate) mod spare_images;
+ pub(crate) mod spv_entry;
+ #[cfg(test)]
+ mod spv_entry_tests;
+diff --git a/crates/rune-gpu/src/vulkan/spare_images.rs b/crates/rune-gpu/src/vulkan/spare_images.rs
+new file mode 100644
+index 0000000000..43dcd72b64
+--- /dev/null
++++ b/crates/rune-gpu/src/vulkan/spare_images.rs
+@@ -0,0 +1,171 @@
++//! Icebreak: images the GPU is done with, kept a moment for the next of the same shape.
++//!
++//! A window that scrolls lets its full-size targets go and makes them again many times a
++//! second, and a phone's driver takes milliseconds to allocate one (`vkAllocateMemory` of
++//! 18 MiB on an Adreno), which makes that frame late. An image given back here is taken by the
++//! next `create_texture` of the same shape, with its memory. What's in it is never read: a
++//! texture starts from `VK_IMAGE_LAYOUT_UNDEFINED` either way.
++//!
++//! At most [`MOST_BYTES`] stay, the oldest going first, each for [`KEPT`], and none once the
++//! window rests.
++
++use std::collections::VecDeque;
++use std::sync::Arc;
++use std::time::{Duration, Instant};
++
++use super::allocator::VulkanAllocation;
++use super::device::VulkanDeviceShared;
++use super::{lock_unpoison, vk_ffi as vk};
++use crate::types::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
++
++/// Smaller ones come from slabs, which cost nothing to take from.
++pub(crate) const LEAST_BYTES: u64 = super::DEDICATED_THRESHOLD;
++/// Two targets of a 4K window, or three of a phone's.
++const MOST_BYTES: u64 = 64 << 20;
++const KEPT: Duration = Duration::from_secs(2);
++
++/// All that `vkCreateImage` is given for a texture.
++#[derive(Clone, PartialEq)]
++pub struct ImageShape {
++    pub(crate) format: TextureFormat,
++    pub(crate) extent: Extent3d,
++    pub(crate) mip_level_count: u32,
++    pub(crate) sample_count: u32,
++    pub(crate) dimension: TextureDimension,
++    pub(crate) usage: TextureUsages,
++    pub(crate) view_formats: Arc<[TextureFormat]>,
++}
++
++pub(crate) type SpareImages = Spares<ImageShape, (vk::Image, VulkanAllocation)>;
++
++impl VulkanDeviceShared {
++    /// A spare image of `shape`, bound to its memory, which no submission uses.
++    pub(crate) fn take_spare_image(&self, shape: &ImageShape) -> Option<(vk::Image, VulkanAllocation)> {
++        lock_unpoison(&self.spare_images).take(shape)
++    }
++
++    /// Keeps an image no submission uses any more, or destroys it.
++    pub(crate) fn retire_image(&self, shape: ImageShape, raw: vk::Image, allocation: VulkanAllocation) {
++        let bytes = allocation.size();
++        let gone = if bytes < LEAST_BYTES
++            || shape.usage.contains(TextureUsages::TRANSIENT_ATTACHMENT)
++            || self.is_hardware_lost()
++        {
++            vec![(raw, allocation)]
++        } else {
++            lock_unpoison(&self.spare_images).keep(shape, bytes, (raw, allocation), Instant::now())
++        };
++        self.destroy_images(gone);
++    }
++
++    /// Lets go of spare images: those kept long enough, or `all`.
++    pub(crate) fn trim_spare_images(&self, all: bool) {
++        let gone = {
++            let mut spares = lock_unpoison(&self.spare_images);
++            if all { spares.drain() } else { spares.expire(Instant::now()) }
++        };
++        self.destroy_images(gone);
++    }
++
++    fn destroy_images(&self, images: Vec<(vk::Image, VulkanAllocation)>) {
++        for (raw, allocation) in images {
++            // SAFETY: the submissions using `raw` have completed (or the device is lost).
++            unsafe { self.raw.destroy_image(raw) };
++            // SAFETY: `allocation` belongs to `self.allocator` on live `self.raw`.
++            unsafe { self.allocator.free(&self.raw, allocation) };
++        }
++    }
++}
++
++struct Spare<K, T> {
++    shape: K,
++    bytes: u64,
++    since: Instant,
++    image: T,
++}
++
++/// Spare images by shape, oldest first.
++pub(crate) struct Spares<K, T> {
++    held: VecDeque<Spare<K, T>>,
++    bytes: u64,
++}
++
++impl<K, T> Default for Spares<K, T> {
++    fn default() -> Self { Self { held: VecDeque::new(), bytes: 0 } }
++}
++
++impl<K: PartialEq, T> Spares<K, T> {
++    /// The newest image of `shape`.
++    pub(crate) fn take(&mut self, shape: &K) -> Option<T> {
++        let at = self.held.iter().rposition(|spare| spare.shape == *shape)?;
++        let spare = self.held.remove(at)?;
++        self.bytes -= spare.bytes;
++        Some(spare.image)
++    }
++
++    /// Keeps `image`, and gives back those to destroy for it.
++    pub(crate) fn keep(&mut self, shape: K, bytes: u64, image: T, now: Instant) -> Vec<T> {
++        if bytes > MOST_BYTES { return vec![image]; }
++        let mut gone = self.expire(now);
++        while self.bytes + bytes > MOST_BYTES {
++            let Some(oldest) = self.pop() else { break };
++            gone.push(oldest);
++        }
++        self.bytes += bytes;
++        self.held.push_back(Spare { shape, bytes, since: now, image });
++        gone
++    }
++
++    /// Those nothing asked for in time.
++    pub(crate) fn expire(&mut self, now: Instant) -> Vec<T> {
++        let mut gone = Vec::new();
++        while self.held.front().is_some_and(|spare| now.saturating_duration_since(spare.since) >= KEPT) {
++            gone.extend(self.pop());
++        }
++        gone
++    }
++
++    pub(crate) fn drain(&mut self) -> Vec<T> {
++        self.bytes = 0;
++        self.held.drain(..).map(|spare| spare.image).collect()
++    }
++
++    fn pop(&mut self) -> Option<T> {
++        let spare = self.held.pop_front()?;
++        self.bytes -= spare.bytes;
++        Some(spare.image)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const MIB: u64 = 1 << 20;
++
++    #[test]
++    fn an_image_is_taken_by_the_next_of_its_shape() {
++        let now = Instant::now();
++        let mut spares = Spares::default();
++        assert!(spares.keep("window", 18 * MIB, 1, now).is_empty());
++        assert!(spares.keep("window", 18 * MIB, 2, now).is_empty());
++        assert_eq!(spares.take(&"picture"), None);
++        assert_eq!(spares.take(&"window"), Some(2));
++        assert_eq!(spares.take(&"window"), Some(1));
++        assert_eq!((spares.take(&"window"), spares.bytes), (None, 0));
++    }
++
++    #[test]
++    fn the_oldest_goes_for_room_and_all_go_in_time() {
++        let now = Instant::now();
++        let mut spares = Spares::default();
++        for image in 1..=3 {
++            assert!(spares.keep("window", 20 * MIB, image, now).is_empty());
++        }
++        assert_eq!(spares.keep("window", 20 * MIB, 4, now), [1]);
++        assert_eq!(spares.keep("huge", 65 * MIB, 5, now), [5]);
++        assert!(spares.expire(now + KEPT / 2).is_empty());
++        assert_eq!(spares.expire(now + KEPT), [2, 3, 4]);
++        assert_eq!(spares.bytes, 0);
++    }
++}
+diff --git a/crates/rune-gpu/src/vulkan/sync/mod.rs b/crates/rune-gpu/src/vulkan/sync/mod.rs
+index 203947d797..9f0bc9225b 100644
+--- a/crates/rune-gpu/src/vulkan/sync/mod.rs
++++ b/crates/rune-gpu/src/vulkan/sync/mod.rs
+@@ -46,7 +46,7 @@ pub enum RetainedObject {
+     CommandPool(VulkanCommandPool),
+     UploadSlabPin(Arc<UploadSlab>),
+     Buffer { raw: vk::Buffer, allocation: Option<VulkanAllocation> },
+-    Image { raw: vk::Image, allocation: Option<VulkanAllocation> },
++    Image { raw: vk::Image, allocation: Option<VulkanAllocation>, shape: super::spare_images::ImageShape },
+     ImageView(vk::ImageView),
+     Sampler(vk::Sampler),
+     DescriptorSet { pool_id: u64, set: vk::DescriptorSet },
+@@ -761,11 +761,10 @@ pub(crate) fn release_retained_one(shared: &VulkanDeviceShared, item: RetainedOb
+             // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
+             if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
+         }
+-        RetainedObject::Image { raw, allocation } => {
++        RetainedObject::Image { raw, allocation: Some(alloc), shape } => shared.retire_image(shape, raw, alloc),
++        RetainedObject::Image { raw, allocation: None, .. } => {
+             // SAFETY: submission using `raw` has completed (or device is lost).
+             unsafe { shared.raw.destroy_image(raw) };
+-            // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
+-            if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
+         }
+         RetainedObject::ImageView(view) => {
+             // SAFETY: submission using `view` has completed.
+diff --git a/crates/rune-gpu/src/vulkan/sync/trim.rs b/crates/rune-gpu/src/vulkan/sync/trim.rs
+index ca04fac226..8a786b7e0c 100644
+--- a/crates/rune-gpu/src/vulkan/sync/trim.rs
++++ b/crates/rune-gpu/src/vulkan/sync/trim.rs
+@@ -161,6 +161,7 @@ fn trim_idle_pools(shared: &VulkanDeviceShared, rest: bool) -> bool {
+     let ring = shared.upload_ring.trim_to(&shared.raw, &shared.allocator, retain);
+     let scratch_ok = shared.encoder_scratch.try_clear();
+     shared.command_pools.trim_to(&shared.raw, retain);
++    shared.trim_spare_images(rest);
+     shared.descriptor_arena.trim_idle(&shared.raw, rest);
+     ring.contended || ring.has_pinned || !scratch_ok
+ }
+diff --git a/crates/rune-gpu/src/vulkan/texture.rs b/crates/rune-gpu/src/vulkan/texture.rs
+index 2706650f5f..3f0238c646 100644
+--- a/crates/rune-gpu/src/vulkan/texture.rs
++++ b/crates/rune-gpu/src/vulkan/texture.rs
+@@ -511,7 +511,19 @@ impl Drop for VulkanTextureInner {
+         }
+         match &mut self.memory {
+             TextureMemoryKind::Owned(alloc) => {
+-                let obj = RetainedObject::Image { raw: self.raw, allocation: alloc.take() };
++                let obj = RetainedObject::Image {
++                    raw: self.raw,
++                    allocation: alloc.take(),
++                    shape: super::spare_images::ImageShape {
++                        format: self.format,
++                        extent: self.extent,
++                        mip_level_count: self.mip_level_count,
++                        sample_count: self.sample_count,
++                        dimension: self.dimension,
++                        usage: self.usage,
++                        view_formats: Arc::clone(&self.view_formats),
++                    },
++                };
+                 self.shared.sync.retire_at(&self.shared, used, obj);
+             }
+             TextureMemoryKind::External { drop_callback } => {
