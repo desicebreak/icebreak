@@ -1,9 +1,11 @@
-//! What the person does in the dialog that reports a message.
+//! What the person does in the dialog that reports a message or a server.
 
 /// What the window asks of a report, as [`Action::Report`](super::Action).
 pub enum ReportAction {
     /// Report the message `item`: opens the dialog and asks for the menu.
     Open(String),
+    /// Report a server, by its id: the same dialog, with Discord's menu for one.
+    OpenServer(String),
     Close,
     /// Back a page, keeping the answers.
     Back,

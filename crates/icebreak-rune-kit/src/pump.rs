@@ -10,7 +10,6 @@ use std::{
     sync::mpsc::{Receiver, Sender, channel},
 };
 
-use icebreak_model::chat::Picture;
 use icebreak_protocol::{
     chat::{Event, ServerPicture},
     desktop::{Heard, Tell},
@@ -67,8 +66,8 @@ pub enum Inbound {
     SettingsSaveFailed(crate::ui::settings::Purpose, String),
     /// A picture ready for the clipboard, as the PNG that Copy puts there.
     CopyPicture(rune::ClipboardImage),
-    /// A staged image's thumbnail preview finished decoding.
-    UploadPreview(PathBuf, Option<std::sync::Arc<Picture>>),
+    /// A staged image finished decoding, as its thumbnail or large.
+    UploadPreview(PathBuf, Option<crate::uploads::Decoded>),
     /// A file chosen for a slash command's attachment option.
     CommandFile {
         index: usize,
@@ -259,8 +258,9 @@ impl Pump {
         }));
     }
 
-    /// Decodes a staged image's thumbnail off the window thread and delivers it.
-    pub fn preview_upload(&mut self, runtime: &BackgroundRuntime, path: PathBuf) {
+    /// Decodes a staged image, to fit `side`, off the window thread and
+    /// delivers it.
+    pub fn preview_upload(&mut self, runtime: &BackgroundRuntime, path: PathBuf, side: u32) {
         let Some(waker) = self.waker.clone() else {
             return;
         };
@@ -269,10 +269,12 @@ impl Pump {
         let task = runtime.spawn(async move {
             let target = path.clone();
             let picture = tokio::task::spawn_blocking(move || {
-                std::fs::read(&target)
-                    .ok()
-                    .and_then(|data| decode_picture(&data, 240, 240))
-                    .map(std::sync::Arc::new)
+                let data = std::fs::read(&target).ok()?;
+                let picture = decode_picture(&data, side, side)?;
+                let size = icebreak_media::decoders::picture_size(&data)
+                    .unwrap_or((picture.width, picture.height));
+                let picture = std::sync::Arc::new(picture);
+                Some(crate::uploads::Decoded { picture, size })
             })
             .await
             .ok()

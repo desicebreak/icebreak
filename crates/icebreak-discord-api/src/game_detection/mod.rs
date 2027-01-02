@@ -3,7 +3,7 @@
 
 use crate::api::Api;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use serde::Serialize;
 
@@ -76,6 +76,20 @@ pub(crate) fn start(
     receiver
 }
 
+/// Where the games Discord detects are kept, if anywhere.
+fn kept_list() -> Option<StoreTarget> {
+    std::env::var_os("ICEBREAK_DISCORD_GAMES_CACHE")
+        .map(|p| StoreTarget::Standalone(PathBuf::from(p)))
+        .or_else(|| crate::cache::db().is_some().then_some(StoreTarget::Shared))
+}
+
+/// Up to `most` of the games Discord detects whose name has `query`, by
+/// application id, the best first.
+pub(crate) async fn find_games(api: &Api, query: &str, most: usize) -> Result<Vec<(u64, String)>> {
+    let target = kept_list().context("the list of games isn't kept on this computer")?;
+    catalog::find(api, target, query, most).await
+}
+
 async fn run(
     api: Arc<Api>,
     custom: Option<PathBuf>,
@@ -85,9 +99,7 @@ async fn run(
     mut rescan: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
     detected: &custom_games::Detection,
 ) -> Result<()> {
-    let target = std::env::var_os("ICEBREAK_DISCORD_GAMES_CACHE")
-        .map(|p| StoreTarget::Standalone(PathBuf::from(p)))
-        .or_else(|| crate::cache::db().is_some().then_some(StoreTarget::Shared));
+    let target = kept_list();
     let custom_load = custom.clone();
     let target_load = target.clone();
     let (initial, age) = tokio::task::spawn_blocking(move || {

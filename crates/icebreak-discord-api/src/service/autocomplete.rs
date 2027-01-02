@@ -73,7 +73,9 @@ impl Discord {
         files: Vec<(String, PathBuf)>,
     ) -> Result<bool> {
         let session = self.session().await?;
-        let uploads = self.upload_paths(interaction.channel(), files).await?;
+        let uploads = self
+            .upload_paths(interaction.channel(), files.into_iter().map(Into::into))
+            .await?;
         // Listening before sending, so an answer that comes first is heard.
         let mut live = self.live.subscribe();
         let body = interaction.body(&session, &uploads);

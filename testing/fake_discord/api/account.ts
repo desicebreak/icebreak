@@ -33,6 +33,7 @@ import { applications } from "../guild/presence.ts";
 import { logouts, setLogouts } from "../gateway/remote_auth.ts";
 import { gifCatalog, gifCategories, gifSelects, gifsFor, wireGif } from "../app/gifs.ts";
 import { favoriteGifs, frecencySettings, mergeProto, setFrecencySettings } from "../app/frecency.ts";
+import { guildChannels } from "../guild/channel_list.ts";
 import { feedEntries, feedFetches } from "../guild/member_list.ts";
 
 export async function accountRoutes(req: Request, path: string, origin: string, url: URL, method: string, login: string | null, where: () => string | undefined): Promise<Response | null> {
@@ -55,6 +56,10 @@ export async function accountRoutes(req: Request, path: string, origin: string, 
       wait_ms_until_next_fetch: 300_000,
       entries: env ? [] : feedEntries(url.origin).map((content) => ({ content })),
     });
+  }
+  // How much Alice uses each channel: the further down, the more.
+  if (method === "GET" && path === "/users/@me/affinities/channels") {
+    return json({ channel_affinities: guildChannels().map((channel: any, at: number) => ({ channel_id: channel.id, affinity: (at + 1) / 100 })) });
   }
   if (method === "GET" && path === "/users/@me/settings-proto/1") {
     setSettingsReads(settingsReads + 1);

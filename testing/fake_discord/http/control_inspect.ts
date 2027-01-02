@@ -9,6 +9,7 @@ import { wireThread } from "../chat/threads.ts";
 import { FEATURE, forumRequiresTag, makePost, setForumRequiresTag } from "../chat/forum.ts";
 import {
   connectionChanges,
+  connections,
   memberVerifications,
   onboardingResponses,
   polls,
@@ -25,6 +26,7 @@ import { SERVER_ROLES, serverRoles } from "../guild/permissions.ts";
 import { channelMoves, groupLeaves, leftServer, relationshipChanges } from "../guild/channels.ts";
 import { expressions, SERVER_EMOJIS, topEmojiAsks } from "../guild/expressions.ts";
 import { mfa, resetGuild, serverSettings } from "../guild/guild.ts";
+import { managing } from "../guild/managing.ts";
 import { inviteCaptcha, inviteForm, setInviteCaptcha, setInviteForm } from "../gateway/remote_auth.ts";
 import { interactionsSent } from "../app/interactions.ts";
 import { commandIndexFetches, serverCommandsVersion, setServerCommandsVersion } from "../app/commands.ts";
@@ -69,6 +71,12 @@ export async function inspectControls(req: Request, path: string, origin: string
   }
   if (req.method === "GET" && path === "/_control/thread-searches") {
     return Response.json(threadSearches);
+  }
+  // POST /_control/connection {"type": "twitch", "id": "1", "name": "alice_live"}
+  // links another account to Alice's.
+  if (req.method === "POST" && path === "/_control/connection") {
+    connections.push({ verified: true, visibility: 0, show_activity: false, revoked: false, integrations: [], ...await req.json() as object });
+    return Response.json(connections);
   }
   if (req.method === "GET" && path === "/_control/connection-changes") {
     return Response.json(connectionChanges);
@@ -308,6 +316,7 @@ export async function inspectControls(req: Request, path: string, origin: string
     const body: any = await req.json().catch(() => ({}));
     if (typeof body.premium_tier === "number") serverSettings.premium_tier = body.premium_tier;
     if (Array.isArray(body.features)) serverSettings.features = body.features.map(String);
+    if (typeof body.visibility === "number") serverSettings.visibility = body.visibility;
     if (typeof body.owner === "string") serverSettings.owner = body.owner;
     if (typeof body.alice_mfa === "boolean") {
       serverSettings.alice_mfa = body.alice_mfa;
@@ -316,6 +325,10 @@ export async function inspectControls(req: Request, path: string, origin: string
     const { properties } = guild();
     dispatch("GUILD_UPDATE", { ...properties, roles: serverRoles, emojis: guild().emojis });
     return new Response(`Server is at boost level ${serverSettings.premium_tier}\n`);
+  }
+  if (req.method === "POST" && path === "/_control/template-dirty") {
+    if (managing.template) managing.template.is_dirty = true;
+    return new Response("the template is behind Server\n");
   }
   if (req.method === "POST" && path === "/_control/guild-reset") {
     const hadMfa = serverSettings.alice_mfa;

@@ -1,5 +1,7 @@
-//! The device menus: the device to use, its volume, and on the input side
-//! the microphone's level and noise suppression.
+//! The device menus, in a call and out of one: the device to use and, on the
+//! input side, the input profile, each opening its choices beside the menu;
+//! the volume; and while in a call the microphone's level and noise
+//! suppression.
 
 use icebreak_app_state::Action;
 use icebreak_audio::{meter::InputMeter, noise::Suppressor, volume::MAX_PERCENT};
@@ -9,19 +11,25 @@ pub use icebreak_rune_kit::device_menu::device_label;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
-use super::{close, popup_row};
+use super::{
+    close,
+    input_profile::{self, InputProfile},
+    popup_row,
+};
 use crate::call::slider;
 use icebreak_rune_kit::{
     icons,
     look::type_,
     segments::{self, Segment},
-    ui::settings::Section,
+    ui::{call::DeviceList, settings::Section},
     widgets::line,
     window::Window,
 };
 
-/// A device menu's rows before its list scrolls.
-const DEVICES_SHOWN: usize = 5;
+/// The rows that open choices, and how tall those are before they scroll.
+const DEVICES_ROW: &str = "call/device-list";
+const PROFILES_ROW: &str = "call/input-profile";
+const CHOICES_TALLEST: f32 = 420.0;
 
 /// The microphone's level, in segments.
 const SEGMENTS: usize = 24;
@@ -102,9 +110,113 @@ pub fn choose_suppressor(w: &mut Window, suppressor: Suppressor) {
     w.prefs.set_value("noise_suppression", &suppressor);
 }
 
-/// A device menu: the device in use, which opens the list of them; how
-/// loud; for the microphone its level and noise suppression; Voice
-/// Settings.
+/// A row naming what's in use, whose press shows `list` beside the menu, or
+/// under the row on a phone.
+fn choices_row(w: &Window, key: &str, label: &str, now: String, list: DeviceList) -> El {
+    let open = w.areas.calls.listing == Some(list);
+    let chevron = match (w.compact(), open) {
+        (false, _) => &icons::CHEVRON_RIGHT,
+        (true, false) => &icons::CHEVRON_DOWN,
+        (true, true) => &icons::CHEVRON_UP,
+    };
+    let row = popup_row(
+        w,
+        key,
+        label,
+        Some(now),
+        None,
+        Some(move |w: &mut Window| {
+            let listing = &mut w.areas.calls.listing;
+            *listing = (*listing != Some(list)).then_some(list);
+        }),
+    )
+    .child(icons::draw(chevron, 16.0, w.look.secondary));
+    let row = if open { row.fill(w.look.hover) } else { row };
+    if open && w.compact() {
+        return col().w_full().child(row).children(choices(w));
+    }
+    row
+}
+
+/// The choices open from a device menu.
+fn choices(w: &Window) -> Option<El> {
+    let input = w.areas.calls.popup == Some(super::Popup::Input);
+    Some(match w.areas.calls.listing? {
+        DeviceList::Devices => devices(w, input),
+        DeviceList::Profiles => input_profile::list(w),
+    })
+}
+
+/// The open choices on a card beside the row they're for.
+pub fn side(w: &Window) -> Option<El> {
+    let list = w.areas.calls.listing?;
+    let anchor = match list {
+        DeviceList::Devices => DEVICES_ROW,
+        DeviceList::Profiles => PROFILES_ROW,
+    };
+    let rows = col()
+        .w_full()
+        .padding(6.0)
+        .shrink()
+        .min_h(0.0)
+        .max_h(CHOICES_TALLEST)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(choices(w)?);
+    Some(
+        super::panel(&w.look, "call/device-side", 300.0, rows).anchored_fit(
+            anchor,
+            rune::Side::Right,
+            rune::Align::Start,
+            12.0,
+        ),
+    )
+}
+
+/// The devices there are, the one in use ticked.
+fn devices(w: &Window, input: bool) -> El {
+    let voice = &w.client.state().voice;
+    let (devices, chosen) = if input {
+        (&voice.microphones, voice.microphone.as_deref())
+    } else {
+        (&voice.speakers, voice.speaker.as_deref())
+    };
+    if devices.is_empty() {
+        let empty = if input {
+            tr("No microphones found. Connect one, then reopen this menu.")
+        } else {
+            tr("No speakers found. Connect one, then reopen this menu.")
+        };
+        return text(empty)
+            .font(type_::SMALL)
+            .color(w.look.muted)
+            .px(8.0)
+            .wrap();
+    }
+    let (rows, current) = device_rows(devices, chosen);
+    col()
+        .w_full()
+        .gap(2.0)
+        .children(rows.iter().enumerate().map(|(index, label)| {
+            let press = (index < devices.len())
+                .then_some(move |w: &mut Window| choose_device(w, input, index));
+            let ticked = Some(current == Some(index));
+            popup_row(
+                w,
+                format!("call/device/{index}"),
+                label,
+                None,
+                ticked,
+                press,
+            )
+            .help(label)
+        }))
+}
+
+/// A device menu: the device in use and the input profile, which open their
+/// choices; how loud; in a call the microphone's level and noise
+/// suppression; Voice Settings.
 pub fn menu(w: &Window, input: bool) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -123,56 +235,22 @@ pub fn menu(w: &Window, input: bool) -> El {
             .and_then(|current| rows.get(current).cloned())
             .unwrap_or_else(|| tr("System default").to_owned())
     };
-    let chevron = if w.areas.calls.listing {
-        &icons::CHEVRON_UP
-    } else {
-        &icons::CHEVRON_DOWN
-    };
-    let mut menu = col().w_full().padding(6.0).gap(4.0).child(
-        popup_row(
+    let mut menu = col().w_full().padding(6.0).gap(4.0).child(choices_row(
+        w,
+        DEVICES_ROW,
+        &i18n::fill(tr("{} Device"), &[&kind]),
+        subtitle,
+        DeviceList::Devices,
+    ));
+    // Discord calls alone have the processing it chooses between.
+    if input && state.discord().user.is_some() {
+        menu = menu.child(choices_row(
             w,
-            "call/device-list",
-            &i18n::fill(tr("{} Device"), &[&kind]),
-            Some(subtitle),
-            None,
-            Some(|w: &mut Window| w.areas.calls.listing ^= true),
-        )
-        .child(icons::draw(chevron, 16.0, look.secondary)),
-    );
-    if w.areas.calls.listing {
-        if rows.is_empty() {
-            let empty = if input {
-                tr("No microphones found. Connect one, then reopen this menu.")
-            } else {
-                tr("No speakers found. Connect one, then reopen this menu.")
-            };
-            menu = menu.child(
-                text(empty)
-                    .font(type_::SMALL)
-                    .color(look.muted)
-                    .px(8.0)
-                    .wrap(),
-            );
-        } else {
-            let mut list = col().w_full();
-            for (index, label) in rows.iter().enumerate() {
-                let press = (index < devices.len()).then_some(move |w: &mut Window| {
-                    choose_device(w, input, index);
-                });
-                list = list.child(popup_row(
-                    w,
-                    format!("call/device/{index}"),
-                    label,
-                    None,
-                    Some(current == Some(index)),
-                    press,
-                ));
-            }
-            let shown = devices.len().clamp(1, DEVICES_SHOWN) as f32;
-            menu = menu.child(list.h(shown * 36.0 + 4.0).scroll(ScrollSpec {
-                stick_bottom: false,
-            }));
-        }
+            PROFILES_ROW,
+            tr("Input Profile"),
+            InputProfile::current(w).label().to_owned(),
+            DeviceList::Profiles,
+        ));
     }
     let volume = if input {
         w.prefs.voice.microphone_volume
@@ -196,7 +274,7 @@ pub fn menu(w: &Window, input: bool) -> El {
             }),
         ),
     );
-    if input {
+    if input && voice.active() {
         menu = menu.child(input_level(w));
         if state.discord().user.is_some() {
             menu = menu.child(line(look)).child(noise_choices(w));
@@ -220,7 +298,7 @@ pub fn menu(w: &Window, input: bool) -> El {
 
 /// A device chosen, the microphone's or the speakers', by its row.
 fn choose_device(w: &mut Window, input: bool, index: usize) {
-    w.areas.calls.listing = false;
+    w.areas.calls.listing = None;
     let voice = &w.client.state().voice;
     let devices = if input {
         &voice.microphones
@@ -231,7 +309,7 @@ fn choose_device(w: &mut Window, input: bool, index: usize) {
         return;
     };
     let id = device.id.clone();
-    if input {
+    if input && w.areas.calls.meter.is_some() {
         // The level follows the microphone chosen.
         w.areas.calls.meter = Some(InputMeter::start(Some(&id)));
     }

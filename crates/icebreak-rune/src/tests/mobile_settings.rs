@@ -71,17 +71,12 @@ fn server_settings_is_a_list_then_a_page() {
     let original = ServerProfile {
         name: "Rune Club".into(),
         description: String::new(),
-        icon: None,
+        ..Default::default()
     };
     runtime.state.client.app.state.server_settings = Some(ServerSettings {
         server: "1400000000000000100".into(),
         section: SettingsSection::Profile,
-        page: Some(SettingsPage::Profile(ProfilePage {
-            name: original.name.clone(),
-            description: original.description.clone(),
-            icon: icebreak_app_state::PictureEdit::Keep,
-            original,
-        })),
+        page: Some(SettingsPage::Profile(Box::new(ProfilePage::new(original)))),
         reading: None,
         saving: false,
         error: None,

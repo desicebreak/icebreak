@@ -6,9 +6,11 @@ use icebreak_model::chat::{MAX_FILES, Staged};
 
 mod drafts;
 mod sending;
+mod staged;
 
 pub use drafts::ComposeActions;
 pub use sending::ComposeSendActions;
+pub use staged::ComposeStagedActions;
 /// What the window asks of this area.
 pub trait ComposeQueries {
     /// Whether a voice message can be recorded in the open conversation, as

@@ -16,6 +16,7 @@ pub mod event;
 pub mod favorites;
 pub mod forum;
 pub mod frecency;
+pub mod game_card;
 pub mod gifs;
 pub mod gift;
 pub mod guild;

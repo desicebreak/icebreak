@@ -161,6 +161,11 @@ impl ActionsMessages for Application {
             }
             Action::Unstage(index) => self.unstage(index),
             Action::ToggleSpoiler(index) => self.toggle_spoiler(index),
+            Action::EditStaged {
+                within,
+                index,
+                edit,
+            } => self.edit_staged(within, index, edit),
             Action::SaveAttachment { item, index, path } => self.save_attachment(item, index, path),
             Action::CopyAttachment { item, index } => self.copy_attachment(item, index),
             Action::ViewImage { item, index } => self.view_image(item, index),

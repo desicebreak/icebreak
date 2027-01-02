@@ -16,12 +16,14 @@ use icebreak_model::chat::{
 };
 
 mod channels;
+mod events;
 mod helpers;
 mod servers;
 
 use helpers::PlacesHelpers;
 
 pub use channels::PlacesChannelActions;
+pub use events::NewEventActions;
 pub use servers::PlacesActions;
 /// What the window asks of this area.
 pub trait PlacesQueries {
@@ -123,7 +125,19 @@ impl PlacesQueries for Application {
         // Every Discord server has boosts to show, while Discord is there.
         if self.state.discord().online {
             offered.push(MenuChoice::ServerBoost);
+            if self.may(server, Permission::CreateEvents) {
+                offered.push(MenuChoice::CreateEvent);
+            }
+            // Adding an app takes Manage Server.
+            if self.may(server, Permission::ManageServer) {
+                offered.push(MenuChoice::AppDirectory);
+            }
+            // One doesn't report one's own.
+            if self.may_leave(server) {
+                offered.push(MenuChoice::ReportServer);
+            }
         }
+        offered.push(MenuChoice::CopyServerInfo);
         HEADER
             .into_iter()
             .filter(|choice| offered.contains(choice))

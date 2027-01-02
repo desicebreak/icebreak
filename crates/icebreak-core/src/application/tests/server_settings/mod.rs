@@ -2,6 +2,7 @@
 //! held-back requests open.
 
 use super::*;
+use icebreak_discord_proto::ready::permission;
 use icebreak_protocol::chat::{
     GuildSettings, MfaMethod, PickedPicture, RoleAction, RoleDetail, RoleManager, RoleMember,
     ServerPicture, ServerProfile, ServerRoles, ServerSettingsChange, ServerSettingsPage,
@@ -20,7 +21,6 @@ fn managing() -> Application {
 
 /// Gives the Mods role `extra` besides Kick Members and Manage Roles.
 fn grant_mods(app: &mut Application, extra: u64) {
-    use icebreak_discord_proto::ready::permission;
     change_server(app, |server| {
         let bits = permission::KICK_MEMBERS | permission::MANAGE_ROLES | extra;
         server.put_role(
@@ -33,8 +33,7 @@ fn grant_mods(app: &mut Application, extra: u64) {
 fn profile(name: &str) -> ServerProfile {
     ServerProfile {
         name: name.into(),
-        description: String::new(),
-        icon: None,
+        ..Default::default()
     }
 }
 
@@ -98,8 +97,14 @@ fn engagement(effects: Vec<Effect>) -> Engagement {
             ..
         } => (system_channel, system_flags, afk_channel, afk_timeout),
         ServerSettingsChange::Profile { .. }
+        | ServerSettingsChange::Safety { .. }
+        | ServerSettingsChange::Tag(_)
+        | ServerSettingsChange::Vanity { .. }
         | ServerSettingsChange::Roles { .. }
-        | ServerSettingsChange::MfaLevel(_) => panic!("a guild change"),
+        | ServerSettingsChange::MfaLevel(_)
+        | ServerSettingsChange::Access(_)
+        | ServerSettingsChange::AutoMod(_)
+        | ServerSettingsChange::Community(_) => panic!("a guild change"),
     }
 }
 
@@ -122,7 +127,6 @@ fn detail(id: &str, name: &str, position: i64, permissions: u64) -> RoleDetail {
 /// The fixture's roles, as Roles shows them: Bot, Mods (hers), Helpers and
 /// @everyone.
 fn roles() -> ServerRoles {
-    use icebreak_discord_proto::ready::permission;
     let mods = permission::KICK_MEMBERS | permission::MANAGE_ROLES;
     ServerRoles {
         roles: vec![
@@ -197,5 +201,9 @@ fn extra_action(effects: &[Effect]) -> Option<&icebreak_protocol::chat::ServerSe
     }
 }
 
+mod integrations;
+mod managing;
 mod page_settings;
+mod profile_settings;
 mod role_settings;
+mod tag_settings;

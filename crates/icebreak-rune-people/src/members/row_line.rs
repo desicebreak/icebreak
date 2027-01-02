@@ -1,27 +1,29 @@
-//! The line under a member's name: their custom status, or the game they're
-//! playing as Discord draws it, behind a controller.
+//! The line under someone's name in the member list and the DM list: their
+//! custom status, or what they're doing as Discord draws it, its name behind
+//! a green icon: a controller, a music note or a screen.
 
-use icebreak_model::chat::{ActivityKind, ChatMember};
+use icebreak_model::{activity::Activity, chat::ActivityKind};
 use icebreak_rune_kit::{discord::status_parts, icons, status_text, window::Window};
 use rune::{Color, El, row, text};
 
 use super::{rgb, type_};
 
-/// The controller's green, on a dark and on a light theme.
+/// The icon's green, on a dark and on a light theme.
 const GREEN: (u32, u32) = (0x43b581, 0x157347);
 
-/// `status` is what the member list gives: the custom status, else a line
-/// for what they're doing.
-pub(super) fn view(w: &Window, member: &ChatMember, status: &str, ink: Color) -> El {
-    let Some(game) = member
-        .activities
+/// `status` is what the list gives: the custom status, else a line for what
+/// they're doing. A game comes before whatever else they're doing.
+pub fn view(w: &Window, activities: &[Activity], status: &str, ink: Color) -> El {
+    let Some((doing, icon)) = activities
         .iter()
         .find(|activity| activity.kind == ActivityKind::Playing)
+        .or_else(|| activities.first())
+        .and_then(|activity| Some((activity, icon(activity.kind)?)))
     else {
         return status_text::view(w, status, ink);
     };
-    let custom = game.line().is_none_or(|line| line != status);
-    // A status with words of its own outranks the game; a lone emoji
+    let custom = doing.line().is_none_or(|line| line != status);
+    // A status with words of its own outranks it; a lone emoji
     // follows it.
     if custom && !lone_emoji(status) {
         return status_text::view(w, status, ink);
@@ -36,9 +38,9 @@ pub(super) fn view(w: &Window, member: &ChatMember, status: &str, ink: Color) ->
         .min_w(0.0)
         .gap(4.0)
         .items_center()
-        .child(icons::draw(&icons::GAMEPAD, 14.0, green))
+        .child(icons::draw(icon, 14.0, green))
         .child(
-            text(game.short().unwrap_or_else(|| game.name.to_string()))
+            text(doing.short().unwrap_or_else(|| doing.name.to_string()))
                 .font(type_::SMALL)
                 .color(ink)
                 .shrink()
@@ -51,6 +53,16 @@ pub(super) fn view(w: &Window, member: &ChatMember, status: &str, ink: Color) ->
             .child(status_text::view(w, status, ink));
     }
     line
+}
+
+/// What an activity's words follow; none for a Hang status.
+fn icon(kind: ActivityKind) -> Option<&'static rune::Icon> {
+    match kind {
+        ActivityKind::Playing | ActivityKind::Competing => Some(&icons::GAMEPAD),
+        ActivityKind::Listening => Some(&icons::MUSIC),
+        ActivityKind::Watching | ActivityKind::Streaming => Some(&icons::TV),
+        ActivityKind::Hang => None,
+    }
 }
 
 /// One emoji and no words.

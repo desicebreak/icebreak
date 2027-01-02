@@ -11,6 +11,8 @@ pub enum RoleInput {
     /// Open a role in the editor, by id, or go back to the list.
     Open(Option<String>),
     Tab(RoleTab),
+    /// Show the open role's members beside its other tabs.
+    LoadMembers,
     Name(String),
     /// One of Discord's colours, or its default for none, or any other.
     Color(u32),

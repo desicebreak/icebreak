@@ -14,6 +14,7 @@ import {
   eventSubscription,
   GIFT_CODE,
   giftRedeems,
+  madeEvents,
   OAUTH_APP,
   oauthAuthorizations,
   PAID_GIFT_CODE,
@@ -24,6 +25,8 @@ import {
   uploadCount,
   uploads,
 } from "../app/invites_events.ts";
+import { aliceMay } from "../guild/permissions.ts";
+import { guildChannels } from "../guild/channel_list.ts";
 import { statusBot } from "../app/external.ts";
 
 export async function eventAndCommandRoutes(req: Request, path: string, origin: string, url: URL, method: string, login: string | null, where: () => string | undefined): Promise<Response | null> {
@@ -36,10 +39,55 @@ export async function eventAndCommandRoutes(req: Request, path: string, origin: 
     return json(asked && eventInterested ? [eventSubscription()] : []);
   }
   if (method === "GET" && (m = path.match(/^\/guilds\/(\d+)\/scheduled-events\/(\d+)$/))) {
+    const made = madeEvents.find((event) => m![1] === GUILD && event.id === m![2]);
+    if (made) return json({ ...made, user_count: 1 });
     if (m[1] !== GUILD || m[2] !== SCHEDULED_EVENT) return notFound("Unknown Guild Scheduled Event", 10070);
     // Discord counts the interested only when asked to.
     const counted = url.searchParams.get("with_user_count") === "true";
     return json({ ...scheduledEvent(), ...(counted ? { user_count: eventInterested ? 8 : 7 } : {}) });
+  }
+  // A new event, which the gateway tells everyone of. Creating one takes
+  // Create Events (1 << 44).
+  if (method === "POST" && (m = path.match(/^\/guilds\/(\d+)\/scheduled-events$/))) {
+    if (m[1] !== GUILD) return notFound("Unknown Guild", 10004);
+    if (!aliceMay(44)) return json({ message: "Missing Permissions", code: 50013 }, 403);
+    const body: any = await req.json().catch(() => ({}));
+    const invalid = (field: string, message: string) =>
+      json({ message: "Invalid Form Body", code: 50035, errors: { [field]: { _errors: [{ code: "BASE_TYPE_BAD_VALUE", message }] } } }, 400);
+    if (typeof body.name !== "string" || !body.name || body.name.length > 100) return invalid("name", "Must be between 1 and 100 in length.");
+    if (body.privacy_level !== 2) return invalid("privacy_level", "Value must be one of {2}.");
+    const starts = Date.parse(body.scheduled_start_time);
+    if (!(starts > Date.now())) return invalid("scheduled_start_time", "Cannot schedule event in the past.");
+    if (body.scheduled_end_time && !(Date.parse(body.scheduled_end_time) > starts)) return invalid("scheduled_end_time", "End time must be after start time.");
+    if (body.entity_type === 3) {
+      if (!body.entity_metadata?.location) return invalid("entity_metadata", "This field is required");
+      if (!body.scheduled_end_time) return invalid("scheduled_end_time", "This field is required");
+    } else {
+      const type = { 1: 13, 2: 2 }[body.entity_type as 1 | 2];
+      if (!guildChannels().some((known: any) => known.id === body.channel_id && known.type === type)) return invalid("channel_id", "Invalid channel");
+    }
+    const event = {
+      id: nextId(Date.now()),
+      guild_id: GUILD,
+      channel_id: body.channel_id ?? null,
+      creator_id: ALICE,
+      creator: wireUser(users.alice),
+      name: body.name,
+      description: body.description ?? null,
+      scheduled_start_time: body.scheduled_start_time,
+      scheduled_end_time: body.scheduled_end_time ?? null,
+      privacy_level: 2,
+      status: 1,
+      entity_type: body.entity_type,
+      entity_id: null,
+      entity_metadata: body.entity_metadata ?? null,
+      image: null,
+      recurrence_rule: null,
+      guild_scheduled_event_exceptions: [],
+    };
+    madeEvents.push(event);
+    dispatch("GUILD_SCHEDULED_EVENT_CREATE", event);
+    return json(event);
   }
   if ((m = path.match(/^\/guilds\/(\d+)\/scheduled-events\/(\d+)\/users\/@me$/)) && (method === "PUT" || method === "DELETE")) {
     if (m[1] !== GUILD || m[2] !== SCHEDULED_EVENT) return notFound("Unknown Guild Scheduled Event", 10070);

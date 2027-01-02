@@ -13,15 +13,24 @@ use serde_json::{Number, Value};
 
 /// The nonce an interaction or a message is sent with, which its echo
 /// carries back: a snowflake for now, as Discord's client makes one, so it
-/// sorts by time and no two this client makes in different milliseconds
-/// match.
+/// sorts by time, a millisecond past the last when both are from the same
+/// one, so no two this client makes match.
 pub fn nonce() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
     const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
+    const MILLISECOND: u64 = 1 << 22;
+    static LAST: AtomicU64 = AtomicU64::new(0);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64;
-    (now.saturating_sub(DISCORD_EPOCH_MS) << 22).to_string()
+    let now = now.saturating_sub(DISCORD_EPOCH_MS) * MILLISECOND;
+    let last = LAST
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |last| {
+            Some(now.max(last + MILLISECOND))
+        })
+        .unwrap_or_default();
+    now.max(last + MILLISECOND).to_string()
 }
 
 /// The bits of Discord's permissions a command is checked against, as

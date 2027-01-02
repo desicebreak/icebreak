@@ -36,6 +36,13 @@ pub struct Details {
     pub copied: Option<Instant>,
 }
 
+/// A device menu's row whose choices show beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceList {
+    Devices,
+    Profiles,
+}
+
 /// What opens from a control, above it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Popup {

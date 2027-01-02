@@ -25,6 +25,7 @@ impl OpenChannel {
                      path,
                      name,
                      spoiler,
+                     description,
                  }| {
                     let metadata =
                         std::fs::metadata(&path).map_err(|_| "Icebreak could not read a file.")?;
@@ -36,6 +37,7 @@ impl OpenChannel {
                         name,
                         size: metadata.len(),
                         spoiler,
+                        description,
                     })
                 },
             )
@@ -95,15 +97,14 @@ impl OpenChannel {
         let files: Vec<_> = pending
             .files
             .iter()
-            .map(|file| {
-                (
-                    upload_name(&file.name, file.spoiler),
-                    file.path.clone(),
-                    file.size,
-                )
+            .map(|file| icebreak_discord_api::api::LocalFile {
+                name: upload_name(&file.name, file.spoiler),
+                path: file.path.clone(),
+                size: Some(file.size),
+                description: file.description.clone(),
             })
             .collect();
-        let total = files.iter().map(|file| file.2).sum::<u64>();
+        let total = pending.files.iter().map(|file| file.size).sum::<u64>();
         pending.upload_percent = if total == 0 { 100 } else { 0 };
         tokio::spawn(async move {
             let sending = icebreak_discord_api::api::Sending {

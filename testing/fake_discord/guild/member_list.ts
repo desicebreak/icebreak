@@ -48,7 +48,9 @@ export function feedEntries(origin: string) {
       },
       live,
     ),
-    entry(users.dave, 1, fakeStarted - 3 * 60 * 60_000, { game_name: "Celeste", application_id: FACTORIO }),
+    entry(users.dave, 1, fakeStarted - 3 * 60 * 60_000, { game_name: "Celeste", application_id: FACTORIO }, [
+      { type: 8, streak_count_days: 5 },
+    ]),
     entry(users.bob, 3, fakeStarted - 2 * 24 * 60 * 60_000, { game_name: "Factorio", application_id: FACTORIO }, [
       { type: 4, range: 1 },
       { type: 2, duration_seconds: 13 * 3600 },

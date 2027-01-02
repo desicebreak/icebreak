@@ -156,6 +156,12 @@ pub enum Action {
     Unstage(usize),
     /// Mark the file at this index of the next message as a spoiler, or not.
     ToggleSpoiler(usize),
+    /// Write the name or alt text of the file at `index` of a next message.
+    EditStaged {
+        within: crate::action::StagedIn,
+        index: usize,
+        edit: crate::action::StagedEdit,
+    },
     /// Save the attachment at `index` of an item.
     SaveAttachment {
         item: String,

@@ -1,22 +1,25 @@
 //! Invites, with Discord's words: the server's invites counting down, each
-//! revoked from its row, and Security Actions' pause of invites and DMs.
+//! copied or revoked from its row, in two lists where the page is wide
+//! enough, and Security Actions' pause of invites and DMs.
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{
-    Action, InviteInput, InvitesPage, PAUSE_HOURS, ServerSettings, SettingsAction,
+    Action, InviteInput, InvitesPage, PAUSE_HOURS, ServerSettings, SettingsAction, SettingsPage,
 };
-use icebreak_model::chat::Permission;
+use icebreak_model::chat::{Permission, ServerRole};
 use icebreak_protocol::chat::ServerInvite;
 use icebreak_text::{
     clock,
     i18n::{later, tr},
 };
-use rune::{El, col, el, row, text};
+use rune::{El, GrowthSpec, col, el, row, text};
 
-use super::Drop;
+use super::{Drop, chips};
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
+    icons,
     look::type_,
+    sheet,
     widgets::{Kind, avatar, small_button},
     window::Window,
 };
@@ -30,12 +33,9 @@ const PAUSES: [&str; 6] = [
     later("24 hours"),
 ];
 
-/// The room Revoke has at a row's end, which the headings leave free.
-const REVOKE_WIDTH: f32 = 96.0;
-
 /// Invites: Pause or Enable Invites and Create Invite Link, then the
-/// invites, each counting down to when it expires, with Revoke; dimmed
-/// while invites are paused.
+/// invites, each counting down to when it expires, with Copy and Revoke;
+/// dimmed while invites are paused.
 pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
     let look = &w.look;
     let app = &w.client.app;
@@ -58,7 +58,7 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
             } else {
                 tr("Pause Invites")
             },
-            if paused { Kind::Primary } else { Kind::Plain },
+            if paused { Kind::Primary } else { Kind::Danger },
             |w| {
                 w.dispatch(Action::Settings(SettingsAction::Invites(
                     InviteInput::Security,
@@ -93,39 +93,133 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
             tr("Links you create show up here."),
         ));
     }
-    let heads = [
-        (tr("Inviter"), 3.0),
-        (tr("Invite code"), 2.0),
-        (tr("Uses"), 1.0),
-        (tr("Expires"), 1.5),
-    ];
-    let mut head = row().w_full().gap(10.0).px(8.0);
-    for (words, share) in heads {
-        head = head.child(
-            text(words)
-                .font(type_::HEADING)
-                .color(look.muted)
-                .grow(share)
-                .w(0.0)
-                .truncate(),
-        );
-    }
+    let room = sheet::wide_room(w);
+    // Side by side once two lists have room for every column.
+    let across = chips::across(room, TWO_UP, BETWEEN).min(2);
+    let width = (room - (across - 1) as f32 * BETWEEN) / across as f32;
+    let columns = Columns::of(width);
     if !w.compact() {
-        parts = parts.child(head.child(el().w(REVOKE_WIDTH)));
+        let mut heads = row().w_full().gap(BETWEEN);
+        for _ in 0..across.min(page.invites.len()) {
+            heads = heads.child(headings(w, &columns).w(width));
+        }
+        parts = parts.child(heads);
     }
-    let mut list = col().key("server-settings/invites").w_full().gap(2.0);
-    for invite in &page.invites {
-        list = list.child(invite_row(w, invite, paused, now));
-    }
-    parts.child(list)
+    let roles = std::rc::Rc::new(app.server_roles(&core.server));
+    let ids = page.invites.iter().step_by(across);
+    let keys: Vec<String> = ids.map(|invite| invite.code.clone()).collect();
+    parts.child(
+        col()
+            .key("server-settings/invites")
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_rows(
+                keys.len(),
+                ROW,
+                move |_: &Window, at| keys[at].clone().into(),
+                move |w: &Window, at| {
+                    let Some(page) = self::page(w) else {
+                        return el();
+                    };
+                    let now = clock::now_ms() / 1000;
+                    let paused = page.paused(now);
+                    row().w_full().gap(BETWEEN).children(
+                        page.invites
+                            .iter()
+                            .skip(at * across)
+                            .take(across)
+                            .map(|invite| {
+                                invite_row(w, invite, &roles, &columns, paused, now).w(width)
+                            }),
+                    )
+                },
+            ),
+    )
 }
 
-/// An invite: who made it and to where, its code, uses, countdown, and
-/// Revoke. A phone's row has the code under the name, by the channel, and
-/// no uses.
-fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
+/// The open Invites.
+fn page(w: &Window) -> Option<&InvitesPage> {
+    match &w.client.state().server_settings.as_ref()?.page {
+        Some(SettingsPage::Invites(page)) => Some(page),
+        _ => None,
+    }
+}
+
+/// An invite's row, and the room between two lists side by side and the
+/// least each needs.
+const ROW: f32 = 54.0;
+const BETWEEN: f32 = 40.0;
+const TWO_UP: f32 = 1050.0;
+/// The room between columns, a row's side margins, and its buttons.
+const GAP: f32 = 12.0;
+const SIDE: f32 = 8.0;
+const BUTTONS: f32 = 70.0;
+
+/// The columns' widths; 0 leaves one out. The inviter takes what's left.
+struct Columns {
+    code: f32,
+    uses: f32,
+    expires: f32,
+    created: f32,
+    roles: f32,
+}
+
+impl Columns {
+    fn of(width: f32) -> Self {
+        let full = width >= 1000.0;
+        Self {
+            code: if full { 170.0 } else { 120.0 },
+            uses: if full { 80.0 } else { 60.0 },
+            expires: if full { 130.0 } else { 110.0 },
+            created: if full { 150.0 } else { 0.0 },
+            roles: if full { width * 0.24 } else { 150.0 },
+        }
+    }
+}
+
+fn headings(w: &Window, columns: &Columns) -> El {
     let look = &w.look;
-    let alpha = if paused { 0.5 } else { 1.0 };
+    let head = |words: &str| {
+        text(words.to_owned())
+            .font(type_::HEADING)
+            .color(look.secondary)
+            .truncate()
+    };
+    let mut line = row()
+        .h(32.0)
+        .px(SIDE)
+        .gap(GAP)
+        .items_center()
+        .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
+        .child(head(tr("Inviter")).grow(1.0).w(0.0))
+        .child(head(tr("Invite Code")).w(columns.code))
+        .child(head(tr("Uses")).w(columns.uses))
+        .child(head(tr("Expires")).w(columns.expires));
+    if columns.created > 0.0 {
+        line = line.child(head(tr("Created")).w(columns.created));
+    }
+    line.child(head(tr("Roles")).w(columns.roles))
+        .child(el().w(BUTTONS))
+}
+
+/// An invite: who made it and to where, its code, uses, countdown and
+/// roles, Copy and Revoke. A phone's row has the code under the name, by the
+/// channel, and no uses or roles.
+fn invite_row(
+    w: &Window,
+    invite: &ServerInvite,
+    roles: &[ServerRole],
+    columns: &Columns,
+    paused: bool,
+    now: u64,
+) -> El {
+    let look = &w.look;
+    // Dimmed while paused, and still read easily.
+    let (ink, second) = if paused {
+        (look.muted, look.muted)
+    } else {
+        (look.text, look.secondary)
+    };
     // Discord's list names the inviter by their username.
     let (inviter, face) = invite.inviter.as_ref().map_or(("", ""), |inviter| {
         (
@@ -138,79 +232,109 @@ fn invite_row(w: &Window, invite: &ServerInvite, paused: bool, now: u64) -> El {
     } else {
         invite.uses.to_string()
     };
-    let cell = |words: String, share: f32| {
+    let cell = |words: String, width: f32| {
         text(words)
-            .font(type_::SMALL)
-            .color(look.secondary.alpha(alpha))
-            .grow(share)
-            .w(0.0)
+            .font(type_::CONTEXT)
+            .color(ink)
+            .w(width)
             .truncate()
     };
-    let code = invite.code.clone();
-    let place = if w.compact() {
-        format!("{} · {}", invite.channel, invite.code)
-    } else {
-        invite.channel.clone()
-    };
-    let ends = cell(countdown(invite.expires, now), 1.5);
-    let cells = if w.compact() {
-        vec![ends]
-    } else {
-        vec![cell(invite.code.clone(), 2.0), cell(uses, 1.0), ends]
-    };
-    row()
-        .key(format!("server-settings/invite/{}", invite.code))
-        .w_full()
-        .h(52.0)
-        .px(8.0)
+    let mut place = invite.channel.clone();
+    if w.compact() {
+        place = format!("{place} · {}", invite.code);
+    }
+    if invite.temporary {
+        place = format!("{place} · {}", tr("Temporary"));
+    }
+    let who = row()
+        .grow(1.0)
+        .w(0.0)
         .gap(10.0)
         .items_center()
-        .radius(6.0)
-        .hover(look.hover)
+        .child(avatar(
+            w,
+            Some(face).filter(|url| !url.is_empty()),
+            inviter,
+            32.0,
+            None,
+            look.chat,
+        ))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(
+                    text(inviter.to_owned())
+                        .font(type_::NAME)
+                        .color(ink)
+                        .truncate(),
+                )
+                .child(text(place).font(type_::SMALL).color(second).truncate()),
+        );
+    let link = format!("https://discord.gg/{}", invite.code);
+    let revoked = invite.code.clone();
+    let buttons = row()
+        .w(BUTTONS)
+        .gap(8.0)
+        .justify_end()
         .child(
             row()
-                .grow(3.0)
-                .w(0.0)
-                .gap(10.0)
-                .items_center()
-                .child(avatar(
-                    w,
-                    Some(face).filter(|url| !url.is_empty()),
-                    inviter,
-                    32.0,
-                    None,
-                    look.chat,
-                ))
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .child(
-                            text(inviter.to_owned())
-                                .font(type_::NAME)
-                                .color(look.text.alpha(alpha))
-                                .truncate(),
-                        )
-                        .child(
-                            text(place)
-                                .font(type_::SMALL)
-                                .color(look.secondary.alpha(alpha))
-                                .truncate(),
-                        ),
-                ),
+                .key(format!("server-settings/invite/{}/copy", invite.code))
+                .role("button")
+                .label(tr("Copy invite link"))
+                .help(tr("Copy invite link"))
+                .focusable(true)
+                .size(30.0, 30.0)
+                .center()
+                .radius(6.0)
+                .fill(look.button())
+                .hover(look.lift(look.button()))
+                .child(icons::draw(&icons::COPY, 16.0, look.text))
+                .on_press(move |_: &mut Window, tx: &mut rune::Tx| tx.copy(link.clone())),
         )
-        .children(cells)
-        .child(row().min_w(REVOKE_WIDTH).justify_end().child(small_button(
+        .child(icons::icon_button(
             look,
             format!("server-settings/invite/{}/revoke", invite.code),
-            tr("Revoke"),
-            Kind::Plain,
+            &icons::X,
+            tr("Revoke invite"),
+            Kind::Danger,
             move |w| {
                 w.dispatch(Action::Settings(SettingsAction::Invites(
-                    InviteInput::Revoke(code.clone()),
+                    InviteInput::Revoke(revoked.clone()),
                 )));
             },
-        )))
+        ));
+    let ends = countdown(invite.expires, now);
+    let line = row()
+        .key(format!("server-settings/invite/{}", invite.code))
+        .h(ROW)
+        .px(SIDE)
+        .gap(GAP)
+        .items_center()
+        .radius(6.0)
+        .border_sides([0.0, 0.0, 1.0, 0.0], look.line)
+        .hover(look.hover)
+        .child(who);
+    if w.compact() {
+        return line.child(cell(ends, 86.0)).child(buttons);
+    }
+    let mut line = line
+        .child(cell(invite.code.clone(), columns.code).selectable(true))
+        .child(cell(uses, columns.uses))
+        .child(cell(ends, columns.expires));
+    if columns.created > 0.0 {
+        line = line.child(cell(clock::day(invite.created), columns.created));
+    }
+    let held: Vec<&ServerRole> = roles
+        .iter()
+        .filter(|role| invite.roles.contains(&role.id))
+        .collect();
+    line.child(
+        row()
+            .w(columns.roles)
+            .child(chips::roles(look, &held, columns.roles)),
+    )
+    .child(buttons)
 }
 
 /// Security Actions: how long, and whether invites and DMs pause.

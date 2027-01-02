@@ -53,6 +53,8 @@ pub struct AppState {
     pub leave: Option<LeaveDialog>,
     /// A Discord server's privacy settings dialog, while it's open.
     pub server_privacy: Option<ServerPrivacyDialog>,
+    /// The dialog that makes a server's scheduled event, while it's open.
+    pub new_event: Option<NewEventDialog>,
     /// A rail folder's settings, while they're open.
     pub folder_dialog: Option<FolderDialog>,
     /// Asks whether a channel dragged into a category takes its
@@ -124,6 +126,9 @@ pub struct AppState {
     pub activity_people: Option<(String, Arc<[icebreak_model::chat::FeedPerson]>)>,
     /// The panel shows its header alone.
     pub activity_cards_hidden: bool,
+    /// How much this account uses each channel, by Discord's channel id, as
+    /// Discord scored it when Icebreak connected.
+    pub channel_scores: std::collections::HashMap<String, f32>,
     /// Which of the cosmetics people wear show, and are fetched.
     pub cosmetics: Cosmetics,
     /// The plugin system, while it is on: `None` in a build without the

@@ -93,6 +93,10 @@ impl ServerSettingsRoleInputActions for Application {
                 }
             }
             RoleInput::Open(id) => {
+                // Beside the list, the open role may be chosen again.
+                if id.is_some() && id == page.open.as_ref().map(|draft| draft.id.clone()) {
+                    return vec![];
+                }
                 if page.role_changed() {
                     settings.nudge = settings.nudge.wrapping_add(1);
                     return vec![];
@@ -124,6 +128,19 @@ impl ServerSettingsRoleInputActions for Application {
                 }
                 draft.tab = tab;
                 if tab == RoleTab::Members && draft.members.is_none() {
+                    return action(RoleAction::Members(draft.id.clone()));
+                }
+            }
+            RoleInput::LoadMembers => {
+                let everyone = page
+                    .open
+                    .as_ref()
+                    .is_some_and(|draft| page.is_everyone(&draft.id));
+                if let Some(draft) = page
+                    .open
+                    .as_ref()
+                    .filter(|draft| !everyone && draft.members.is_none())
+                {
                     return action(RoleAction::Members(draft.id.clone()));
                 }
             }

@@ -140,6 +140,12 @@ pub enum MenuChoice {
     /// category; make a category.
     CreateChannel,
     CreateCategory,
+    /// Make a scheduled event; open Discord's App Directory in the browser;
+    /// report the server; or copy its name, link or id.
+    CreateEvent,
+    AppDirectory,
+    ReportServer,
+    CopyServerInfo,
     /// Change a Discord channel or category, copy a channel, or delete one.
     EditChannel,
     DuplicateChannel,

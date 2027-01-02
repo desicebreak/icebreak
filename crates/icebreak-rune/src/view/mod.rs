@@ -22,7 +22,7 @@ use icebreak_rune_composer::{
 };
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
-use icebreak_rune_people::{friends, new_dm, person_dialog, profile, profile_card};
+use icebreak_rune_people::{friends, new_dm, person_dialog, profile, profile_card, profile_panel};
 use icebreak_rune_server_admin::{channel_settings, onboarding, server_dialogs, server_settings};
 use icebreak_rune_settings::{mfa, problems, settings, signin};
 use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
@@ -142,6 +142,11 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         roster = Some(w.plugin_members().on_layout(|w: &mut Window, bounds| {
             w.areas.profile.card.members = Some(bounds);
         }));
+        None
+    } else if let Some(view) =
+        profile_panel::open(w).filter(|_| !special_main && !conversation::chat_beside(w))
+    {
+        roster = Some(profile_panel::view(w, view));
         None
     } else {
         None
@@ -266,6 +271,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if let Some(full) = video_full {
         root = root.child(full);
+    }
+    if let Some(shown) = uploads::shown_overlay(w) {
+        root = root.child(shown);
     }
     if let Some(card) = drop_card {
         root = root.child(card);

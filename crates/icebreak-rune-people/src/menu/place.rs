@@ -19,15 +19,33 @@ use icebreak_text::i18n::tr;
 
 use super::{
     Act, Check, Menu, Row,
-    labels::{danger, group_of, label, level_name},
+    labels::{danger, group_of, header_group, label, level_name, server_icon},
     notify::{
         FolderKnown, Notify, folder_levels, folder_muted_until, folder_rows, mute_times,
         muted_until, server_levels, until,
     },
     person,
 };
-use icebreak_rune_kit::{category_folds::WindowCategoryFolds, window::Window};
+use icebreak_rune_kit::{category_folds::WindowCategoryFolds, icons, window::Window};
 use icebreak_rune_plugins_ui::look::PlaceKind;
+
+/// What Copy Server Info copies: the server's name, its link, and with
+/// Developer Mode its id.
+fn copy_rows(developer: bool) -> Vec<Row> {
+    let copied = |choice, text| Row {
+        icon: server_icon(choice),
+        ..Row::plain(Act::Place(choice), text)
+    };
+    let name = Row {
+        icon: Some(&icons::COPY),
+        ..Row::plain(Act::CopyServerName, tr("Copy Server Name"))
+    };
+    let mut rows = vec![name, copied(MenuChoice::CopyLink, tr("Copy Link"))];
+    if developer {
+        rows.push(copied(MenuChoice::CopyId, tr("Copy Server ID")));
+    }
+    rows
+}
 
 #[allow(
     dead_code,
@@ -186,6 +204,7 @@ impl WindowMenuPlace for Window {
                     MenuChoice::ReopenThread if post => tr("Reopen Post"),
                     MenuChoice::JoinThread if post => tr("Follow Post"),
                     MenuChoice::LeaveThread if post => tr("Unfollow Post"),
+                    MenuChoice::EditServerProfile if server => tr("Edit Per-server Profile"),
                     MenuChoice::CopyId if thread => tr("Copy Thread ID"),
                     MenuChoice::CopyId if server => tr("Copy Server ID"),
                     MenuChoice::CopyId if folder => tr("Copy Folder ID"),
@@ -194,12 +213,17 @@ impl WindowMenuPlace for Window {
                     MenuChoice::Call if in_call => tr("Join Call"),
                     choice => label(choice),
                 };
-                let starts = group_of(choice);
+                let starts = if header {
+                    header_group(choice)
+                } else {
+                    group_of(choice)
+                };
                 let separated = group.replace(starts).is_some_and(|last| last != starts);
                 let mut row = Row {
                     danger: danger(choice),
                     separated,
                     disabled: choice == MenuChoice::MarkRead && !unread,
+                    icon: server.then(|| server_icon(choice)).flatten(),
                     ..Row::plain(Act::Place(choice), text)
                 };
                 match choice {
@@ -234,6 +258,7 @@ impl WindowMenuPlace for Window {
                         row.act = Act::Notify(NotificationChange::HideMuted(!hidden));
                         row.check = Check::Box(hidden);
                     }
+                    MenuChoice::CopyServerInfo => row.submenu = copy_rows(developer),
                     MenuChoice::ShowAllChannels => {
                         row.act = Act::ShowAll;
                         row.check = Check::Box(
@@ -304,7 +329,8 @@ impl WindowMenuPlace for Window {
             server.id == id && server.icon.as_ref().is_some_and(|icon| !icon.is_empty())
         }) {
             rows.push(Row {
-                separated: true,
+                separated: !header,
+                icon: Some(&icons::IMAGE),
                 ..Row::plain(Act::ViewServerIcon, tr("View Server Icon"))
             });
         }

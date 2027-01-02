@@ -85,12 +85,19 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   deafen (each with its device menu), the camera, Go Live, the soundboard,
   and leave. The mute and deafen glyphs draw their strike-through as
   their state changes, both here and on the account panel.
-- The device menus (`popups/`): the device to use (one chosen that
-  went away shows as not connected), its volume, which plays while it's
-  dragged and is kept in `layout.toml` when let go, and on the input side
-  the microphone's level right under it, measured only while the menu shows
-  and read as it's drawn, and the noise suppression kind, one card split
-  into segments. Right-clicking deafen
+- The device menus (`popups/device.rs`), the same in a call and from the
+  account panel out of one: Input or Output Device, which names the one in
+  use (the system's own as "Default (its name)", one chosen that went away
+  as not connected) and opens the list beside the menu, or under the row on
+  a phone; on the input side Input Profile, once a Discord account is linked
+  (`popups/input_profile.rs`), a name for what Voice & Video is set to:
+  Voice Isolation (DeepFilterNet), Studio (the microphone raw) or Custom,
+  anything else, which opens Voice & Video; the volume, which plays while
+  it's dragged and is kept in `layout.toml` when let go; and Voice Settings.
+  In a call the input side adds the microphone's level, measured only while
+  the menu shows, and the noise suppression kind, one card split
+  into segments. Out of a call nothing listens to the microphone. Escape
+  closes an open list before the menu. Right-clicking deafen
   opens the output menu, as Discord's does, and right-clicking the
   soundboard button opens Discord's Soundboard volume slider on its own.
 - The soundboard lists each server's sounds under its name, with a search

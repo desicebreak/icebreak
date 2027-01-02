@@ -8,7 +8,7 @@
 pub mod activity;
 mod choose;
 mod fold;
-mod labels;
+pub(crate) mod labels;
 mod notify;
 pub mod person;
 pub mod place;

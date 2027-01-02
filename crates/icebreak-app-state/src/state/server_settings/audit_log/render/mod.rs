@@ -1,6 +1,7 @@
 //! Words a page's rows, in Discord's templates.
 
 mod change;
+mod sides;
 mod template;
 mod title;
 
@@ -9,7 +10,7 @@ use super::*;
 pub fn line(pieces: Vec<Piece>) -> AuditLine {
     AuditLine {
         words: Words::new(pieces),
-        items: vec![],
+        ..AuditLine::default()
     }
 }
 
@@ -48,12 +49,17 @@ impl Render<'_> {
                 .filter(|_| !automod)
                 .and_then(|id| self.actors.iter().position(|(known, _)| known == id))
                 .and_then(|index| u32::try_from(index).ok()),
+            action: entry.action,
+            entries: u16::try_from(group.merged + 1).unwrap_or(u16::MAX),
+            target: entry.target.as_deref().map(Box::from),
+            channel: entry.options["channel_id"].as_str().map(Box::from),
             title: Words::new(self.title(
                 entry,
                 actor_name,
-                target.unwrap_or_default(),
+                target.clone().unwrap_or_default(),
                 &group.changes,
             )),
+            about: target.unwrap_or_default().into_boxed_str(),
             start: seconds(&entry.id),
             end: group.end,
             kind: kind(entry.action),
@@ -177,7 +183,10 @@ impl Render<'_> {
             }
             if key == "reason" && target != Target::Profile {
                 if let Some(reason) = shown(&change.new) {
-                    lines.push(line(vec![t("With reason "), b(reason)]));
+                    lines.push(AuditLine {
+                        reason: true,
+                        ..line(vec![t("With reason "), b(reason)])
+                    });
                 }
                 continue;
             }

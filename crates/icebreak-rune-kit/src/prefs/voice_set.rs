@@ -58,11 +58,17 @@ impl Prefs {
         self.set_value("noise_strength", &strength);
     }
 
-    /// The gate's threshold, in dBFS from -80 to 0.
-    pub fn set_sensitivity(&mut self, decibels: i32) {
+    /// The gate's threshold while it's dragged, kept once it's let go.
+    pub fn try_sensitivity(&mut self, decibels: i32) {
         let decibels = decibels.clamp(-80, 0);
         self.voice.input_sensitivity = Some(decibels);
         noise::set_sensitivity(decibels as f32);
+    }
+
+    /// The gate's threshold, in dBFS from -80 to 0.
+    pub fn set_sensitivity(&mut self, decibels: i32) {
+        let decibels = decibels.clamp(-80, 0);
+        self.try_sensitivity(decibels);
         self.set_value("input_sensitivity", &decibels);
     }
 

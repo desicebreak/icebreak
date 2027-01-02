@@ -20,6 +20,7 @@ export const { values: args } = parseArgs({
     members: { type: "string", default: "0" },
     "name-styles": { type: "boolean", default: false },
     "member-looks": { type: "boolean", default: false },
+    "full-profiles": { type: "boolean", default: false },
     nitro: { type: "boolean", default: false },
     folders: { type: "boolean", default: false },
     "folder-size": { type: "string", default: "3" },

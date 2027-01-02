@@ -175,6 +175,12 @@ impl ActionsPlaces for Application {
                 self.state.server_privacy = None;
                 vec![]
             }
+            PlaceAction::OpenNewEvent(server) => self.open_new_event(server),
+            PlaceAction::CreateEvent(event) => self.create_event(*event),
+            PlaceAction::CloseNewEvent => {
+                self.state.new_event = None;
+                vec![]
+            }
             PlaceAction::OpenFolderSettings(folder) => self.open_folder_settings(folder),
             PlaceAction::SaveFolder { name, color } => self.save_folder(&name, color),
             PlaceAction::CloseFolderSettings => {

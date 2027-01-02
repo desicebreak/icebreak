@@ -1,17 +1,17 @@
 //! Role editor inside Server Settings > Roles: Display (name, colour, icon,
-//! hoist, mentionable), Permissions (grouped switches with lock explanations),
-//! and Members tab delegation.
+//! hoist, mentionable), with the Permissions and Members tabs beside it in
+//! columns on a wide page.
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_state::{
-    Action, DEFAULT_ROLE_COLOR, PermissionLock, ROLE_COLORS, ROLE_PERMISSIONS, RoleDraft,
-    RoleInput, RoleLock, RoleRules, RoleTab, RolesPage, SettingsAction,
+    Action, DEFAULT_ROLE_COLOR, ROLE_COLORS, RoleDraft, RoleInput, RoleLock, RoleRules, RoleTab,
+    RolesPage, SettingsAction,
 };
 use icebreak_protocol::chat::{RoleManager, ServerPicture};
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
-use super::{lock_text, members};
+use super::{BETWEEN, GRIP, Spread, lock_text, members, part, permissions};
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::{
@@ -20,17 +20,16 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules) -> El {
+/// The open role, a tab at a time, in a page or part `room` wide.
+pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules, room: f32) -> El {
     let look = &w.look;
     let everyone = page.is_everyone(&draft.id);
     let role = page.role(&draft.id);
     let editable = role.is_some_and(|r| rules.lock(&r.id, r.position).is_none());
 
-    let header = row()
-        .w_full()
-        .items_center()
-        .gap(12.0)
-        .child(small_button(
+    // Beside the list, there's nothing to go back to.
+    let back = (Spread::of(w) == Spread::One).then(|| {
+        small_button(
             look,
             "server-settings/role-editor/back",
             tr("← Back"),
@@ -40,24 +39,15 @@ pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules) 
                     None,
                 ))));
             },
-        ))
-        .child(form::title(
-            look,
-            &if everyone {
-                tr("Default Permissions").to_owned()
-            } else {
-                fill(tr("Edit Role — {}"), &[&draft.name])
-            },
-        ));
+        )
+    });
+    let header = row()
+        .w_full()
+        .items_center()
+        .gap(12.0)
+        .children(back)
+        .child(form::title(look, &title(page, draft)));
     let lock = role.and_then(|r| rules.lock(&r.id, r.position));
-    let notice = match (lock, role.and_then(|r| r.managed)) {
-        (Some(_), _) => lock_text(lock),
-        (None, Some(RoleManager::Booster)) => tr(
-            "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted.",
-        ),
-        (None, Some(_)) => tr("This role is automatically managed by an integration."),
-        (None, None) => "",
-    };
 
     let mut tabs = row().w_full().gap(8.0);
     if !everyone {
@@ -87,9 +77,9 @@ pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules) 
     }
 
     let content = match draft.tab {
-        RoleTab::Display => display_tab(w, page, draft, rules, editable),
-        RoleTab::Permissions => permissions_tab(w, page, draft, rules, editable, lock, notice),
-        RoleTab::Members => members::tab(w, page, draft, editable),
+        RoleTab::Display => display_tab(w, page, draft, rules, editable, room),
+        RoleTab::Permissions => permissions::tab(w, page, draft, rules, room),
+        RoleTab::Members => members::tab(w, page, draft, editable, room),
     };
 
     let mut editor = col()
@@ -97,20 +87,128 @@ pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules) 
         .w_full()
         .gap(16.0)
         .child(header);
-    if !notice.is_empty() {
-        editor = editor.child(
-            text(notice)
-                .font(type_::ROW)
-                .color(look.secondary)
-                .w_full()
-                .wrap()
-                .px(12.0)
-                .py(10.0)
-                .radius(6.0)
-                .fill(look.raised),
-        );
+    if let Some(notice) = notice(look, page, draft, lock) {
+        editor = editor.child(notice);
     }
     editor.child(tabs).child(line(look)).child(content)
+}
+
+/// The open role with its tabs side by side, each scrolling by itself, in
+/// `room` by `height`: @everyone has only permissions.
+pub fn columns(
+    w: &Window,
+    page: &RolesPage,
+    draft: &RoleDraft,
+    rules: &RoleRules,
+    (room, height): (f32, f32),
+) -> El {
+    let look = &w.look;
+    let role = page.role(&draft.id);
+    let lock = role.and_then(|r| rules.lock(&r.id, r.position));
+    let editable = role.is_some() && lock.is_none();
+    let everyone = page.is_everyone(&draft.id);
+    let (display, holders) = if everyone {
+        (0.0, 0.0)
+    } else {
+        (room * 0.2, room * 0.24)
+    };
+    let gaps = if everyone { 0.0 } else { 2.0 * BETWEEN };
+    let permissions = room - display - holders - gaps;
+    let headed = |key: &str, title: &str, width: f32, content: El| {
+        part(
+            &format!("server-settings/role-editor/{key}"),
+            height,
+            col()
+                .w_full()
+                .gap(14.0)
+                .child(text(title.to_owned()).font(type_::TITLE).color(look.text))
+                .child(content),
+        )
+        .w(width)
+    };
+    let notice = notice(look, page, draft, lock);
+    let mut editor = row()
+        .key("server-settings/role-editor")
+        .w(room)
+        .gap(BETWEEN)
+        .items_start();
+    if everyone {
+        return editor.child(headed(
+            "permissions",
+            tr("Default Permissions"),
+            permissions,
+            col()
+                .w_full()
+                .gap(14.0)
+                .children(notice)
+                .child(super::permissions::tab(
+                    w,
+                    page,
+                    draft,
+                    rules,
+                    permissions - GRIP,
+                )),
+        ));
+    }
+    editor = editor
+        .child(headed(
+            "display",
+            &draft.name,
+            display,
+            col().w_full().gap(16.0).children(notice).child(display_tab(
+                w,
+                page,
+                draft,
+                rules,
+                editable,
+                display - GRIP,
+            )),
+        ))
+        .child(headed(
+            "permissions",
+            tr("Permissions"),
+            permissions,
+            super::permissions::tab(w, page, draft, rules, permissions - GRIP),
+        ));
+    let count = role.map_or(0, |r| r.members);
+    editor.child(headed(
+        "members",
+        &fill(tr("Manage Members ({})"), &[&count]),
+        holders,
+        members::tab(w, page, draft, editable, holders - GRIP),
+    ))
+}
+
+fn title(page: &RolesPage, draft: &RoleDraft) -> String {
+    if page.is_everyone(&draft.id) {
+        tr("Default Permissions").to_owned()
+    } else {
+        fill(tr("Edit Role — {}"), &[&draft.name])
+    }
+}
+
+/// Why the open role can't be changed, or what manages it.
+fn notice(look: &Look, page: &RolesPage, draft: &RoleDraft, lock: Option<RoleLock>) -> Option<El> {
+    let managed = page.role(&draft.id).and_then(|role| role.managed);
+    let words = match (lock, managed) {
+        (Some(_), _) => lock_text(lock),
+        (None, Some(RoleManager::Booster)) => tr(
+            "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted.",
+        ),
+        (None, Some(_)) => tr("This role is automatically managed by an integration."),
+        (None, None) => return None,
+    };
+    Some(
+        text(words)
+            .font(type_::ROW)
+            .color(look.secondary)
+            .w_full()
+            .wrap()
+            .px(12.0)
+            .py(10.0)
+            .radius(6.0)
+            .fill(look.raised),
+    )
 }
 
 fn tab_btn(look: &Look, key: &str, label: &str, active: bool, tab: RoleTab) -> El {
@@ -141,6 +239,7 @@ fn display_tab(
     draft: &RoleDraft,
     rules: &RoleRules,
     editable: bool,
+    room: f32,
 ) -> El {
     let look = &w.look;
     let mut body = col().w_full().gap(16.0);
@@ -276,7 +375,9 @@ fn display_tab(
         ]));
     }
 
-    body = body
+    let switches = col()
+        .w_full()
+        .gap(16.0)
         .child(form::switch(
             look,
             "server-settings/role-editor/hoist",
@@ -295,119 +396,13 @@ fn display_tab(
             draft.mentionable,
             editable.then(|| form::act(RoleInput::Mentionable, |value| Action::Settings(SettingsAction::Roles(value)))),
         ));
-    body
-}
-
-fn permissions_tab(
-    w: &Window,
-    page: &RolesPage,
-    draft: &RoleDraft,
-    rules: &RoleRules,
-    editable: bool,
-    lock: Option<RoleLock>,
-    notice: &'static str,
-) -> El {
-    let look = &w.look;
-    let raw_query = &w.server_settings_ui.role_perm_search.edit.text;
-    let query = (!raw_query.is_empty()).then(|| raw_query.to_lowercase());
-    let clearable = (0..64)
-        .map(|bit| 1u64 << bit)
-        .filter(|bit| draft.permissions & bit != 0)
-        .all(|bit| rules.permission_lock(&draft.id, bit, true).is_none());
-    let may_clear = editable && draft.permissions != 0 && clearable;
-    let mut clear = col().gap(4.0).child(form::gated(
-        may_clear,
-        look,
-        "server-settings/role-editor/clear-perms",
-        tr("Clear permissions"),
-        Kind::Plain,
-        |w| {
-            w.dispatch(Action::Settings(SettingsAction::Roles(
-                RoleInput::ClearPermissions,
-            )));
-        },
-    ));
-    if !clearable {
-        clear = clear.help(tr(
-            "You cannot clear permissions because it would remove one or more permissions from you.",
-        ));
+    if room < 860.0 {
+        return body.child(switches);
     }
-    let mut body = col().w_full().gap(14.0).child(
-        row()
-            .w_full()
-            .gap(10.0)
-            .items_center()
-            .child(el().grow(1.0).min_w(0.0).child(form::field(
-                look,
-                &w.server_settings_ui.role_perm_search.edit,
-                "server-settings/role-editor/perm-search",
-                tr("Search permissions"),
-                tr("Search permissions"),
-                |w| &mut w.server_settings_ui.role_perm_search.edit,
-            )))
-            .child(clear),
-    );
-
-    let mut any = false;
-    for group in &ROLE_PERMISSIONS {
-        let matches: Vec<_> = group
-            .permissions
-            .iter()
-            .filter(|perm| page.original.community || !perm.community)
-            .filter(|perm| {
-                query.as_deref().is_none_or(|q| {
-                    crate::server_settings::contains_lower(tr(perm.title), q)
-                        || crate::server_settings::contains_lower(tr(perm.description), q)
-                })
-            })
-            .collect();
-        if matches.is_empty() {
-            continue;
-        }
-        any = true;
-        let mut section = col()
-            .w_full()
-            .gap(6.0)
-            .child(form::heading(look, tr(group.heading)));
-        for perm in matches {
-            let bit = 1u64 << perm.bit;
-            let on = draft.permissions & bit != 0;
-            let why = match rules.permission_lock(&draft.id, bit, on) {
-                Some(PermissionLock::NotHeld) => {
-                    tr("You cannot modify this permission because none of your roles have it.")
-                }
-                Some(PermissionLock::WouldLose) => tr(
-                    "You cannot modify this permission because removing it would remove it from you.",
-                ),
-                None => "",
-            };
-            let mut desc = tr(perm.description).to_owned();
-            if let Some(warning) = perm.warning {
-                desc.push(' ');
-                desc.push_str(tr(warning));
-            }
-            let locked = if lock.is_some() { notice } else { why };
-            if !locked.is_empty() {
-                desc.push_str(" — ");
-                desc.push_str(locked);
-            }
-            section = section.child(form::switch(
-                look,
-                format!("server-settings/role-editor/perm/{}", perm.bit),
-                tr(perm.title),
-                Some(&desc),
-                on,
-                (editable && why.is_empty()).then(|| {
-                    form::act(RoleInput::Permission(bit), |value| {
-                        Action::Settings(SettingsAction::Roles(value))
-                    })
-                }),
-            ));
-        }
-        body = body.child(section);
-    }
-    if !any {
-        body = body.child(form::note(look, tr("No permissions found")));
-    }
-    body
+    row()
+        .w_full()
+        .gap(BETWEEN)
+        .items_start()
+        .child(body.grow(1.0).w(0.0))
+        .child(switches.grow(1.0).w(0.0))
 }

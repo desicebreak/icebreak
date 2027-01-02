@@ -384,10 +384,21 @@ asks. N
 counts the scheduled events that haven't ended (status 1 scheduled or 2
 active). They come from `guild_scheduled_events` in GUILD_CREATE and are kept
 current by GUILD_SCHEDULED_EVENT_CREATE, UPDATE and DELETE. Clicking the row
-opens a menu (a single "No upcoming events" row when there are none) with one row per event: its name, and "Happening now" or the
-start time (12 or 24 hours as the clock is set) followed by its place.
-Icebreak doesn't fetch `/guilds/{id}/scheduled-events` and doesn't draw
-Discord's event cards, so interest counts aren't shown.
+unfolds one row per event (or "No upcoming events"): its name, and "Happening now" or the
+start time (12 or 24 hours as the clock is set) followed by its place. An
+event opens the card its [link](#event-links) does.
+Icebreak doesn't fetch `/guilds/{id}/scheduled-events`.
+
+Create Event, in the server's dropdown and under the events for those who may,
+opens a dialog (`server_dialogs/event.rs` of `icebreak-rune-server-admin`; the
+checks are in `places/events.rs` of `icebreak-app-admin`): a voice or stage channel
+this account sees and may connect to, or somewhere else, a name, a start and an
+end typed as a day and a time here, and a description. It sends
+`POST /guilds/{id}/scheduled-events` with `name`, `privacy_level` 2,
+`scheduled_start_time`, `entity_type` (1 stage, 2 voice, 3 elsewhere) and
+`channel_id`, or `entity_metadata.location` with the `scheduled_end_time` Discord
+requires there. A cover image and `recurrence_rule` aren't offered. The new event is
+listed when GUILD_SCHEDULED_EVENT_CREATE comes.
 
 Server Boosts, or Server Boost first in the header's dropdown (set apart by
 a line, while Discord is connected) as in Discord's client, opens a dialog
@@ -832,6 +843,15 @@ updates only those lists while preserving every other field in `privacy`, and
 writes field 8 back whole with `PATCH /users/@me/settings-proto/1`, as
 Discord's client sends a settings group whole; Discord broadcasts
 `USER_SETTINGS_PROTO_UPDATE` back.
+
+## Reporting a server
+
+Report Server, in the dropdown of a server this account doesn't own, walks
+Discord's `GET /reporting/menu/guild` in the dialog that
+[reports a message](messages.md#reporting-a-message), and submits it to
+`POST /reporting/guild` with `guild_id`. A page's `guild_preview` shows the
+server's icon and name, and its `leave_guild` offers Leave Server once the report
+is in, which asks first.
 
 ## Server Discovery
 

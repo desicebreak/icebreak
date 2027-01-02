@@ -36,6 +36,7 @@ fn entry(author: &str) -> FeedEntry {
         at_ms: 0,
         hours: None,
         tracks: None,
+        streak: None,
     }
 }
 

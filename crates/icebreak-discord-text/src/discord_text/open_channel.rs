@@ -50,6 +50,7 @@ pub(super) struct PendingFile {
     name: String,
     size: u64,
     spoiler: bool,
+    description: Option<String>,
 }
 
 /// Messages loaded with no gap between them, and what's known of what's

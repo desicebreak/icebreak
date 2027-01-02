@@ -126,12 +126,13 @@ pub(super) fn pictures_on_screen<'a>(
         .chain(state.server_settings.iter().flat_map(move |settings| {
             let (first, second) = match &settings.page {
                 Some(SettingsPage::Profile(page)) => (page.original.icon.as_deref(), None),
+                Some(SettingsPage::Engagement(page)) => (page.widget_image.as_deref(), None),
                 Some(SettingsPage::BoostPerks(page)) => (
                     page.original.banner.as_deref(),
                     page.original.splash.as_deref(),
                 ),
                 Some(
-                    SettingsPage::Engagement(_)
+                    SettingsPage::Tag(_)
                     | SettingsPage::Emoji(_)
                     | SettingsPage::Stickers(_)
                     | SettingsPage::Soundboard(_)
@@ -142,20 +143,39 @@ pub(super) fn pictures_on_screen<'a>(
                     | SettingsPage::AuditLog(_)
                     | SettingsPage::Bans(_)
                     | SettingsPage::Integrations(_)
-                    | SettingsPage::Template(_),
+                    | SettingsPage::Template(_)
+                    | SettingsPage::Access(_)
+                    | SettingsPage::AutoMod(_)
+                    | SettingsPage::Community(_),
                 )
                 | None => (None, None),
             };
-            // The page of Bans shown.
-            let banned = match &settings.page {
-                Some(SettingsPage::Bans(page)) if list_avatars => page.on_page(),
-                _ => vec![],
+            // The tag's badge and the packs it can come from.
+            let badges = match &settings.page {
+                Some(SettingsPage::Tag(page)) => Some(&page.original),
+                _ => None,
             }
             .into_iter()
+            .flat_map(|tag| tag.packs.iter().chain(&tag.picture))
+            .map(String::as_str);
+            // The games Server Profile offers.
+            let covers = match &settings.page {
+                Some(SettingsPage::Profile(page)) => Some(&page.games),
+                _ => None,
+            }
+            .into_iter()
+            .flat_map(|games| games.covers());
+            // The bans on the screen.
+            let banned = match &settings.page {
+                Some(SettingsPage::Bans(page)) if list_avatars => Some(page),
+                _ => None,
+            }
+            .into_iter()
+            .flat_map(|page| page.on_screen())
             .map(|ban| ban.user.avatar.as_str());
-            // The page of Members shown, and Invites' inviters.
+            // The members in view, and Invites' inviters.
             let listed = match &settings.page {
-                Some(SettingsPage::Members(page)) => page.on_page(),
+                Some(SettingsPage::Members(page)) => page.around(),
                 _ => &[],
             }
             .iter()
@@ -167,6 +187,19 @@ pub(super) fn pictures_on_screen<'a>(
             .iter()
             .filter_map(|invite| invite.inviter.as_ref())
             .map(|inviter| inviter.avatar.as_str());
+            // Integrations' webhooks and apps.
+            let connected = match &settings.page {
+                Some(SettingsPage::Integrations(page)) => Some(page),
+                _ => None,
+            };
+            let hooks = connected
+                .into_iter()
+                .flat_map(|page| page.webhooks.iter().flatten())
+                .map(|hook| hook.avatar.as_str());
+            let apps = connected
+                .into_iter()
+                .flat_map(|page| page.integrations.iter().flatten())
+                .filter_map(|app| app.icon.as_deref());
             // Audit Log's moderators, beside its rows and in its user
             // filter.
             let logged = match &settings.page {
@@ -221,6 +254,8 @@ pub(super) fn pictures_on_screen<'a>(
             first
                 .into_iter()
                 .chain(second)
+                .chain(covers)
+                .chain(badges)
                 .chain(icons)
                 .chain(emojis)
                 .chain(stickers)
@@ -228,6 +263,8 @@ pub(super) fn pictures_on_screen<'a>(
                 .chain(found)
                 .chain(banned)
                 .chain(listed)
+                .chain(hooks)
+                .chain(apps)
                 .chain(inviters)
                 .chain(moderators)
         }))

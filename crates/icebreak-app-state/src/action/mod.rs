@@ -11,6 +11,7 @@ mod report;
 mod saved;
 mod settings;
 mod speech;
+mod staged;
 mod variants;
 
 pub use effect::*;
@@ -21,6 +22,7 @@ pub use report::ReportAction;
 pub use saved::SavedAction;
 pub use settings::SettingsAction;
 pub use speech::SpeechAction;
+pub use staged::{StagedEdit, StagedIn};
 pub use variants::{Action, Ahead};
 
 macro_rules! from_group {

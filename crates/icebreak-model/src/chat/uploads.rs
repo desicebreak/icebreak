@@ -10,16 +10,26 @@ pub struct Staged {
     pub image: bool,
     /// Covered until clicked, where the room's network has spoilers.
     pub spoiler: bool,
+    /// Its alt text, where the network keeps one; empty for none.
+    pub description: String,
+}
+
+/// The most characters a file's alt text may have, as Discord limits it.
+pub const MAX_DESCRIPTION: usize = 1024;
+
+/// The name a file has on disk.
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 impl Staged {
     /// The file at `path`, if it's one a message here may carry: at most
     /// `limit` bytes.
     pub fn read(path: PathBuf, limit: u64) -> Result<Self, String> {
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = file_name(&path);
         let metadata = std::fs::metadata(&path)
             .ok()
             .filter(std::fs::Metadata::is_file)
@@ -43,6 +53,7 @@ impl Staged {
             size: metadata.len(),
             image,
             spoiler: false,
+            description: String::new(),
         })
     }
 }
@@ -104,14 +115,23 @@ pub struct OutgoingFile {
     pub name: String,
     /// Marked as a spoiler, which only Discord keeps.
     pub spoiler: bool,
+    /// Its alt text, which only Discord keeps.
+    pub description: Option<String>,
 }
 
 impl From<&Staged> for OutgoingFile {
     fn from(file: &Staged) -> Self {
         Self {
             path: file.path.clone(),
-            name: file.name.clone(),
+            // A name rubbed out is the file's own again.
+            name: match file.name.trim() {
+                "" => file_name(&file.path),
+                name => name.to_owned(),
+            },
             spoiler: file.spoiler,
+            description: Some(file.description.trim())
+                .filter(|words| !words.is_empty())
+                .map(str::to_owned),
         }
     }
 }
@@ -119,13 +139,10 @@ impl From<&Staged> for OutgoingFile {
 impl From<PathBuf> for OutgoingFile {
     fn from(path: PathBuf) -> Self {
         Self {
-            name: path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
+            name: file_name(&path),
             path,
             spoiler: false,
+            description: None,
         }
     }
 }

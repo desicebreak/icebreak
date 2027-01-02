@@ -90,6 +90,7 @@ impl DispatcherActions for Application {
             | Action::Stage(..)
             | Action::Unstage(..)
             | Action::ToggleSpoiler(..)
+            | Action::EditStaged { .. }
             | Action::SaveAttachment { .. }
             | Action::CopyAttachment { .. }
             | Action::ViewImage { .. }

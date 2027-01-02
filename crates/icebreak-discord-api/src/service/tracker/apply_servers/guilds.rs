@@ -128,6 +128,7 @@ impl Tracker {
                 known.forwarding_disabled = update.forwarding_disabled;
                 known.verified = update.verified;
                 known.community = update.community;
+                known.onboarding = update.onboarding;
                 // Pausing invites or resuming them is a GUILD_UPDATE.
                 known.invites_disabled = update.invites_disabled;
                 known.invites_paused_until = update.invites_paused_until;

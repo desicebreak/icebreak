@@ -21,6 +21,7 @@ use icebreak_rune_kit::{
 };
 
 pub mod device;
+mod input_profile;
 pub mod person;
 pub mod route;
 pub mod share;
@@ -38,7 +39,8 @@ pub fn open(w: &mut Window, popup: Popup) {
     match popup {
         Popup::Input | Popup::Output => {
             w.dispatch(Action::Voice(Command::Devices));
-            if popup == Popup::Input {
+            // Out of a call nothing listens to the microphone.
+            if popup == Popup::Input && w.client.state().voice.active() {
                 let microphone = w.client.state().voice.microphone.clone();
                 w.areas.calls.meter = Some(InputMeter::start(microphone.as_deref()));
             }
@@ -88,7 +90,7 @@ pub fn close(w: &mut Window) {
     calls.region_picker = None;
     calls.share = None;
     calls.popup_above = None;
-    calls.listing = false;
+    calls.listing = None;
     calls.soundboard_volume = None;
     calls.sound_search = rune::TextEdit::default();
     calls.meter = None;
@@ -157,6 +159,7 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
     {
         out.push(side);
     }
+    out.extend(device::side(w));
 }
 
 /// A card of the call's popups, `width` wide.

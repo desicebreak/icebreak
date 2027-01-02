@@ -5,18 +5,21 @@ import { iso, JOINED_AT } from "../base/ids.ts";
 import { wireUser } from "../base/looks.ts";
 import { json } from "../base/http.ts";
 import { removed } from "../chat/members.ts";
+import { resetManaging } from "./managing.ts";
 import { leftServer } from "./channels.ts";
 import { expressions, SERVER_EMOJIS, SERVER_STICKERS } from "./expressions.ts";
 import { invites } from "../app/invites_events.ts";
+import { integrations, INTEGRATIONS, webhooks, WEBHOOKS } from "./integrations.ts";
 
 // Server Settings. GET /guilds/{id}/profile gives "Server"'s profile as
 // Server Profile and the card of Bob's tag, "BOB", show it, with its tag and
 // badge. PRIVATE_GUILD, a server Alice isn't in that shows its profile only
 // to its members, answers 403 Missing Access, as Discord does, and any other
 // server 404. PATCH changes its name, icon (a data URI, served back from the
-// CDN as it came, or null) and description, as
-// Manage Server allows, answering with the profile and GUILD_UPDATE. POST
-// /_control/guild-reset puts "Server" back as it started.
+// CDN as it came, or null), description, banner colour, traits, games and
+// visibility (api/server_profile.ts), as Manage Server allows, answering with
+// the profile and GUILD_UPDATE. POST /_control/guild-reset puts "Server" back
+// as it started.
 // Two-factor authentication: POST /_control/mfa, with an optional JSON body
 // {"methods": ["totp", ...], "code": "123456"}, has Discord hold back
 // moderation (a member's PATCH, a kick, a ban, a role), channel changes and
@@ -32,9 +35,17 @@ import { invites } from "../app/invites_events.ts";
 // has 2FA on, as `{"alice_mfa": true}`, which USER_UPDATE tells her.
 // Safety Setup: PATCH /guilds/{id} takes `verification_level`, 0 to 4,
 // and `explicit_content_filter`, 0 to 2, a Community server neither the
-// lowest. POST /guilds/{id}/mfa `{"level": 1}` has moderators need 2FA,
+// lowest, `safety_alerts_channel_id`, a text channel or null, and `features`,
+// which sets Discord's mutable ones (MUTABLE_FEATURES) and leaves the rest;
+// PRUNE_REQUIRES_ADMIN is the owner's to set. POST /guilds/{id}/mfa `{"level": 1}` has moderators need 2FA,
 // as /_control/mfa does, or 0 not; only the owner may, with 2FA on, and
 // Discord asks her to confirm it.
+// Server Tag: the same PATCH takes `tag`, 2 to 4 letters or numbers or null,
+// `badge`, `badge_color_primary` and `badge_color_secondary` once the server
+// has GUILD_TAGS, and a pack's badge with that pack's feature. PATCH
+// /guilds/{id}/vanity-url `{"code"}` sets the custom invite link with
+// VANITY_URL or at level 3, 2 to 25 letters, numbers or hyphens, or clears it;
+// "taken" is someone else's.
 const SERVER_SETTINGS = {
   name: "Server",
   icon: "server1" as string | null,
@@ -43,21 +54,60 @@ const SERVER_SETTINGS = {
   system_channel_flags: 0,
   default_message_notifications: 1,
   afk_channel_id: null as string | null,
+  safety_alerts_channel_id: null as string | null,
   afk_timeout: 300,
   banner: null as string | null,
   splash: null as string | null,
   premium_progress_bar_enabled: false,
+  widget_enabled: false,
+  widget_channel_id: null as string | null,
+  brand_color_primary: undefined as string | undefined,
+  traits: [] as { emoji_id: null; emoji_name: string | null; emoji_animated: boolean; label: string; position: number }[],
+  game_application_ids: [] as string[],
+  visibility: 1,
   premium_tier: 0,
   features: [] as string[],
   verification_level: 0,
   explicit_content_filter: 0,
+  // Access: who may see the server and how they join, and the owner's level.
+  visibility: 2,
+  owner_configured_content_level: null as number | null,
+  // Community.
+  rules_channel_id: null as string | null,
+  public_updates_channel_id: null as string | null,
+  safety_alerts_channel_id: null as string | null,
+  preferred_locale: "en-US",
   owner: users.bob.id,
   alice_mfa: false,
   invites_disabled_until: null as string | null,
   dms_disabled_until: null as string | null,
+  // Her tag, which Bob wears; see wireUser. Its picture is the one wireUser
+  // names until a badge is saved, then one drawn from its colours.
+  tag: "BOB" as string | null,
+  badge: 0,
+  badge_color_primary: "#ff0000",
+  badge_color_secondary: "#800000",
+  badge_hash: "bobtag",
+  visibility: 1,
+  vanity_url_code: null as string | null,
   // The code PUT /guilds/{id}/pincode "emailed" last.
   pincode: null as string | null,
 };
+
+/** The Activity Feed turned on and off, of which a server has one at most. */
+export const ACTIVITY_FEED = ["ACTIVITY_FEED_ENABLED_BY_USER", "ACTIVITY_FEED_DISABLED_BY_USER"];
+
+/** The features a PATCH of the guild may set. */
+export const MUTABLE_FEATURES = [
+  ...ACTIVITY_FEED,
+  "COMMUNITY",
+  "DISCOVERABLE",
+  "INVITES_DISABLED",
+  "ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY",
+  "NON_COMMUNITY_RAID_ALERTS",
+  "PRUNE_REQUIRES_ADMIN",
+  "RAID_ALERTS_DISABLED",
+];
 
 export const serverSettings = { ...SERVER_SETTINGS };
 
@@ -72,10 +122,15 @@ export const mfa = {
 
 export function resetGuild() {
   Object.assign(serverSettings, SERVER_SETTINGS);
+  resetManaging();
   expressions.emojis = SERVER_EMOJIS();
   expressions.stickers = SERVER_STICKERS();
   expressions.pictures.clear();
   revokedInvites.clear();
+  webhooks.length = 0;
+  webhooks.push(...WEBHOOKS());
+  integrations.length = 0;
+  integrations.push(...INTEGRATIONS());
   Object.assign(mfa, { on: false, methods: ["totp"], code: "123456" });
   mfa.tickets.clear();
   mfa.tokens.clear();
@@ -87,7 +142,7 @@ export function needsMfa(method: string, path: string): boolean {
   // Discord always asks the owner to confirm this, as she has 2FA on.
   if (method === "POST" && /^\/guilds\/\d+\/mfa$/.test(path)) return serverSettings.alice_mfa;
   if (!mfa.on) return false;
-  if (method === "PATCH" && /^\/guilds\/\d+(\/profile)?$/.test(path)) return true;
+  if (method === "PATCH" && /^\/guilds\/\d+(\/profile|\/vanity-url)?$/.test(path)) return true;
   if (method !== "GET" && /^\/guilds\/\d+\/roles/.test(path)) return true;
   if ((method === "POST" || method === "PATCH") && /^\/guilds\/\d+\/channels$/.test(path)) return true;
   if ((method === "PATCH" || method === "DELETE") && /^\/channels\/\d+$/.test(path)) return true;
@@ -117,19 +172,19 @@ export function guildProfile() {
     description: serverSettings.description,
     member_count: Object.keys(users).length,
     online_count: 1,
-    brand_color_primary: null,
+    brand_color_primary: serverSettings.brand_color_primary,
     banner_hash: null,
-    game_application_ids: [],
+    game_application_ids: serverSettings.game_application_ids,
     game_activity: {},
-    // The tag Bob wears; see wireUser.
-    tag: "BOB",
-    badge: 0,
-    badge_color_primary: "#ff0000",
-    badge_color_secondary: "#800000",
-    badge_hash: "bobtag",
-    traits: [],
-    features: serverSettings.features,
-    visibility: 1,
+    tag: serverSettings.tag,
+    badge: serverSettings.badge,
+    badge_color_primary: serverSettings.badge_color_primary,
+    badge_color_secondary: serverSettings.badge_color_secondary,
+    badge_hash: serverSettings.badge_hash,
+    traits: serverSettings.traits,
+    // Only the community ones, as Discord lists here.
+    features: serverSettings.features.filter((feature) => ["COMMUNITY", "DISCOVERABLE", "PARTNERED", "VERIFIED"].includes(feature)),
+    visibility: serverSettings.visibility,
     premium_tier: serverSettings.premium_tier,
     premium_subscription_count: 0,
     custom_banner_hash: null,

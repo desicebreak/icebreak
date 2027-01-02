@@ -157,6 +157,7 @@ fn a_held_send_keeps_its_original_destination_files_and_reply() {
             size: 12,
             image: false,
             spoiler: false,
+            description: String::new(),
         }],
     );
     let ready = || {

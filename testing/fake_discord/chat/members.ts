@@ -92,9 +92,10 @@ export const auditLog: { action: string; user: string; reason: string | null }[]
  *  by Bob and Alice from before the run, then each kick, ban, unban,
  *  timeout and server settings change Alice makes. GET
  *  /guilds/{id}/audit-logs lists it newest first, 50 at a time, with
- *  `before`, `user_id` and `action_type`, as Audit Log asks, and the users
+ *  `before`, `user_id`, `target_id` and `action_type`, as Audit Log and Bans ask, and the users
  *  it names. POST /_control/audit-entries with `{"count": n}` adds n of
- *  Bob's message deletions, for paging; POST /_control/audit-reset puts
+ *  Bob's message deletions, for paging, or with `"varied": true` a month of
+ *  every common kind (audit_varied.ts); POST /_control/audit-reset puts
  *  back the seeded entries alone. */
 export type AuditEntry = {
   id: string;

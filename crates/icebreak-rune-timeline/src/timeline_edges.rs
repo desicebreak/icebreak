@@ -21,7 +21,7 @@ use icebreak_text::{
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, initials, small_button};
-use icebreak_rune_kit::{look::type_, times, window::Window};
+use icebreak_rune_kit::{icons, look::type_, times, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
 /// How tall the unread banner is; the first unread message shows under it.
@@ -102,6 +102,7 @@ pub fn unread_bar(w: &Window) -> Option<El> {
             .w_full()
             .h(UNREAD_BAR)
             .fill(look.accent)
+            .corners([0.0, 0.0, 8.0, 8.0])
             .items_center()
             .child(
                 row()
@@ -110,10 +111,16 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                     .label(&label)
                     .focusable(true)
                     .grow(1.0)
+                    .min_w(0.0)
                     .h(UNREAD_BAR)
                     .pl(21.0)
                     .items_center()
-                    .child(text(label).font(type_::NAME).color(look.on_accent))
+                    .child(
+                        text(label)
+                            .font(type_::NAME)
+                            .color(look.on_accent)
+                            .truncate(),
+                    )
                     .on_press(|w: &mut Window| w.dispatch(Action::JumpToUnread)),
             )
             .child(
@@ -124,12 +131,16 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                     .focusable(true)
                     .h(UNREAD_BAR)
                     .px(16.0)
+                    .gap(8.0)
                     .items_center()
+                    .corners([0.0, 0.0, 8.0, 0.0])
+                    .hover(look.lift(look.accent))
                     .child(
                         text(tr("Mark as Read"))
                             .font(type_::NAME)
                             .color(look.on_accent),
                     )
+                    .child(icons::draw(&icons::MARK_READ, 18.0, look.on_accent))
                     .on_press(|w: &mut Window| {
                         if let Some(room) = w.client.state().selected.clone() {
                             w.dispatch(Action::MarkRead(room));
@@ -167,13 +178,15 @@ pub(super) fn divider(w: &Window, message: &ChatMessage, day: bool, unread: bool
             .child(rule());
     }
     if unread {
+        // Discord's tag comes to a point where the line ends in it.
         bar = bar.child(
             el().key("timeline/new")
                 .px(4.)
                 .h(13.)
-                .radius(3.)
+                .corners([0., 3., 3., 0.])
                 .fill(look.danger)
                 .center()
+                .child(icons::draw(&icons::NOTICE_NOTCH, 13., look.danger).absolute(-6.5, 0.))
                 .child(text(tr("NEW")).font(type_::SMALL).color(look.on_danger)),
         );
     }

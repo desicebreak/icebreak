@@ -36,13 +36,18 @@ mod authorize_connection;
 mod discoverable_guilds;
 mod game_list;
 mod incident_actions;
+mod integrations;
+mod members_page;
 mod new;
 mod profile;
 mod read_json;
 mod reporting;
 mod saved_messages;
+mod server_games;
+mod server_managing;
 mod sign_in;
 mod top_emojis;
+mod vanity;
 
 pub(crate) use game_list::*;
 pub use read_json::*;
@@ -205,6 +210,31 @@ pub struct User {
 pub struct Upload {
     pub filename: String,
     pub uploaded_filename: String,
+    /// Its alt text.
+    pub description: Option<String>,
+}
+
+/// A file on disk to send.
+#[derive(Clone, Debug)]
+pub struct LocalFile {
+    /// The name it goes under.
+    pub name: String,
+    pub path: std::path::PathBuf,
+    /// How large it was when chosen: one that changed since isn't sent.
+    pub size: Option<u64>,
+    /// Its alt text.
+    pub description: Option<String>,
+}
+
+impl From<(String, std::path::PathBuf)> for LocalFile {
+    fn from((name, path): (String, std::path::PathBuf)) -> Self {
+        Self {
+            name,
+            path,
+            size: None,
+            description: None,
+        }
+    }
 }
 
 /// The most files one message can carry.

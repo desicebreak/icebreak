@@ -4,8 +4,9 @@
 
 use icebreak_model::chat::Profile;
 use icebreak_rune_kit::{
-    look::{rgb, type_},
-    widgets::avatar,
+    fonts,
+    look::{Look, rgb, type_},
+    widgets::{avatar, with_presence},
     window::Window,
 };
 #[cfg(not(feature = "plugins"))]
@@ -28,12 +29,12 @@ const NAME: rune::TextStyle = rune::TextStyle::new(20.0, 700.0);
 /// corner its buttons.
 pub(super) fn top(
     w: &Window,
+    look: &Look,
     profile: &Profile,
     (banner, side): (f32, f32),
     beside: Option<El>,
     over: Option<El>,
 ) -> El {
-    let look = &w.look;
     let picture = w
         .banner(profile.banner.as_deref(), banner)
         .unwrap_or_else(|| {
@@ -44,6 +45,26 @@ pub(super) fn top(
             ))
         });
     let ring = side + 2.0 * RING;
+    let mut picture_of = avatar(
+        w,
+        profile.avatar.as_deref(),
+        &profile.name,
+        side,
+        None,
+        look.sidebar,
+    );
+    // The decoration goes over the avatar, and the presence over both.
+    let decoration = profile.decoration.as_deref();
+    if let Some(art) = w.icon(
+        decoration.filter(|_| w.prefs.decorations()),
+        side * 1.2,
+        0.0,
+    ) {
+        picture_of = picture_of.child(
+            art.key("profile/decoration")
+                .absolute(-side * 0.1, -side * 0.1),
+        );
+    }
     let face = row()
         .key("profile/avatar")
         .role("button")
@@ -54,10 +75,9 @@ pub(super) fn top(
         .radius(ring / 2.0)
         .fill(look.sidebar)
         .on_press(|w: &mut Window| enlarge(w, None))
-        .child(avatar(
-            w,
-            profile.avatar.as_deref(),
-            &profile.name,
+        .child(with_presence(
+            picture_of,
+            look,
             side,
             profile.presence,
             look.sidebar,
@@ -85,17 +105,19 @@ pub(super) fn top(
 }
 
 /// The name, the username with the pronouns, the server tag and the badges.
-/// On the card a click on the name opens the full profile.
-pub(super) fn names(w: &Window, profile: &Profile, opens: bool) -> El {
-    let look = &w.look;
-    let mut name = row().child(
-        text(&profile.name)
-            .font(NAME)
-            .color(look.text)
-            .wrap()
-            .shrink()
-            .min_w(0.0),
-    );
+/// The name is in the style they gave it. On the card a click on it opens
+/// the full profile.
+pub(super) fn names(w: &Window, look: &Look, profile: &Profile, opens: bool) -> El {
+    let style = profile.style.as_ref().filter(|_| w.prefs.name_styles());
+    let mut label = fonts::name_text(style.map_or(11, |style| style.font), &profile.name, NAME)
+        .color(look.text)
+        .wrap()
+        .shrink()
+        .min_w(0.0);
+    if let Some(style) = style {
+        label = look.styled(label, style.colors(), look.sidebar);
+    }
+    let mut name = row().child(label);
     if opens {
         name = name
             .key("profile/name")
@@ -146,11 +168,10 @@ pub(super) fn names(w: &Window, profile: &Profile, opens: bool) -> El {
 }
 
 /// The roles as chips, as many to a line as fit.
-pub(super) fn roles(w: &Window, profile: &Profile) -> Option<El> {
+pub(super) fn roles(w: &Window, look: &Look, profile: &Profile) -> Option<El> {
     if profile.roles.is_empty() || profile.private {
         return None;
     }
-    let look = &w.look;
     let mut chips = row().w_full().gap(4.0).flex_wrap();
     for role in &profile.roles {
         let chip = row()

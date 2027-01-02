@@ -10,6 +10,8 @@ pub struct Menu {
     pub apps: bool,
     /// Whether Create Reminder's times show.
     pub remind: bool,
+    /// Only what `apps` or `remind` shows, as its toolbar button opens it.
+    pub part: bool,
     /// What was selected in the timeline when it opened, for Copy selection.
     pub selected: Option<String>,
     /// The quick reactions at its head.
@@ -23,6 +25,7 @@ impl Menu {
             at,
             apps: false,
             remind: false,
+            part: false,
             selected,
             quick: Vec::new(),
         }

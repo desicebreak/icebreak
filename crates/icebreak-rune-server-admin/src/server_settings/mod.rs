@@ -9,37 +9,58 @@
 //! keeps only the fields being typed in and which dropdown is open
 //! ([`ServerSettingsUi`]), and lets go of them as the settings close.
 
+mod access;
 mod audit;
+mod automod;
+mod badges;
+pub(crate) mod ban_record;
+mod bans;
+mod boost;
+mod chips;
+mod columns;
+mod community;
+mod engagement;
 mod expressions;
 pub use icebreak_rune_kit::form;
-mod general;
+mod grid;
 mod integrations;
 mod invites;
+pub mod live;
+mod managing;
 mod moderation;
 mod ownership;
+mod panes;
 mod people;
+mod profile;
 mod roles;
 mod soundboard;
 pub mod state;
 mod stickers;
+mod tag;
 mod template;
 
 pub use state::Drop;
+use state::WindowServerSettingsState;
 
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
     Action, AuditInput, OwnershipInput, ServerSettings, SettingsAction, SettingsPage,
 };
+use icebreak_model::chat::Permission;
 use icebreak_protocol::chat::SettingsSection;
 use icebreak_text::i18n::{self, tr};
-use rune::{El, col, row, text};
+use rune::{El, Icon, col, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
 use icebreak_rune_kit::{
+    icons,
     look::{rgb, type_},
     sheet,
     window::Window,
 };
+
+/// Discord's directory of apps to add to a server.
+const APP_DIRECTORY: &str = "https://discord.com/application-directory";
 
 pub(crate) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
     if needle_lower.is_empty() {
@@ -62,6 +83,7 @@ pub(crate) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
 fn section_look(section: SettingsSection) -> (&'static str, &'static str) {
     match section {
         SettingsSection::Profile => (tr("Server Profile"), ""),
+        SettingsSection::Tag => (tr("Server Tag"), ""),
         SettingsSection::Engagement => (tr("Engagement"), ""),
         SettingsSection::BoostPerks => (tr("Boost Perks"), ""),
         SettingsSection::Emoji => (tr("Emoji"), tr("Expression")),
@@ -70,17 +92,57 @@ fn section_look(section: SettingsSection) -> (&'static str, &'static str) {
         SettingsSection::Members => (tr("Members"), tr("People")),
         SettingsSection::Roles => (tr("Roles"), tr("People")),
         SettingsSection::Invites => (tr("Invites"), tr("People")),
+        SettingsSection::Access => (tr("Access"), tr("People")),
         SettingsSection::Integrations => (tr("Integrations"), tr("Apps")),
         SettingsSection::Safety => (tr("Safety Setup"), tr("Moderation")),
         SettingsSection::AuditLog => (tr("Audit Log"), tr("Moderation")),
         SettingsSection::Bans => (tr("Bans"), tr("Moderation")),
+        SettingsSection::AutoMod => (tr("AutoMod"), tr("Moderation")),
+        SettingsSection::Community => (tr("Enable Community"), ""),
         SettingsSection::Template => (tr("Server Template"), ""),
     }
+}
+
+/// A page's title: Community's says to enable it until it is.
+fn section_title(w: &Window, server: &str, section: SettingsSection) -> &'static str {
+    let community = section == SettingsSection::Community
+        && (w.client.state().directory_of(server).server_info(server))
+            .is_some_and(|info| info.community);
+    if community {
+        tr("Community")
+    } else {
+        section_look(section).0
+    }
+}
+
+/// A page's icon in the column.
+fn section_icon(section: SettingsSection) -> Option<&'static Icon> {
+    Some(match section {
+        SettingsSection::Profile => &icons::USER,
+        SettingsSection::Tag => &icons::FLAG,
+        SettingsSection::Engagement => &icons::HAND,
+        SettingsSection::BoostPerks => &icons::GEM,
+        SettingsSection::Emoji => &icons::SMILE,
+        SettingsSection::Stickers => &icons::STICKER,
+        SettingsSection::Soundboard => &icons::SOUNDBOARD,
+        SettingsSection::Members => &icons::USERS,
+        SettingsSection::Roles => &icons::ID,
+        SettingsSection::Invites => &icons::USER_PLUS,
+        SettingsSection::Integrations => &icons::PLUGINS,
+        SettingsSection::Safety => &icons::SHIELD,
+        SettingsSection::AuditLog => &icons::RULES,
+        SettingsSection::Bans => &icons::BAN,
+        SettingsSection::Access => &icons::MAIL,
+        SettingsSection::AutoMod => &icons::GAVEL,
+        SettingsSection::Community => &icons::GLOBE,
+        SettingsSection::Template => &icons::COPY_PLUS,
+    })
 }
 
 fn section_key(section: SettingsSection) -> &'static str {
     match section {
         SettingsSection::Profile => "profile",
+        SettingsSection::Tag => "tag",
         SettingsSection::Engagement => "engagement",
         SettingsSection::BoostPerks => "boost",
         SettingsSection::Emoji => "emoji",
@@ -93,6 +155,9 @@ fn section_key(section: SettingsSection) -> &'static str {
         SettingsSection::Safety => "safety",
         SettingsSection::AuditLog => "audit-log",
         SettingsSection::Bans => "bans",
+        SettingsSection::Access => "access",
+        SettingsSection::AutoMod => "automod",
+        SettingsSection::Community => "community",
         SettingsSection::Template => "template",
     }
 }
@@ -106,19 +171,23 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
     }
     if let Some(shown) = &core.page {
         page = page.child(match shown {
-            SettingsPage::Profile(page) => general::profile(w, core, page),
-            SettingsPage::Engagement(page) => general::engagement(w, core, page),
-            SettingsPage::BoostPerks(page) => general::boost(w, core, page),
+            SettingsPage::Profile(page) => profile::profile(w, core, page),
+            SettingsPage::Engagement(page) => engagement::engagement(w, core, page),
+            SettingsPage::BoostPerks(page) => boost::boost(w, core, page),
+            SettingsPage::Tag(page) => tag::tag(w, core, page),
             SettingsPage::Members(page) => people::members(w, core, page),
             SettingsPage::Invites(page) => invites::invites(w, core, page),
             SettingsPage::Safety(page) => moderation::safety(w, core, page),
             SettingsPage::AuditLog(page) => audit::audit_log(w, page),
-            SettingsPage::Bans(page) => moderation::bans(w, page),
+            SettingsPage::Bans(page) => bans::bans(w, core, page),
             SettingsPage::Roles(page) => roles::roles(w, core, page),
             SettingsPage::Emoji(page) => expressions::emoji(w, core, page),
             SettingsPage::Stickers(page) => stickers::stickers(w, core, page),
             SettingsPage::Soundboard(page) => soundboard::soundboard(w, core, page),
             SettingsPage::Integrations(page) => integrations::integrations(w, core, page),
+            SettingsPage::Access(page) => access::access(w, core, page),
+            SettingsPage::AutoMod(page) => automod::automod(w, core, page),
+            SettingsPage::Community(page) => community::community(w, core, page),
             SettingsPage::Template(page) => template::template(w, page),
         });
     }
@@ -128,18 +197,27 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
     if let Some(error) = &core.error {
         page = page.child(form::error(look, error));
     }
+    let short = !w.compact() && short(core.section);
     let mut right = sheet::right(look)
         .child(sheet::head(
             w,
-            section_look(core.section).0,
+            section_title(w, &core.server, core.section),
             "server-settings/close",
             &i18n::fill(tr("Close {}"), &[&tr("Server settings")]),
             |w| w.dispatch(Action::Settings(SettingsAction::CloseServerSettings)),
         ))
         .child(sheet::section(
-            sheet::page(w, "server-settings/body", page),
+            if short {
+                sheet::short_page(w, "server-settings/body", page)
+            } else {
+                sheet::wide_page(w, "server-settings/body", page)
+            },
             section_look(core.section).0,
         ));
+    if short {
+        // The sidebar may be the taller: the bar stays at the foot.
+        right = right.child(rune::el().grow(1.0));
+    }
     if (core.changed() || core.saving) && !core.immediate() {
         right = right.child(icebreak_rune_kit::motion::bar(bar(w, core)));
     }
@@ -152,30 +230,54 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
             right,
             w.mobile.detail,
         )
+    } else if short {
+        sheet::short_card(w, "server-settings", nav(w, core), right)
     } else {
-        sheet::card(w, "server-settings", nav(w, core), right)
+        sheet::wide_card(w, "server-settings", nav(w, core), right)
     };
     let mut layers = rune::el()
         .key("server-settings/layers")
         .absolute(0.0, 0.0)
         .w_full()
         .h_full()
+        // Files dropped here are the page's, never the conversation's behind.
+        .on_drop_hover(|w: &mut Window, over, _| w.server_settings_ui.dropping = over)
+        .on_drop_files(|w: &mut Window, paths, _| w.drop_on_server_settings(paths))
         .child(sheet::backdrop(w, "server-settings/backdrop", card));
     match &core.page {
         Some(SettingsPage::Bans(page)) if page.open.is_some() => {
-            layers = layers.child(moderation::ban_dialog(w, core, page));
+            layers = layers.child(bans::ban_dialog(w, core, page));
         }
         Some(SettingsPage::Invites(page)) if page.security.is_some() => {
             layers = layers.child(invites::security_dialog(w, page));
         }
-        Some(SettingsPage::Integrations(page)) if page.confirm.is_some() => {
+        Some(SettingsPage::Members(page)) => {
+            layers = layers.children(
+                page.dialog
+                    .as_ref()
+                    .map(|dialog| people::dialogs::view(w, core, page, dialog)),
+            );
+        }
+        Some(SettingsPage::Integrations(page)) if page.confirm.is_some() || page.removing => {
             layers = layers.child(integrations::confirm_delete_dialog(w, page));
         }
         Some(SettingsPage::Template(page)) if page.confirm => {
             layers = layers.child(template::confirm_delete_dialog(w, page));
         }
+        Some(SettingsPage::AutoMod(page)) if page.confirm.is_some() => {
+            layers = layers.child(automod::confirm_dialog(w, page));
+        }
+        Some(SettingsPage::Community(page)) if page.confirm => {
+            layers = layers.child(community::confirm_dialog(w));
+        }
         Some(SettingsPage::Emoji(page)) if page.upload.is_some() => {
             layers = layers.child(expressions::emoji_upload_dialog(w, page));
+        }
+        Some(SettingsPage::Emoji(page)) if page.confirm.is_some() => {
+            layers = layers.child(expressions::confirm_delete_dialog(w, page));
+        }
+        Some(SettingsPage::Stickers(page)) if page.confirm.is_some() => {
+            layers = layers.child(stickers::confirm_delete_dialog(w, page));
         }
         Some(SettingsPage::Stickers(page)) if page.draft.is_some() => {
             layers = layers.child(stickers::sticker_dialog(w, page));
@@ -200,6 +302,24 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
     layers
 }
 
+/// Whether a page has so little on it that the card is only as tall as it is.
+/// The others fill the card with lists that scroll by themselves.
+fn short(section: SettingsSection) -> bool {
+    use SettingsSection as S;
+    matches!(
+        section,
+        S::Tag
+            | S::Engagement
+            | S::BoostPerks
+            | S::Access
+            | S::Integrations
+            | S::Safety
+            | S::AutoMod
+            | S::Community
+            | S::Template
+    )
+}
+
 /// The pages' column: the server's name over the pages this account may
 /// change, under Discord's groups, then Delete Server for its owner. A
 /// heading with nothing under it goes.
@@ -219,8 +339,12 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
         .child(sheet::nav_heading(look, name));
     let mut group = "";
     for section in app.settings_sections(&core.server) {
-        let (label, heading) = section_look(section);
-        if section == SettingsSection::Template {
+        let heading = section_look(section).1;
+        let label = section_title(w, &core.server, section);
+        if matches!(
+            section,
+            SettingsSection::Community | SettingsSection::Template
+        ) {
             list = list.child(sheet::nav_divider(look));
         } else if heading != group {
             group = heading;
@@ -232,32 +356,65 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
         }
         let active = core.section == section;
         let key = format!("server-settings/nav/{}", section_key(section));
-        list = list.child(sheet::nav_row(w, key, label, None, active, false).on_press(
-            move |w: &mut Window| {
-                w.server_settings_ui.open = None;
-                w.mobile.detail = true;
-                w.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
-                    section,
-                )));
-            },
-        ));
-    }
-    if app.may_give_up(&core.server) {
-        let key = "server-settings/nav/delete".to_owned();
-        list = list.child(sheet::nav_divider(look)).child(
-            sheet::nav_row(w, key, tr("Delete Server"), None, false, true).on_press(
-                |w: &mut Window| {
-                    w.dispatch(Action::Settings(SettingsAction::Ownership(
-                        OwnershipInput::Delete,
+        list = list.child(
+            sheet::nav_row(w, key, label, section_icon(section), active, false).on_press(
+                move |w: &mut Window| {
+                    w.server_settings_ui.open = None;
+                    w.server_settings_ui.trait_emoji = None;
+                    w.mobile.detail = true;
+                    w.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+                        section,
                     )));
                 },
             ),
         );
+        if section == SettingsSection::Integrations
+            && app.may(&core.server, Permission::ManageServer)
+        {
+            list = list.child(app_directory(w));
+        }
     }
-    sheet::sidebar(w).child(icebreak_rune_kit::mobile::section_list(
-        "server-settings/nav",
-        list,
-    ))
+    if app.may_give_up(&core.server) {
+        let key = "server-settings/nav/delete".to_owned();
+        list = list.child(sheet::nav_divider(look)).child(
+            sheet::nav_row(
+                w,
+                key,
+                tr("Delete Server"),
+                Some(&icons::TRASH),
+                false,
+                true,
+            )
+            .on_press(|w: &mut Window| {
+                w.dispatch(Action::Settings(SettingsAction::Ownership(
+                    OwnershipInput::Delete,
+                )));
+            }),
+        );
+    }
+    const LIST: &str = "server-settings/nav";
+    sheet::sidebar(w).child(if !w.compact() && short(core.section) {
+        icebreak_rune_kit::mobile::section_list_short(LIST, list)
+    } else {
+        icebreak_rune_kit::mobile::section_list(LIST, list)
+    })
+}
+
+/// The row that opens Discord's App Directory in the browser.
+fn app_directory(w: &Window) -> El {
+    let key = "server-settings/nav/app-directory".to_owned();
+    sheet::nav_row(
+        w,
+        key,
+        tr("App Directory"),
+        Some(&icons::APPS),
+        false,
+        false,
+    )
+    .help(tr("Opens in your browser"))
+    .child(rune::el().grow(1.0))
+    .child(icons::draw(&icons::LINK, 16.0, w.look.muted))
+    .on_press(|w: &mut Window| w.client.queue_open_url(APP_DIRECTORY))
 }
 
 /// Discord's bar: Reset and Save Changes, redder each time leaving was
@@ -314,7 +471,7 @@ fn bar(w: &Window, core: &ServerSettings) -> El {
         .child(save_button)
 }
 
-/// The audit log's filters and the ban dialog share these.
+/// Something done on Audit Log.
 pub(super) fn audit(input: AuditInput) -> Action {
     Action::Settings(SettingsAction::AuditLog(input))
 }

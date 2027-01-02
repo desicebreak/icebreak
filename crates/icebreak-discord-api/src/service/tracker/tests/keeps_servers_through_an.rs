@@ -97,6 +97,14 @@ pub(super) fn tracks_onboarding_and_pending_verification_through_member_updates(
     let updated = tracker.snapshot();
     assert!(!updated.servers[0].marks.pending);
     assert!(!updated.servers[0].marks.onboarding_needed);
+
+    // The server turns onboarding off while this account is in it.
+    assert!(updated.servers[0].onboarding);
+    tracker.apply(
+        &Event::GuildUpdate,
+        &json!({"id": "10", "name": "Community", "features": ["COMMUNITY"]}),
+    );
+    assert!(!tracker.snapshot().servers[0].onboarding);
 }
 
 #[test]

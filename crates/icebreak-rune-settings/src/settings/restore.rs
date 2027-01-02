@@ -36,6 +36,7 @@ pub(super) fn plain_flag(w: &Window, key: Key) -> Option<(&'static str, bool)> {
         Key::AnimateEmoji => ("animate_emoji", true),
         Key::AnimateOther => ("animate_other_images", true),
         Key::ReadableText => ("readable_text", false),
+        Key::ProtectContrast => (icebreak_rune_kit::contrast::KEY, true),
         Key::TextGlow => ("text_glow", true),
         Key::SubmenusSlide => ("submenus_slide", true),
         Key::DockPeople => ("dock_people", false),

@@ -265,7 +265,12 @@ async fn posts_in_a_forum_as_discords_client_does() {
             "Crash when dragging",
             std::slice::from_ref(&bug),
             "It closes.",
-            vec![("notes.txt".into(), notes.path().to_owned())],
+            vec![icebreak_discord_api::api::LocalFile {
+                name: "notes.txt".into(),
+                path: notes.path().to_owned(),
+                size: None,
+                description: Some("How to make it crash".into()),
+            }],
         )
         .await
         .unwrap();
@@ -298,6 +303,7 @@ async fn posts_in_a_forum_as_discords_client_does() {
     assert_eq!(first[0].attachments.len(), 1);
     let file = &first[0].attachments[0];
     assert_eq!(file.name, "notes.txt");
+    assert_eq!(file.description.as_deref(), Some("How to make it crash"));
     // A failed save keeps the old file and removes its temporary sibling.
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("notes.txt");

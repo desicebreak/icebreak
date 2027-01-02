@@ -64,7 +64,7 @@ impl WindowMemory for Window {
 /// row scrolled back to isn't left without its picture.
 fn ask_again(window: &mut Window) {
     window.forum_ui.pictures_for = usize::MAX;
-    window.profile_pictures = std::sync::Weak::new();
+    window.profile_pictures = Default::default();
     window.own_pictures = std::sync::Weak::new();
     window.areas.server_admin.peek.made_for = None;
     window.areas.profile.editor.asked = (0, false);

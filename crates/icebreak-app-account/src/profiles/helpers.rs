@@ -121,54 +121,18 @@ impl ProfilesHelpers for Application {
     }
 
     fn ask_open_tabs(&mut self) -> Vec<Effect> {
-        let preview = self.state.preview;
-        let Some(view) = self
-            .state
-            .profile
-            .as_mut()
-            .filter(|view| view.large)
-            .map(Arc::make_mut)
-        else {
+        if self.state.preview {
             return vec![];
-        };
-        let mut effects = vec![];
-        let profile = &mut view.profile;
-        // Matrix IDs start with `@`; only Discord has these.
-        if preview || profile.id.starts_with('@') {
-            return effects;
         }
-        if view.activity_open && !profile.recent_asked && !view.loading {
-            profile.recent_asked = true;
-            effects.push(Effect::Backend(Command::People(
-                PeopleCommand::ProfileRecent {
-                    user: profile.id.clone(),
-                },
-            )));
-        }
-        if view.board_open && !profile.board_asked && names_games(&profile.widgets) {
-            profile.board_asked = true;
-            effects.push(Effect::Backend(Command::People(
-                PeopleCommand::ProfileBoard {
-                    user: profile.id.clone(),
-                    widgets: profile.widgets.clone(),
-                },
-            )));
-        }
-        if view.wishlist_open && matches!(profile.wishlist, Wishlist::Unasked | Wishlist::Failed) {
-            match &profile.wishlist_place {
-                Some(place) => {
-                    let id = place.id.clone();
-                    profile.wishlist = Wishlist::Loading;
-                    effects.push(Effect::Backend(Command::People(PeopleCommand::Wishlist {
-                        id,
-                    })));
-                }
-                // The profile on its way may yet say where it is.
-                None if view.loading => {}
-                None => profile.wishlist = Wishlist::Loaded(Vec::new()),
-            }
-        }
-        effects
+        // A DM's panel shows some of each tab, so it has them open at once.
+        let full = self.state.profile.as_mut().filter(|view| view.large);
+        let panel = self.state.panel_profile.as_mut();
+        [full, panel]
+            .into_iter()
+            .flatten()
+            .filter(|view| wants_more(view))
+            .flat_map(|view| ask_for_tabs(Arc::make_mut(view)))
+            .collect()
     }
 
     fn loading_profiles(&mut self, user: &str) -> impl Iterator<Item = &mut ProfileView> {
@@ -178,6 +142,65 @@ impl ProfilesHelpers for Application {
             .filter(move |view| view.profile.id == user && view.loading)
             .map(Arc::make_mut)
     }
+}
+
+/// Whether a tab that's open in `view` has yet to ask for what it shows.
+/// Matrix IDs start with `@`; only Discord has these.
+fn wants_more(view: &ProfileView) -> bool {
+    let profile = &view.profile;
+    !profile.id.starts_with('@')
+        && ((view.activity_open && !profile.recent_asked && !view.loading)
+            || (view.board_open && !profile.board_asked && names_games(&profile.widgets))
+            || (view.wishlist_open
+                && matches!(profile.wishlist, Wishlist::Unasked | Wishlist::Failed)
+                && asks_wishlist(view)))
+}
+
+/// A panel leaves a private wishlist, and one that failed, to the tab.
+fn asks_wishlist(view: &ProfileView) -> bool {
+    view.large
+        || (view.profile.wishlist == Wishlist::Unasked
+            && view
+                .profile
+                .wishlist_place
+                .as_ref()
+                .is_some_and(|place| !place.private))
+}
+
+/// What the open tabs of `view` ask Discord for, each once.
+fn ask_for_tabs(view: &mut ProfileView) -> Vec<Effect> {
+    let wishlist = view.wishlist_open && asks_wishlist(view);
+    let profile = &mut view.profile;
+    let mut asked = Vec::new();
+    if view.activity_open && !profile.recent_asked && !view.loading {
+        profile.recent_asked = true;
+        asked.push(PeopleCommand::ProfileRecent {
+            user: profile.id.clone(),
+        });
+    }
+    if view.board_open && !profile.board_asked && names_games(&profile.widgets) {
+        profile.board_asked = true;
+        asked.push(PeopleCommand::ProfileBoard {
+            user: profile.id.clone(),
+            widgets: profile.widgets.clone(),
+        });
+    }
+    if wishlist && matches!(profile.wishlist, Wishlist::Unasked | Wishlist::Failed) {
+        match &profile.wishlist_place {
+            Some(place) => {
+                let id = place.id.clone();
+                profile.wishlist = Wishlist::Loading;
+                asked.push(PeopleCommand::Wishlist { id });
+            }
+            // The profile on its way may yet say where it is.
+            None if view.loading => {}
+            None => profile.wishlist = Wishlist::Loaded(Vec::new()),
+        }
+    }
+    asked
+        .into_iter()
+        .map(|command| Effect::Backend(Command::People(command)))
+        .collect()
 }
 
 /// Whether a board has games or applications to name.
@@ -224,6 +247,11 @@ pub fn same_board(old: &Profile, new: &Profile) -> bool {
             .iter()
             .flat_map(|widget| &widget.games)
             .map(|game| game.id.clone())
+            .chain(
+                widgets
+                    .iter()
+                    .filter_map(|widget| widget.application.clone()),
+            )
             .collect()
     };
     old.board_asked

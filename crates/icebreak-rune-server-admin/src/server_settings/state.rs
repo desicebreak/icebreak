@@ -3,11 +3,12 @@
 //! and image loading for the open page.
 
 use icebreak_app_state::{
-    Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput, RoleInput,
-    ServerExtraInput, ServerSettings, SettingsAction, SettingsPage, SettingsText, SoundInput,
-    StickerInput,
+    Action, BanInput, EmojiInput, InviteInput, MemberInput, Ownership, OwnershipInput,
+    ProfileInput, RoleInput, ServerExtraInput, ServerSettings, SettingsAction, SettingsPage,
+    SettingsText, SoundInput, StickerInput, TagInput,
 };
-use icebreak_protocol::chat::ServerPicture;
+use icebreak_protocol::chat::{RoleMember, ServerPicture};
+use std::{collections::BTreeSet, path::PathBuf};
 
 pub use icebreak_rune_kit::ui::server_settings::Drop;
 pub use icebreak_rune_kit::ui::server_settings::ServerSettingsUi;
@@ -28,6 +29,9 @@ pub trait WindowServerSettingsState {
     /// The system's file dialog for a soundboard audio file; what's chosen
     /// comes back through the pump.
     fn pick_server_sound(&mut self);
+    /// Files dropped over the settings, which Emoji, Stickers and
+    /// Soundboard upload.
+    fn drop_on_server_settings(&mut self, paths: &[PathBuf]);
 }
 
 impl WindowServerSettingsState for Window {
@@ -60,6 +64,39 @@ impl WindowServerSettingsState for Window {
                         text,
                     }));
                 }
+                for (at, (typed, known)) in ui.traits.iter_mut().zip(&page.traits).enumerate() {
+                    if let Some(text) = typed.follow(&known.label) {
+                        actions.push(Action::Settings(SettingsAction::WriteServerSetting {
+                            field: SettingsText::Trait(at),
+                            text,
+                        }));
+                    }
+                }
+                if let Some(text) = ui.game_search.follow(&page.games.query) {
+                    actions.push(Action::Settings(SettingsAction::ServerProfile(
+                        ProfileInput::FindGames(text),
+                    )));
+                }
+            }
+            Some(SettingsPage::Tag(page)) => {
+                for (typed, held, input) in [
+                    (
+                        &mut ui.tag,
+                        &page.tag,
+                        TagInput::Name as fn(String) -> TagInput,
+                    ),
+                    (&mut ui.tag_primary, &page.primary, TagInput::Primary),
+                    (&mut ui.tag_secondary, &page.secondary, TagInput::Secondary),
+                ] {
+                    if let Some(text) = typed.follow(held) {
+                        actions.push(Action::Settings(SettingsAction::Tag(input(text))));
+                    }
+                }
+            }
+            Some(SettingsPage::BoostPerks(page)) => {
+                if let Some(text) = ui.vanity.follow(&page.vanity) {
+                    actions.push(Action::Settings(SettingsAction::WriteVanity(text)));
+                }
             }
             Some(SettingsPage::Bans(page)) => {
                 if let Some(text) = ui.ban_query.follow(&page.query) {
@@ -69,7 +106,8 @@ impl WindowServerSettingsState for Window {
                 }
             }
             Some(SettingsPage::Members(page)) => {
-                // Searched on Enter, once the typing settles.
+                // Emptied, it lists everyone at once; typed in, it searches
+                // on Enter or as the typing settles (`live.rs`).
                 if ui.member_search.edit.text.is_empty() && !page.text.is_empty() {
                     actions.push(Action::Settings(SettingsAction::Members(
                         MemberInput::Search(String::new()),
@@ -81,6 +119,16 @@ impl WindowServerSettingsState for Window {
                     actions.push(Action::Settings(SettingsAction::ServerExtra(
                         ServerExtraInput::WebhookName(text),
                     )));
+                }
+                match &page.editing {
+                    Some(draft) => {
+                        if let Some(text) = ui.webhook_rename.follow(&draft.name) {
+                            actions.push(Action::Settings(SettingsAction::ServerExtra(
+                                ServerExtraInput::WebhookRename(text),
+                            )));
+                        }
+                    }
+                    None => ui.webhook_rename = Typed::default(),
                 }
             }
             Some(SettingsPage::Template(page)) => {
@@ -211,7 +259,8 @@ impl WindowServerSettingsState for Window {
                     None => ui.role_add_search = Typed::default(),
                 }
             }
-            _ => {}
+            Some(page) => super::managing::follow(&mut ui.managing, page, &mut actions),
+            None => {}
         }
         let typed = core.ownership.as_ref().map(|ownership| match ownership {
             Ownership::Delete(ask) => ask.typed.clone(),
@@ -239,7 +288,12 @@ impl WindowServerSettingsState for Window {
         let Some(core) = self.client.state().server_settings.as_ref() else {
             return false;
         };
-        if self.server_settings_ui.open.take().is_some() {
+        // A member's menu is drawn over the page, so it closes first.
+        if self.areas.menus.menu.take().is_some()
+            || self.server_settings_ui.open.take().is_some()
+            || dialog_cancel(core).is_none() && self.server_settings_ui.filter.take().is_some()
+            || self.server_settings_ui.trait_emoji.take().is_some()
+        {
             return true;
         }
         let cancel = dialog_cancel(core);
@@ -258,40 +312,78 @@ impl WindowServerSettingsState for Window {
     fn pick_server_sound(&mut self) {
         self.ask(icebreak_rune_kit::dialogs::Ask::Sound);
     }
+
+    fn drop_on_server_settings(&mut self, paths: &[PathBuf]) {
+        self.server_settings_ui.dropping = false;
+        let core = self.client.state().server_settings.as_ref();
+        let Some(first) = paths.first().cloned() else {
+            return;
+        };
+        let action = match core.and_then(|core| core.page.as_ref()) {
+            Some(SettingsPage::Emoji(_)) => SettingsAction::Emoji(EmojiInput::Drop(paths.to_vec())),
+            Some(SettingsPage::Stickers(_)) => SettingsAction::Stickers(StickerInput::Drop(first)),
+            Some(SettingsPage::Soundboard(_)) => {
+                SettingsAction::Soundboard(SoundInput::Drop(first))
+            }
+            _ => return,
+        };
+        self.dispatch(Action::Settings(action));
+    }
+}
+
+/// The avatars of who uploaded things, once each.
+fn avatars<'a>(users: impl Iterator<Item = &'a Option<RoleMember>>) -> BTreeSet<String> {
+    users.flatten().map(|user| user.avatar.clone()).collect()
 }
 
 /// The pictures the open page shows.
 fn pictures(core: &ServerSettings) -> Vec<String> {
     let mut urls = Vec::new();
     match &core.page {
-        Some(SettingsPage::Profile(page)) => urls.extend(page.icon().0.map(str::to_owned)),
+        Some(SettingsPage::Profile(page)) => {
+            urls.extend(page.icon().0.map(str::to_owned));
+            urls.extend(page.games.covers().map(str::to_owned));
+        }
+        Some(SettingsPage::Engagement(page)) => urls.extend(page.widget_image.clone()),
+        Some(SettingsPage::Tag(page)) => {
+            urls.extend(page.original.packs.iter().cloned());
+            urls.extend(page.original.picture.clone());
+        }
         Some(SettingsPage::BoostPerks(page)) => {
             for kind in [ServerPicture::Banner, ServerPicture::Splash] {
                 urls.extend(page.picture(kind).0.map(str::to_owned));
             }
         }
         Some(SettingsPage::Members(page)) => {
-            urls.extend(page.on_page().iter().map(|m| m.person.avatar.clone()));
-        }
-        Some(SettingsPage::Bans(page)) => {
-            urls.extend(page.on_page().iter().map(|ban| ban.user.avatar.clone()));
+            urls.extend(page.around().iter().map(|m| m.person.avatar.clone()));
         }
         Some(SettingsPage::Invites(page)) => urls.extend(
             page.invites
                 .iter()
                 .filter_map(|invite| invite.inviter.as_ref().map(|i| i.avatar.clone())),
         ),
+        Some(SettingsPage::Integrations(page)) => {
+            for hook in page.webhooks.iter().flatten() {
+                urls.push(hook.avatar.clone());
+            }
+            for app in page.integrations.iter().flatten() {
+                urls.extend(app.icon.clone());
+            }
+        }
         Some(SettingsPage::AuditLog(page)) => {
             urls.extend(page.actors.iter().map(|(_, user)| user.avatar.clone()));
         }
         Some(SettingsPage::Emoji(page)) => {
             urls.extend(page.emojis.iter().map(|emoji| emoji.picture.clone()));
+            urls.extend(avatars(page.emojis.iter().map(|emoji| &emoji.user)));
         }
         Some(SettingsPage::Stickers(page)) => {
             urls.extend(page.stickers.iter().filter_map(|s| s.picture.clone()));
+            urls.extend(avatars(page.stickers.iter().map(|sticker| &sticker.user)));
         }
         Some(SettingsPage::Soundboard(page)) => {
             urls.extend(page.sounds.iter().filter_map(|s| s.emoji_picture.clone()));
+            urls.extend(avatars(page.sounds.iter().map(|sound| &sound.user)));
         }
         Some(SettingsPage::Roles(page)) => {
             for role in &page.original.roles {
@@ -328,18 +420,21 @@ fn dialog_cancel(core: &ServerSettings) -> Option<Action> {
         SettingsPage::Invites(page) if page.security.is_some() => Some(Action::Settings(
             SettingsAction::Invites(InviteInput::CloseSecurity),
         )),
-        SettingsPage::Integrations(page) if page.confirm.is_some() => Some(Action::Settings(
-            SettingsAction::ServerExtra(ServerExtraInput::Cancel),
+        SettingsPage::Members(page) if page.dialog.is_some() => Some(Action::Settings(
+            SettingsAction::Members(MemberInput::Cancel),
         )),
+        SettingsPage::Integrations(page) if page.confirm.is_some() || page.removing => Some(
+            Action::Settings(SettingsAction::ServerExtra(ServerExtraInput::Cancel)),
+        ),
         SettingsPage::Template(page) if page.confirm => Some(Action::Settings(
             SettingsAction::ServerExtra(ServerExtraInput::Cancel),
         )),
-        SettingsPage::Emoji(page) if page.upload.is_some() => {
+        SettingsPage::Emoji(page) if page.upload.is_some() || page.confirm.is_some() => {
             Some(Action::Settings(SettingsAction::Emoji(EmojiInput::Cancel)))
         }
-        SettingsPage::Stickers(page) if page.draft.is_some() => Some(Action::Settings(
-            SettingsAction::Stickers(StickerInput::Cancel),
-        )),
+        SettingsPage::Stickers(page) if page.draft.is_some() || page.confirm.is_some() => Some(
+            Action::Settings(SettingsAction::Stickers(StickerInput::Cancel)),
+        ),
         SettingsPage::Soundboard(page) if page.confirm.is_some() || page.draft.is_some() => Some(
             Action::Settings(SettingsAction::Soundboard(SoundInput::Cancel)),
         ),
@@ -349,6 +444,6 @@ fn dialog_cancel(core: &ServerSettings) -> Option<Action> {
         SettingsPage::Roles(page) if page.adding.is_some() => Some(Action::Settings(
             SettingsAction::Roles(RoleInput::CloseAdding),
         )),
-        _ => None,
+        page => super::managing::cancel(page),
     }
 }

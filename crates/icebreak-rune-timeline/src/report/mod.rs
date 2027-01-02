@@ -1,5 +1,5 @@
-//! The dialog that reports a message: one page of Discord's menu at a time,
-//! with the buttons that walk it. `elements` draws what a page holds.
+//! The dialog that reports a message or a server: one page of Discord's menu
+//! at a time, with the buttons that walk it. `elements` draws what a page holds.
 
 mod elements;
 
@@ -97,12 +97,12 @@ pub fn view(w: &Window, dialog: &ReportDialog) -> El {
     };
     let (title, body, buttons) = match &dialog.stage {
         ReportStage::Loading => (
-            tr("Report Message").to_owned(),
+            called(dialog).to_owned(),
             vec![modal::words(w, tr("Loading…"))],
             vec![cancel()],
         ),
         ReportStage::Failed(reason) => (
-            tr("Report Message").to_owned(),
+            called(dialog).to_owned(),
             vec![failure(w, reason)],
             vec![cancel(), retry(w)],
         ),
@@ -130,6 +130,15 @@ pub fn view(w: &Window, dialog: &ReportDialog) -> El {
             .fill(rgb(0x000000).alpha(0.55))
             .child(icebreak_rune_kit::motion::dialog(card)),
     )
+}
+
+/// The dialog's title until the menu gives its own.
+fn called(dialog: &ReportDialog) -> &'static str {
+    if dialog.about_server() {
+        tr("Report Server")
+    } else {
+        tr("Report Message")
+    }
 }
 
 fn failure(w: &Window, reason: &str) -> El {
@@ -160,7 +169,7 @@ fn walking(w: &Window, dialog: &ReportDialog, flow: &ReportFlow) -> (String, Vec
     let title = match page {
         Some(page) if !page.header.is_empty() => page.header.clone(),
         _ if sent => tr("Report sent").to_owned(),
-        _ => tr("Report Message").to_owned(),
+        _ => called(dialog).to_owned(),
     };
     let mut body = Vec::new();
     if let ReportSending::Failed(reason) = &flow.sending {

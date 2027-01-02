@@ -44,7 +44,12 @@ fn the_input_menu_opens_lists_devices_and_closes_on_escape() {
     assert!(runtime.find("call/popup").is_some(), "the menu opens");
     assert!(runtime.find("call/input-level").is_some());
     press(&mut runtime, "call/device-list");
-    assert!(runtime.state.areas.calls.listing);
+    assert!(runtime.find("call/device-side").is_some());
+    escape(&mut runtime);
+    assert!(
+        runtime.find("call/popup").is_some(),
+        "the choices close first"
+    );
     escape(&mut runtime);
     assert!(runtime.find("call/popup").is_none(), "Escape closes it");
     press(&mut runtime, "account/headphones-options");

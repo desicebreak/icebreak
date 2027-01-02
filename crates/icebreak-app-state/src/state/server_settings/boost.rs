@@ -14,7 +14,13 @@ pub struct BoostPage {
     pub banner: PictureEdit,
     pub splash: PictureEdit,
     pub progress_bar: bool,
+    /// The custom invite link's code, as typed; empty for none.
+    pub vanity: String,
 }
+
+/// The boost level that unlocks a custom invite link.
+pub const VANITY_LEVEL: u8 = 3;
+const VANITY_LENGTH: std::ops::RangeInclusive<usize> = 2..=25;
 
 impl BoostPage {
     pub fn new(original: GuildSettings) -> Self {
@@ -22,6 +28,7 @@ impl BoostPage {
             banner: PictureEdit::Keep,
             splash: PictureEdit::Keep,
             progress_bar: original.progress_bar,
+            vanity: original.vanity.clone().unwrap_or_default(),
             original,
         }
     }
@@ -32,10 +39,41 @@ impl BoostPage {
         let settings = &self.original;
         match kind {
             ServerPicture::Icon | ServerPicture::RoleIcon => true,
-            ServerPicture::Emoji | ServerPicture::Sticker => false,
+            ServerPicture::Emoji | ServerPicture::Sticker | ServerPicture::Webhook => false,
             ServerPicture::Splash => settings.premium_tier >= 1 || settings.has("INVITE_SPLASH"),
             ServerPicture::Banner => settings.premium_tier >= 2 || settings.has("BANNER"),
         }
+    }
+
+    /// Whether the server may have a custom invite link (`VANITY_URL`).
+    pub fn vanity_unlocked(&self) -> bool {
+        self.original.premium_tier >= VANITY_LEVEL || self.original.has("VANITY_URL")
+    }
+
+    /// Writes the link's code, without the address before it, as pasting
+    /// the whole link would bring. A server that lost its level may only
+    /// clear its link.
+    pub fn write_vanity(&mut self, text: &str) {
+        let text = text.trim();
+        let code = text.rsplit('/').next().unwrap_or(text);
+        if self.vanity_unlocked() || code.is_empty() {
+            self.vanity = code.chars().take(*VANITY_LENGTH.end()).collect();
+        }
+    }
+
+    /// Why the draft can't be saved as it is.
+    pub fn problem(&self) -> Option<String> {
+        let code = &self.vanity;
+        let fits = VANITY_LENGTH.contains(&code.len())
+            && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        (!code.is_empty() && !fits && self.vanity_changed()).then(|| {
+            icebreak_text::i18n::tr("A custom link is 2 to 25 letters, numbers or hyphens.")
+                .to_owned()
+        })
+    }
+
+    fn vanity_changed(&self) -> bool {
+        self.vanity != self.original.vanity.as_deref().unwrap_or_default()
     }
 
     /// Whether it may be animated: a banner at level 3
@@ -48,7 +86,8 @@ impl BoostPage {
             | ServerPicture::Splash
             | ServerPicture::RoleIcon
             | ServerPicture::Emoji
-            | ServerPicture::Sticker => false,
+            | ServerPicture::Sticker
+            | ServerPicture::Webhook => false,
         }
     }
 
@@ -59,7 +98,8 @@ impl BoostPage {
             ServerPicture::Icon
             | ServerPicture::RoleIcon
             | ServerPicture::Emoji
-            | ServerPicture::Sticker => None,
+            | ServerPicture::Sticker
+            | ServerPicture::Webhook => None,
         }
     }
 
@@ -72,7 +112,8 @@ impl BoostPage {
             ServerPicture::Icon
             | ServerPicture::RoleIcon
             | ServerPicture::Emoji
-            | ServerPicture::Sticker => return (None, None),
+            | ServerPicture::Sticker
+            | ServerPicture::Webhook => return (None, None),
         };
         match edit {
             PictureEdit::Keep => (kept, None),
@@ -85,6 +126,9 @@ impl BoostPage {
     pub fn follow(&mut self, settings: GuildSettings) {
         if self.progress_bar == self.original.progress_bar {
             self.progress_bar = settings.progress_bar;
+        }
+        if !self.vanity_changed() {
+            self.vanity = settings.vanity.clone().unwrap_or_default();
         }
         self.original = settings;
     }
@@ -100,7 +144,7 @@ impl BoostPage {
         let splash = picture(&self.splash, &self.original.splash);
         let progress_bar =
             (self.progress_bar != self.original.progress_bar).then_some(self.progress_bar);
-        (banner.is_some() || splash.is_some() || progress_bar.is_some()).then_some(
+        let rest = (banner.is_some() || splash.is_some() || progress_bar.is_some()).then_some(
             ServerSettingsChange::Guild {
                 system_channel: None,
                 system_flags: None,
@@ -112,7 +156,16 @@ impl BoostPage {
                 progress_bar,
                 verification_level: None,
                 explicit_content_filter: None,
+                features: None,
+                widget: None,
             },
-        )
+        );
+        if !self.vanity_changed() {
+            return rest;
+        }
+        Some(ServerSettingsChange::Vanity {
+            code: (!self.vanity.is_empty()).then(|| self.vanity.clone()),
+            rest: rest.map(Box::new),
+        })
     }
 }

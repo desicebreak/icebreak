@@ -279,6 +279,11 @@ fn theme_card(w: &Window) -> El {
             ),
         ));
     }
+    rows.push(flag_switch(
+        w,
+        "settings/protect-contrast",
+        Key::ProtectContrast,
+    ));
     form::card_with(w, Card::Theme, Some(actions), rows)
 }
 

@@ -74,7 +74,10 @@ mod change_notifications;
 mod change_status_settings;
 mod delete_channel;
 mod download;
+mod game_search;
+mod integrations;
 mod member_presence;
+mod members_page;
 mod newest;
 mod own_profile;
 mod reporting;
@@ -82,6 +85,9 @@ mod save_roles;
 mod saved_messages;
 mod send;
 mod send_sound;
+mod server_games;
+mod server_managing;
+mod server_tag;
 mod signing;
 mod start;
 mod steady;
@@ -158,6 +164,8 @@ pub enum Affinities {
     UsersDetailed,
     /// `GET /users/@me/affinities/guilds`: `{ guild_id, affinity }` each.
     Servers,
+    /// `GET /users/@me/affinities/channels`: `{ channel_id, affinity }` each.
+    Channels,
 }
 
 impl Affinities {
@@ -166,6 +174,7 @@ impl Affinities {
             Affinities::Users => "/users/@me/affinities/users",
             Affinities::UsersDetailed => "/users/@me/affinities/v2/users",
             Affinities::Servers => "/users/@me/affinities/guilds",
+            Affinities::Channels => "/users/@me/affinities/channels",
         }
     }
 }

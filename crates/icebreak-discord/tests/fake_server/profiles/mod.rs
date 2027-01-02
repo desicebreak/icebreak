@@ -3,6 +3,7 @@
 use super::*;
 
 mod edits_the_server_profile;
+mod game_card;
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]

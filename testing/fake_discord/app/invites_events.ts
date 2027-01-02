@@ -65,6 +65,9 @@ export function scheduledEvent() {
   };
 }
 
+/** The scheduled events made with POST /guilds/{id}/scheduled-events. */
+export const madeEvents: Record<string, unknown>[] = [];
+
 /** Alice's subscription to the event, for the whole series. */
 export function eventSubscription(response = 1) {
   return { guild_scheduled_event_id: SCHEDULED_EVENT, guild_scheduled_event_exception_id: null, user_id: ALICE, response };

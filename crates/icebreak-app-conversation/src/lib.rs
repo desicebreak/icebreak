@@ -50,7 +50,9 @@ pub mod traits {
     pub use super::browse::BrowseActions;
     pub use super::calls::CallsActions;
     pub use super::commands::{CommandsActions, CommandsQueries};
-    pub use super::compose::{ComposeActions, ComposeQueries, ComposeSendActions};
+    pub use super::compose::{
+        ComposeActions, ComposeQueries, ComposeSendActions, ComposeStagedActions,
+    };
     pub use super::emoji::{EmojiActions, EmojiQueries};
     pub use super::ephemeral::EphemeralActions;
     pub use super::forum::{ForumActions, ForumQueries};

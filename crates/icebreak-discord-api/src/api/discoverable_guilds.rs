@@ -458,7 +458,8 @@ impl Api {
 
     /// Discord's affinity scores for this account (docs.discord.food,
     /// resources/user, Get User Affinities, Get User Affinities v2, Get Guild
-    /// Affinities): `path` is one of the three, each a GET with no query.
+    /// Affinities, List Channel Affinities): `path` is one of the four, each a
+    /// GET with no query.
     pub(crate) async fn affinities(&self, path: &str) -> Result<Value> {
         self.json(self.request(Method::GET, path)).await
     }

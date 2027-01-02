@@ -74,10 +74,12 @@ export async function moderationRoutes(req: Request, path: string, origin: strin
     const before = query.get("before");
     const user = query.get("user_id");
     const action = query.get("action_type");
+    const target = query.get("target_id");
     const found = auditEntries
       .filter((entry) => before === null || BigInt(entry.id) < BigInt(before))
       .filter((entry) => user === null || entry.user_id === user)
       .filter((entry) => action === null || entry.action_type === Number(action))
+      .filter((entry) => target === null || entry.target_id === target)
       .reverse()
       .slice(0, limit);
     const named = new Set(found.flatMap((entry) => [entry.user_id, entry.target_id]));

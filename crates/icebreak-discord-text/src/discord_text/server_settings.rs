@@ -5,7 +5,7 @@
 
 use icebreak_discord_api::mfa;
 use icebreak_discord_proto::server_settings::{
-    Ban as DiscordBan, GuildSettings as DiscordSettings, ServerProfile as DiscordProfile,
+    Ban as DiscordBan, GuildSettings as DiscordSettings,
 };
 use serde_json::{Map, Value};
 
@@ -16,13 +16,18 @@ use super::{
 };
 use icebreak_protocol::chat::{
     Ban, BansAction, GuildSettings, MfaMethod, RoleMember, ServerIntegration, ServerPicture,
-    ServerProfile, ServerSettingsChange, ServerSettingsExtraAction, ServerSettingsExtraOutcome,
-    ServerSettingsPage, ServerTemplate, ServerWebhook, SettingsSection,
+    ServerSettingsChange, ServerSettingsExtraAction, ServerSettingsExtraOutcome,
+    ServerSettingsPage, ServerTemplate, ServerWebhook, ServerWidget, SettingsSection,
 };
 
 mod bodies;
+pub(super) mod games;
+mod manage;
+mod managing;
+mod tag;
 
-use bodies::{extra, guild_body, integrations, profile_body, template};
+use bodies::{extra, integrations, profile_body, save_guild, template, widget_invites};
+use games::{open_profile, server_profile};
 
 /// A server icon as Discord's client crops it, and its preview at the
 /// size Server Profile shows it.
@@ -118,12 +123,17 @@ pub(super) fn command(
                 return None;
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
+            if section == SettingsSection::Profile {
+                tokio::spawn(async move { open_profile(&discord, &guild, server, &events).await });
+                return None;
+            }
             tokio::spawn(async move {
                 let result = match section {
                     SettingsSection::Profile => discord
                         .guild_profile(&guild)
                         .await
                         .map(|profile| ServerSettingsPage::Profile(server_profile(profile))),
+                    SettingsSection::Tag => tag::page(&discord, &guild).await,
                     SettingsSection::Engagement
                     | SettingsSection::BoostPerks
                     | SettingsSection::Safety => discord
@@ -140,9 +150,18 @@ pub(super) fn command(
                         .map(|log| ServerSettingsPage::AuditLog(super::audit_log::parse(&log))),
                     SettingsSection::Members => {
                         let query = Default::default();
-                        super::people::members(&discord, &guild, &server, &query, &events)
-                            .await
-                            .map(|(members, total)| ServerSettingsPage::Members { members, total })
+                        // Without the settings, the page only leaves out
+                        // the switch they hold.
+                        let (found, settings) = tokio::join!(
+                            super::people::members(&discord, &guild, &server, &query, &events),
+                            discord.guild_settings(&guild)
+                        );
+                        found
+                            .map(|(members, total)| ServerSettingsPage::Members {
+                                members,
+                                total,
+                                settings: settings.ok().map(guild_settings).map(Box::new),
+                            })
                             .map_err(anyhow::Error::msg)
                     }
                     SettingsSection::Emoji => {
@@ -204,6 +223,9 @@ pub(super) fn command(
                     SettingsSection::Integrations => {
                         integrations(&discord, &guild, true, true).await
                     }
+                    SettingsSection::Access => managing::access(&discord, &guild).await,
+                    SettingsSection::AutoMod => managing::automod(&discord, &guild).await,
+                    SettingsSection::Community => managing::community(&discord, &guild).await,
                     SettingsSection::Template => {
                         discord.guild_templates(&guild).await.map(|list| {
                             ServerSettingsPage::Template(list.into_iter().next().map(template))
@@ -217,11 +239,15 @@ pub(super) fn command(
                     );
                     format!("Discord didn't send the server's settings: {error}")
                 });
+                let invites = section == SettingsSection::Engagement && shows_widget(&result);
                 let _ = events.send(Event::Server(ServerEvent::ServerSettingsLoaded {
-                    server,
+                    server: server.clone(),
                     section,
                     result,
                 }));
+                if invites {
+                    widget_invites(&discord, &guild, server, &events).await;
+                }
             });
         }
         Command::Server(ServerCommand::ServerPicture { kind, path }) => {
@@ -239,6 +265,9 @@ pub(super) fn command(
                     ),
                     ServerPicture::RoleIcon => {
                         read_shaped(&path, ROLE_ICON, ROLE_ICON_PREVIEW, "a role icon")
+                    }
+                    ServerPicture::Webhook => {
+                        read_shaped(&path, ICON, ICON_PREVIEW, "a webhook's picture")
                     }
                     ServerPicture::Emoji => super::expressions::read_emoji(&path),
                     ServerPicture::Sticker => super::expressions::read_sticker(&path),
@@ -261,6 +290,13 @@ pub(super) fn command(
             };
             let (discord, guild) = (discord.clone(), guild.to_owned());
             tokio::spawn(async move {
+                let widget = matches!(
+                    *change,
+                    ServerSettingsChange::Guild {
+                        widget: Some(_),
+                        ..
+                    }
+                );
                 let result = match *change {
                     ServerSettingsChange::Profile { .. } => {
                         let body = profile_body(&change);
@@ -270,21 +306,33 @@ pub(super) fn command(
                             .await
                             .map(|profile| ServerSettingsPage::Profile(server_profile(profile)))
                     }
-                    ServerSettingsChange::Guild { .. } => {
-                        let body = guild_body(&change);
-                        drop(change);
-                        discord
-                            .stepping_up(|| discord.save_guild_settings(&guild, &body))
+                    ServerSettingsChange::Guild { .. } | ServerSettingsChange::Safety { .. } => {
+                        save_guild(&discord, &guild, *change)
                             .await
                             .map(|settings| ServerSettingsPage::Guild(guild_settings(settings)))
                     }
                     ServerSettingsChange::Roles { positions, role } => {
                         super::roles::save(&discord, &guild, positions, role).await
                     }
+                    ServerSettingsChange::Tag(change) => tag::save(&discord, &guild, &change).await,
+                    ServerSettingsChange::Vanity { code, rest } => {
+                        tag::save_vanity(&discord, &guild, code.as_deref(), rest.as_deref()).await
+                    }
                     ServerSettingsChange::MfaLevel(level) => discord
                         .stepping_up(|| discord.set_mfa_level(&guild, level))
                         .await
                         .map(|settings| ServerSettingsPage::Guild(guild_settings(settings))),
+                    ServerSettingsChange::Access(change) => {
+                        managing::save_access(&discord, &guild, change).await
+                    }
+                    ServerSettingsChange::AutoMod(rule) => {
+                        managing::save_rule(&discord, &guild, &rule)
+                            .await
+                            .map(|rule| ServerSettingsPage::AutoModRule(Box::new(rule)))
+                    }
+                    ServerSettingsChange::Community(change) => {
+                        managing::save_community(&discord, &guild, change).await
+                    }
                 };
                 let result = result.map_err(|error| {
                     tracing::warn!(
@@ -293,10 +341,14 @@ pub(super) fn command(
                     );
                     format!("Couldn't save the changes: {error}")
                 });
+                let invites = widget && shows_widget(&result);
                 let _ = events.send(Event::Server(ServerEvent::ServerSettingsSaved {
-                    server,
+                    server: server.clone(),
                     result,
                 }));
+                if invites {
+                    widget_invites(&discord, &guild, server, &events).await;
+                }
             });
         }
         Command::Server(ServerCommand::Bans { server, action }) => {
@@ -307,6 +359,11 @@ pub(super) fn command(
                         server,
                         user,
                         result: Err(why),
+                    }),
+                    BansAction::Trace(user) => Event::Server(ServerEvent::BanTraced {
+                        server,
+                        user,
+                        found: None,
                     }),
                     BansAction::More(_) | BansAction::Search(_) => {
                         Event::Server(ServerEvent::BansLoaded {
@@ -397,6 +454,15 @@ async fn bans(
             }));
             return;
         }
+        BansAction::Trace(user) => {
+            let found = super::audit_log::ban(discord, guild, &user).await;
+            let _ = events.send(Event::Server(ServerEvent::BanTraced {
+                server,
+                user,
+                found,
+            }));
+            return;
+        }
         BansAction::More(after) => (false, discord.bans(guild, Some(&after)).await),
         BansAction::Search(query) => (true, discord.search_bans(guild, &query).await),
     };
@@ -454,12 +520,10 @@ pub(super) fn method(method: mfa::Method) -> MfaMethod {
     }
 }
 
-fn server_profile(profile: DiscordProfile) -> ServerProfile {
-    ServerProfile {
-        name: profile.name,
-        description: profile.description,
-        icon: profile.icon,
-    }
+/// Whether a page has a widget that's on, and no vanity invite to put by it.
+fn shows_widget(page: &Result<ServerSettingsPage, String>) -> bool {
+    matches!(page, Ok(ServerSettingsPage::Guild(settings))
+        if settings.vanity.is_none() && settings.widget.as_ref().is_some_and(|w| w.enabled))
 }
 
 /// A server's settings as Icebreak shows them.
@@ -478,9 +542,17 @@ pub(super) fn guild_settings(settings: DiscordSettings) -> GuildSettings {
         verification_level: settings.verification_level,
         explicit_content_filter: settings.explicit_content_filter,
         mfa_level: settings.mfa_level,
+        alerts_channel: settings.alerts_channel,
         invites_paused_until: settings.invites_paused_until,
         dms_paused_until: settings.dms_paused_until,
         extra_emoji_slots: settings.extra_emoji_slots,
+        widget: settings
+            .widget
+            .map(|(enabled, channel)| ServerWidget { enabled, channel }),
+        widget_address: settings.widget_address,
+        extra_sticker_slots: settings.extra_sticker_slots,
+        extra_sound_slots: settings.extra_sound_slots,
+        vanity: settings.vanity,
     }
 }
 

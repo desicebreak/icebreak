@@ -6,7 +6,10 @@ use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
-use super::super::over;
+use super::super::{
+    chips::{across, grid},
+    over,
+};
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
     look::{Look, type_},
@@ -14,7 +17,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub fn tab(w: &Window, page: &RolesPage, draft: &RoleDraft, editable: bool) -> El {
+pub fn tab(w: &Window, page: &RolesPage, draft: &RoleDraft, editable: bool, room: f32) -> El {
     let look = &w.look;
     let can_assign = editable && page.role(&draft.id).is_some_and(|r| r.managed.is_none());
     let mut header =
@@ -61,9 +64,11 @@ pub fn tab(w: &Window, page: &RolesPage, draft: &RoleDraft, editable: bool) -> E
             if shown.is_empty() {
                 body = body.child(form::note(look, tr("No members were found.")));
             } else {
-                for member in shown {
-                    body = body.child(member_row(w, look, member, can_assign));
-                }
+                let cards = shown
+                    .into_iter()
+                    .map(|member| member_row(w, look, member, can_assign))
+                    .collect();
+                body = body.child(grid(cards, across(room, 280.0, 8.0), 8.0));
             }
         }
     }

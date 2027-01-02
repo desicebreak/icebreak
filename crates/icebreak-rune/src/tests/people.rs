@@ -454,6 +454,7 @@ fn expanding_a_long_activity_feed_leaves_members_reachable() {
             at_ms: 0,
             hours: None,
             tracks: None,
+            streak: None,
         })
         .collect();
     rt.invalidate();
@@ -503,6 +504,7 @@ fn a_server_on_its_way_names_what_its_member_list_draws() {
         at_ms: 0,
         hours: None,
         tracks: None,
+        streak: None,
     }]
     .into();
     let mut opening = Opening::new(room.clone(), false, None);

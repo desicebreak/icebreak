@@ -40,6 +40,7 @@ pub(crate) trait WindowKeybindsHeard {
 impl WindowKeybindsHeard for Window {
     fn key_down(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         let repeat = tx.key_repeat();
+        self.areas.messages.typed |= matches!(event.key, rune::Key::Text(_));
         #[cfg(feature = "plugins")]
         if self.keybinds.recording.is_none()
             && let Some(code) = tx.physical_key()

@@ -38,6 +38,9 @@
 // crowd's posters, as a busy server's people are: name styles, decorations,
 // nameplates, server tags, mixed statuses with custom statuses and games,
 // every eighth in Mods (with a role icon), and banners on their profiles.
+// `--full-profiles` gives Bob a profile with everything a profile can have (his
+// two colours, a board, a wishlist, connections, recent activity) and makes
+// Dave's private.
 // POST /_control/crowd-start makes someone new post in the last of them, or
 // in #general, 50 times a second, and /_control/crowd-stop stops them.
 // POST /_control/burst?count=N posts N messages, 150 every 10 ms, for
@@ -308,6 +311,19 @@
 // the next join ask for an hCaptcha, as the QR ticket's does, and POST
 // /_control/invite-form makes it answer that the server has a form to fill
 // in first.
+// Managing a server: Server Settings' AutoMod, Access, Community and Server
+// Template on "Server", each with Manage Server. GET and POST
+// /guilds/{id}/auto-moderation/rules list and make its AutoMod rules, one of
+// mentions and one of words to begin with, and PATCH and DELETE change and
+// delete one; a rule past Discord's documented limits is refused. PATCH
+// /guilds/{id}/member-verification sets the rules form, its `enabled` turning
+// MEMBER_VERIFICATION_GATE_ENABLED on or off. PATCH /guilds/{id}/profile takes
+// `visibility`, and PATCH /guilds/{id} the features COMMUNITY and
+// DISCOVERABLE (with Administrator), `owner_configured_content_level`, and
+// Community's channels and `preferred_locale`; "1" as `rules_channel_id` makes
+// #rules, and as `public_updates_channel_id` #moderator-only. GET /guilds/{id}/discovery-requirements says "Server" is too small.
+// /guilds/{id}/templates makes, syncs (PUT) and deletes its one template, which
+// POST /_control/template-dirty puts behind the server.
 // GET /guilds/{id}/onboarding returns a server's onboarding prompts and
 // POST/PUT /guilds/{id}/onboarding-responses records Alice's answers and
 // dispatches GUILD_MEMBER_UPDATE with COMPLETED_ONBOARDING; GET
@@ -541,12 +557,14 @@ import "./fake_discord/api/index.ts";
 import "./fake_discord/api/server_settings.ts";
 import "./fake_discord/api/server_expressions.ts";
 import "./fake_discord/api/soundboard_profiles.ts";
+import "./fake_discord/api/profile_tabs.ts";
 import "./fake_discord/api/messages.ts";
 import "./fake_discord/api/threads_and_reads.ts";
 import "./fake_discord/api/account.ts";
 import "./fake_discord/api/channels.ts";
 import "./fake_discord/api/moderation.ts";
 import "./fake_discord/api/calls_invites.ts";
+import "./fake_discord/api/server_people.ts";
 import "./fake_discord/api/events_commands.ts";
 import "./fake_discord/http/pictures.ts";
 import "./fake_discord/http/control_account.ts";

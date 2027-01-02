@@ -60,13 +60,17 @@ fn server_settings_open_only_with_a_page_she_may_change() {
         app.settings_sections("discord:10"),
         [
             SettingsSection::Profile,
+            SettingsSection::Tag,
             SettingsSection::Engagement,
             SettingsSection::BoostPerks,
             SettingsSection::Members,
             SettingsSection::Roles,
             SettingsSection::Invites,
+            SettingsSection::Access,
             SettingsSection::Integrations,
             SettingsSection::Safety,
+            SettingsSection::AutoMod,
+            SettingsSection::Community,
             SettingsSection::Template
         ]
     );
@@ -130,6 +134,7 @@ fn server_profile_saves_what_changed_and_waits_for_reset_or_save_to_leave() {
         name,
         description,
         icon,
+        ..
     } = saved(app.dispatch(Action::Settings(SettingsAction::SaveServerSettings)))
     else {
         panic!("Server Profile's change");

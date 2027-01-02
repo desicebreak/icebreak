@@ -2,9 +2,23 @@
 use super::*;
 use icebreak_app_state::{OverlayAction, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
-use icebreak_rune_people::members::tag_chip;
+use icebreak_rune_people::members::{activity_line, animated, nameplate, tag_chip};
 use icebreak_text::i18n::tr;
 use icebreak_text::i18n::trn;
+
+/// How far down the DM list still counts as at its top: six rows.
+const NEAR_TOP: f32 = 264.0;
+
+/// Another conversation is the list's first: a list scrolled down by a few
+/// rows goes up to show it.
+pub fn came_first(tx: &mut rune::Tx) {
+    const LIST: &str = "sidebar/list";
+    tx.read_scroll_offset(LIST, |_: &mut Window, at, tx| {
+        if at.is_some_and(|at| (0.5..NEAR_TOP).contains(&at.offset[1])) {
+            tx.scroll_to_y(LIST, 0.0);
+        }
+    });
+}
 
 pub(super) fn navigation(w: &Window) -> El {
     let state = w.client.state();
@@ -133,25 +147,76 @@ fn tagged(w: &Window, room: &ChatRoom, name: El) -> El {
         .child(tag_chip(w, tag).key("row/tag"))
 }
 
-pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: bool) -> El {
+/// Whether a conversation's row shows its person's colours and nameplate:
+/// under the pointer and while it's open, as in Discord's list. The rest of
+/// the list is one grey.
+pub(super) fn lit(w: &Window, room: &ChatRoom, open: bool) -> bool {
+    room.direct && (open || w.areas.server_admin.peek.row.as_deref() == Some(&room.id))
+}
+
+/// The nameplate's pictures, asked for as the pointer comes over `room`.
+pub(crate) fn pointed(w: &mut Window, room: &str) {
+    if !w.prefs.nameplates() {
+        return;
+    }
+    let rooms = &w.client.state().rooms;
+    let Some(plate) = rooms
+        .iter()
+        .find(|listed| listed.direct && listed.id == room)
+        .and_then(|room| room.nameplate.clone())
+    else {
+        return;
+    };
+    let moving = w
+        .prefs
+        .flag("moving_cosmetics", true)
+        .then(|| animated(&plate.picture))
+        .flatten();
+    let urls = w.missing(std::iter::once(&*plate.picture).chain(moving.as_deref()));
+    w.load(urls);
+}
+
+/// `item`, `height` tall, over its person's nameplate while it's lit.
+pub(super) fn plated(w: &Window, room: &ChatRoom, item: El, height: f32, open: bool) -> El {
+    let Some(plate) = room
+        .nameplate
+        .as_ref()
+        .filter(|_| lit(w, room, open) && w.prefs.nameplates())
+    else {
+        return item;
+    };
+    let ground = if open { w.look.active } else { w.look.sidebar };
+    let moving = w.prefs.flag("moving_cosmetics", true);
+    nameplate(w, plate, item, height, ground, moving)
+}
+
+pub(super) fn caption(
+    w: &Window,
+    room: &ChatRoom,
+    ink: rune::Color,
+    unread: bool,
+    lit: bool,
+) -> El {
     let look = &w.look;
     let size = if room.direct { 15. } else { 16. };
     let style = room
         .style
-        .as_ref()
+        .as_deref()
         .filter(|_| room.direct && w.prefs.name_styles());
-    let font = style.map_or(11, |style| style.font);
+    let under = if lit { look.secondary } else { look.muted };
     let type_style = rune::TextStyle::new(size, if unread { 600. } else { 500. });
-    let name = icebreak_rune_kit::fonts::name_text(font, &room.name, type_style)
-        .color(ink)
-        .truncate();
+    let name = icebreak_rune_kit::person_name::view(
+        look,
+        &room.name,
+        style,
+        type_style,
+        ink,
+        lit.then_some(look.sidebar),
+    )
+    .truncate();
     if !room.direct {
         return name.grow(1.);
     }
-    let name = match style {
-        Some(style) => look.styled(name, style.colors(), look.sidebar),
-        None => name,
-    };
     let name = tagged(w, room, name);
     let status = if room.person.is_none()
         && room
@@ -161,14 +226,14 @@ pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: boo
         Some(
             text(trn("{n} member", "{n} members", room.members as usize))
                 .font(type_::SMALL)
-                .color(look.secondary)
+                .color(under)
                 .truncate(),
         )
     } else {
         room.activity
             .as_deref()
             .filter(|s| !s.trim().is_empty())
-            .map(|s| icebreak_rune_kit::status_text::view(w, s, look.secondary))
+            .map(|s| activity_line(w, &room.activities, s, under))
     };
     let Some(status) = status else {
         return name.grow(1.);

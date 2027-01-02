@@ -66,7 +66,8 @@ fn integrations_renders_webhooks_and_bots_and_confirm_delete() {
             kind: 1,
             channel_id: Some("c1".into()),
             name: "Deploy Hook".into(),
-            token: None,
+            token: Some("tok".into()),
+            ..Default::default()
         }]),
         integrations: Some(vec![ServerIntegration {
             id: "i1".into(),
@@ -74,6 +75,7 @@ fn integrations_renders_webhooks_and_bots_and_confirm_delete() {
             kind: "discord".into(),
             enabled: true,
             account_name: Some("org".into()),
+            ..Default::default()
         }]),
         ..Default::default()
     };

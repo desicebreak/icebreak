@@ -88,6 +88,7 @@ impl Discord {
             names,
             profiles: Arc::default(),
             tag_servers: Arc::default(),
+            game_search: Arc::default(),
             feed_place: Arc::default(),
             notes,
             effects: Arc::default(),

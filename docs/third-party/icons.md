@@ -64,7 +64,7 @@ glyphs such as check, x and chevrons.
   level), trophy, tv and verified; calendar-filled (a solid
   calendar, after the one beside Discord's Events row), mark-read (a
   message-circle with a check cut into its corner, the unread banner's mark
-  as read) and notice-notch (the point at the "NEW" tag's left end); gem, a hexagonal gem
+  as read), mark-unread (the same with an arrow turning back) and notice-notch (the point at the "NEW" tag's left end); gem, a hexagonal gem
   drawn as an outline round a solid core, which marks a member boosting
   their Discord server; platform-desktop, platform-web, platform-mobile, platform-console and platform-vr,
   the platform marks Vencord's PlatformIndicators draws, its paths exactly (GPL-3.0-or-later, by kemo, TheSun,

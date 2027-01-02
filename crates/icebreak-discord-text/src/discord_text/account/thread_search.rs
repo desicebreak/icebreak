@@ -142,11 +142,11 @@ pub(super) fn thread_search(
                 tokio::spawn(async move {
                     let files = files
                         .into_iter()
-                        .map(|file| {
-                            (
-                                super::open_channel::upload_name(&file.name, file.spoiler),
-                                file.path,
-                            )
+                        .map(|file| icebreak_discord_api::api::LocalFile {
+                            name: super::open_channel::upload_name(&file.name, file.spoiler),
+                            path: file.path,
+                            size: None,
+                            description: file.description,
                         })
                         .collect();
                     let result = discord

@@ -196,7 +196,7 @@ fn header(w: &Window) -> El {
                 .child(el().h(36.0)),
         )
         .child(col().w_full().px(16.0).pt(8.0).child(match profile {
-            Some(profile) => crate::profile_head::names(w, profile, false),
+            Some(profile) => crate::profile_head::names(w, &w.look, profile, false),
             None => text(name).font(type_::TITLE).color(look.text).truncate(),
         }))
 }

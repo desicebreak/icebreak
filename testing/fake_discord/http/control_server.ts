@@ -21,6 +21,7 @@ import {
   seedAudit,
   timeouts,
 } from "../chat/members.ts";
+import { variedAudit } from "../chat/audit_varied.ts";
 import { badgeReads } from "../chat/profiles.ts";
 import {
   dispatch,
@@ -83,6 +84,10 @@ export async function serverControls(req: Request, path: string, origin: string,
   if (req.method === "POST" && path === "/_control/audit-entries") {
     const body: any = await req.json().catch(() => ({}));
     const count = Number(body.count) || 0;
+    if (body.varied) {
+      variedAudit(count);
+      return new Response(`${auditEntries.length} entries\n`);
+    }
     const start = Date.now() - count * 60_000;
     for (let n = 0; n < count; n++) {
       logAudit(72, users.dave.id, { options: { channel_id: GENERAL, count: "1" } }, users.bob.id, start + n * 60_000);

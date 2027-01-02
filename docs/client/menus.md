@@ -29,7 +29,14 @@ that closes it, and closes it on Escape.
   category's, a folder's, a thread's or a DM's, in Discord's wording
   (`labels.rs`), with Copy ID only under Developer Mode. Right-click a
   server on the rail, a room in the sidebar, or the sidebar's header for the
-  server's own menu.
+  server's own menu. A server's rows each have an icon (`server_icon`). The menu
+  its name drops down has Discord's groups (`header_group`): Server Boost, which
+  opens the boosts dialog; Invite, Server Settings, Create Channel, Category and
+  Event, and App Directory (with Manage Server; Discord's page, in the browser);
+  notifications and privacy; Edit Per-server Profile and the channel list's
+  switches; Report Server (not for one's own) and Leave Server; then Copy
+  Server Info, a submenu with its name, its link and, under Developer Mode, its
+  id, and View Server Icon.
 - `person.rs` builds someone's menu from `person_choices`, in Discord's
   order. Right-click a member in the member list. A choice that needs asking
   first (a note, unfriending, blocking, a timeout, a kick, a ban) opens the
@@ -65,19 +72,19 @@ timeline (`Ui::selected`, kept as the selection changes and carried by the menu
 as it opens).
 
 A message's menu is `message_menu.rs` of `icebreak-rune-timeline`. After
-Copy Text it has Bookmark Message and Create Reminder, which folds its times
+Copy Text and Pin Message it has Bookmark Message and Create Reminder, which folds its times
 open in place as Apps does (`message_menu/saved.rs`; see [bookmarks and
 reminders](../discord/messages.md#bookmarks-and-reminders)). They show only
 where the room's network has saved messages. Speak Message comes after
 Copy Message Link, as Stop Speaking while that message is read, and Report
-Message is in red in a group of its own before Copy Message ID
+Message is in red under Delete Message, before Copy Message ID
 (`message_menu/read_report.rs`; see
 [messages](../discord/messages.md#reporting-a-message)).
 
 Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
 
-Not ported: most of the rows' icons, plugin rows in the message, composer, picture
-and emoji menus, the boosts dialog behind Server Boost, and a menu staying open to tick several switches (a chosen row closes
+Not ported: most rows' icons outside a server's menus, plugin rows in the message, composer, picture
+and emoji menus, and a menu staying open to tick several switches (a chosen row closes
 the menu).
 
 Beside the menus, `crates/icebreak-rune-kit/src/info_cards.rs` has the role card (who has the role)

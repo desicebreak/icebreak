@@ -115,6 +115,11 @@ pub(crate) fn delete_prompt(w: &Window, message: &ChatMessage) -> El {
         .child(prompt)
 }
 
+/// Whether the pointer is on `item` with Shift held, which shows all its menu has.
+pub(super) fn shows_all(w: &Window, item: &str) -> bool {
+    icebreak_rune_kit::message_shift::shown(w) && toolbar::over(w, item)
+}
+
 pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> El {
     let item = &message.item;
     let look = &w.look;
@@ -130,6 +135,11 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             return row_el.child(body);
         }
         let target = item.clone();
+        let row_el = if w.fingers() {
+            row_el
+        } else {
+            toolbar::bare(w, message, row_el)
+        };
         return row_el
             .on_secondary_press(move |w: &mut Window, press, tx| {
                 w.felt(tx);
@@ -265,7 +275,11 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         })
         .child(body);
     if w.plugin_hides(Part::MessageMore) {
-        row_el
+        if w.fingers() {
+            row_el
+        } else {
+            toolbar::bare(w, message, row_el)
+        }
     } else if w.fingers() {
         row_el.child(more)
     } else {

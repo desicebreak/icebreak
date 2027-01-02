@@ -169,6 +169,11 @@ impl Discord {
         self.api.audit_log(guild, before, user, action).await
     }
 
+    /// See [`crate::api::Api::latest_audit`].
+    pub async fn latest_audit(&self, guild: &str, action: u16, target: &str) -> Result<Value> {
+        self.api.latest_audit(guild, action, target).await
+    }
+
     /// A chunk of Members' search; see [`crate::api::Api::search_members`].
     pub async fn members_search(
         &self,
@@ -387,6 +392,23 @@ impl Discord {
         name: &str,
     ) -> Result<server_settings::Webhook> {
         let value = self.api.create_webhook(channel, name).await?;
+        server_settings::parse_webhook(&value)
+            .ok_or_else(|| anyhow!("Discord returned a webhook without an id"))
+    }
+
+    pub async fn modify_webhook(
+        &self,
+        webhook: &str,
+        name: &str,
+        channel: &str,
+        avatar: Option<serde_json::Value>,
+    ) -> Result<server_settings::Webhook> {
+        let mut body = serde_json::json!({ "name": name, "channel_id": channel });
+        // Image data, or null for none; left out, it stays.
+        if let Some(avatar) = avatar {
+            body["avatar"] = avatar;
+        }
+        let value = self.api.modify_webhook(webhook, &body).await?;
         server_settings::parse_webhook(&value)
             .ok_or_else(|| anyhow!("Discord returned a webhook without an id"))
     }

@@ -47,6 +47,22 @@ pub enum ServerEvent {
         section: SettingsSection,
         result: Result<ServerSettingsPage, String>,
     },
+    /// The games a server's members play most, by application id, or why
+    /// Discord didn't say, after its profile loaded; and what those and the
+    /// profile's own are called.
+    ServerGames {
+        server: String,
+        top: Result<Vec<String>, String>,
+        games: Vec<ServerGame>,
+    },
+    /// The games [`ServerCommand::FindServerGames`] found so far, each list the
+    /// last one with more at its end, and whether that's all but for covers.
+    ServerGamesFound {
+        server: String,
+        query: String,
+        result: Result<Vec<ServerGame>, String>,
+        whole: bool,
+    },
     /// The picture [`ServerCommand::ServerPicture`] read, from `path`, or
     /// why it can't be one.
     ServerPicture {
@@ -107,6 +123,12 @@ pub enum ServerEvent {
     MembersIndexing {
         server: String,
         query: MembersQuery,
+    },
+    /// What a [`ServerCommand::MembersAction`] came to, or why not.
+    MembersDone {
+        server: String,
+        action: MembersAction,
+        result: Result<MembersOutcome, String>,
     },
     /// A server's invites again, or why not.
     InvitesLoaded {
@@ -178,6 +200,12 @@ pub enum ServerEvent {
         server: String,
         user: String,
         result: Result<(), String>,
+    },
+    /// What the audit log says of a user's ban, if it still has it.
+    BanTraced {
+        server: String,
+        user: String,
+        found: Option<BanRecord>,
     },
     /// Someone was banned elsewhere, or unbanned, as GUILD_BAN_ADD and
     /// GUILD_BAN_REMOVE say, for an open Bans to follow.
@@ -277,6 +305,14 @@ pub enum ServerEvent {
     EventResolved {
         event: String,
         result: Result<EventPreview, String>,
+    },
+    /// How much this account uses each channel, by the network's channel id,
+    /// which comes once each time it connects.
+    ChannelScores(std::collections::HashMap<String, f32>),
+    /// Whether [`ServerCommand::CreateEvent`] made its event, or why not.
+    EventCreated {
+        server: String,
+        result: Result<(), String>,
     },
     /// Whether [`ServerCommand::SetEventInterest`] marked this account
     /// `interested` in the event with this id, or why it didn't.

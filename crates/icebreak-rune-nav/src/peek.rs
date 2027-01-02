@@ -48,6 +48,9 @@ pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
     let place = Ahead::Room(id.to_string());
     let item = item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
         super::ahead::over(w, &place, over, tx);
+        if over {
+            channels::direct::pointed(w, &id);
+        }
         let peek = &mut w.areas.server_admin.peek;
         if over {
             peek.row = Some(id.to_string());
@@ -79,7 +82,7 @@ pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
 
 pub trait WindowPeek {
     /// The modifier keys changed: Alt held alone opens a peek, letting go
-    /// closes it.
+    /// closes it. Shift shows a message's whole toolbar.
     fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx);
     /// The room to peek at now: the sidebar's row under the pointer while
     /// Alt alone is held and the window has the focus, unless it's the open
@@ -93,12 +96,13 @@ pub trait WindowPeek {
 
 impl WindowPeek for Window {
     fn on_modifiers(&mut self, mods: Mods, tx: &mut Tx) {
+        let bar = icebreak_rune_kit::message_shift::held(self, mods.shift);
         let alt = alt_only(mods);
         let peek = &mut self.areas.server_admin.peek;
         if peek.alt != alt {
             peek.alt = alt;
             self.peek_follow(tx);
-        } else {
+        } else if !bar {
             tx.live_only();
         }
     }

@@ -75,6 +75,7 @@ mod reporting;
 mod roles;
 mod server_settings;
 mod stickers;
+mod suggested;
 mod top_emojis;
 
 pub use channels::Channels;
@@ -495,9 +496,8 @@ impl Chat {
         match wake {
             Wake::Snapshot(Some(snapshot)) => {
                 let online = snapshot.status == Status::Online;
-                // Live events stop with the connection: kept channels load
-                // their latest page again when opened, and messages sent
-                // while disconnected arrive with the open one's.
+                // No live events come while it's away: kept channels load their
+                // latest page when next opened, the open one now.
                 if !online && self.online {
                     self.channels.missed();
                 }
@@ -511,11 +511,11 @@ impl Chat {
                 // connected, so a plugin that reads them can look things up.
                 #[cfg(feature = "plugins")]
                 plugins_ready(&snapshot, online && !self.online, events);
-                // The session asks the plugins about the activities it
-                // publishes, from when it connects.
+                // The session asks the plugins about the activities it publishes.
                 #[cfg(feature = "plugins")]
                 plugin_more::filter_presence(&self.discord, online && !self.online, events);
                 if online && !self.online {
+                    suggested::ask(&self.discord, events);
                     self.channels.prefetch(&snapshot, &self.discord, &self.done);
                     if let Some(thread) = &mut self.channels.aside {
                         thread.refresh(&self.discord, &self.done);

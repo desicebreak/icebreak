@@ -297,7 +297,8 @@ unreachable, a newly opened channel waits for a connection before loading histor
   are deleted. In server channels and DMs, the pending message shows a
   progress bar based on the total attachment bytes passed to the HTTP client.
   Files stream from disk in 64 KiB chunks, including those in forum posts,
-  app commands and forms. Once the bar fills, the row shows
+  app commands and forms. A file's alt text goes as its `description`
+  in the message's `attachments`. Once the bar fills, the row shows
   "Processing...", as Discord's client words it, while Discord finishes
   the uploads and creates the message. Each file is limited as
   Discord limits it: 20 MB without Nitro, 50 MB with
@@ -1561,6 +1562,10 @@ added kept, and Discord's reason, so Send retries them. If the forward went
 but the message added didn't, a notice says where. Each send tracks its
 own results even when multiple forwards to the same destination are in
 flight.
+
+Discord at times answers one of several forwards of the same message with
+Unknown Message (10008) while it takes the others. Nothing was sent then, so
+Icebreak asks again after 0.3 s, then 1.2 s, before it says the forward failed.
 
 The dialog lists places in the order Discord's client does. Before a
 search, it lists those chosen, the latest first, as they were when the

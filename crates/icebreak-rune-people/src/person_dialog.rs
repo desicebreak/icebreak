@@ -86,7 +86,6 @@ pub fn moderation(w: &Window, user: &str) -> Vec<El> {
         );
         buttons.push(small_button(look, key, label, Kind::Plain, move |w| {
             w.member_menu = None;
-            w.server_settings_ui.menu = None;
             w.dispatch(chosen(&place, &user, choice));
         }));
     }

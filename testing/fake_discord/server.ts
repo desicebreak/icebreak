@@ -12,6 +12,8 @@ import {
   type SocketData,
 } from "./gateway/gateway.ts";
 import { DETECTABLE_GAMES } from "./guild/presence.ts";
+import { widgetImage } from "./api/server_profile.ts";
+import { detectable } from "./guild/games.ts";
 import { REMOTE_AUTH_TIMEOUT_MS, remoteAuthMessage, remoteLogins } from "./gateway/remote_auth.ts";
 import { resumedKeys, voiceRecovery, voiceSockets } from "./voice/voice_types.ts";
 import { filmers, stopCamera } from "./voice/cameras.ts";
@@ -19,7 +21,7 @@ import { watchers } from "./voice/streaming.ts";
 import { voiceMessage } from "./voice/voice_gateway.ts";
 import { gatewayMessage } from "./gateway/client_messages.ts";
 import { GENERIC_CONTROLS } from "./app/env.ts";
-import { forwards, historyRequests, mediaRequests, withDeviceCookie } from "./http/diagnostics.ts";
+import { forwardMisses, forwards, historyRequests, mediaRequests, withDeviceCookie } from "./http/diagnostics.ts";
 import { general } from "./seed/read_state.ts";
 import { api } from "./api/index.ts";
 import { pictureRoutes } from "./http/pictures.ts";
@@ -52,6 +54,10 @@ const server = Bun.serve<SocketData>({
       return Response.json(historyRequests);
     }
     if (path === "/_control/forwards") return Response.json(forwards);
+    if (path === "/_control/forward-misses") {
+      forwardMisses.left = Number(await req.text());
+      return Response.json(forwardMisses);
+    }
     if (path === "/_control/cdn-faults") return cdnFaults(req, url);
     if (req.method === "GET") {
       if (/^\/(icons|avatars|banners|embed\/avatars|guilds)\//.test(path)) mediaRequests.avatars++;
@@ -89,6 +95,8 @@ const server = Bun.serve<SocketData>({
       }
       return new Response("upgrade failed", { status: 400 });
     }
+    const widget = req.method === "GET" ? widgetImage(path, url) : null;
+    if (widget) return widget;
     if (path.startsWith("/api/v9/")) {
       const response = await api(req, path.slice("/api/v9".length), origin);
       return withDeviceCookie(req, response);
@@ -101,7 +109,7 @@ const server = Bun.serve<SocketData>({
     if (req.method === "GET" && path === "/detectables/games-v1.json") {
       const etag = 'W/"fixture-games"';
       if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
-      return Response.json(DETECTABLE_GAMES, { headers: { etag } });
+      return Response.json([...DETECTABLE_GAMES, ...detectable], { headers: { etag } });
     }
     for (const routes of [pictureRoutes, accountControls, voiceControls, serverControls, cdnRoutes, postControls, inspectControls, loadControls, signInControls]) {
       const response = await routes(req, path, origin, url);

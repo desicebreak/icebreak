@@ -2,9 +2,11 @@
 //! pages' fields following the core both ways, the bar and its nudge,
 //! Escape's order, Members' rows and Bans' dialog.
 
+use std::sync::Arc;
+
 use icebreak_app_state::{
     AuditKind, AuditLogPage, AuditRow, AuditWords, BansPage, InviteDialog, MembersPage, PersonAsk,
-    PersonDialog, PictureEdit, ProfilePage, ServerSettings, SettingsPage,
+    PersonDialog, ProfilePage, ServerSettings, SettingsPage,
 };
 use icebreak_protocol::chat::{Ban, ListedMember, RoleMember, ServerProfile, SettingsSection};
 use rune::{Key, KeyEvent, Mods, Runtime};
@@ -47,14 +49,9 @@ fn profile() -> SettingsPage {
     let original = ServerProfile {
         name: "Rune Club".into(),
         description: "We draw windows.".into(),
-        icon: None,
+        ..Default::default()
     };
-    SettingsPage::Profile(ProfilePage {
-        name: original.name.clone(),
-        description: original.description.clone(),
-        icon: PictureEdit::Keep,
-        original,
-    })
+    SettingsPage::Profile(Box::new(ProfilePage::new(original)))
 }
 
 fn person(id: &str, name: &str) -> RoleMember {
@@ -136,35 +133,6 @@ fn escape_nudges_unsaved_changes_and_closes_saved_settings() {
 }
 
 #[test]
-fn members_list_their_page_and_more_options_toggles_the_row() {
-    let mut runtime = preview();
-    let listed = |id: &str, name: &str| ListedMember {
-        person: person(id, name),
-        roles: Vec::new(),
-        joined: 1_700_000_000_000,
-        timed_out_until: 0,
-        unusual_dms: false,
-        spammer: true,
-        quarantined: false,
-        joined_by: Default::default(),
-        bot: false,
-    };
-    let page = MembersPage::new(vec![listed("11", "Ada"), listed("12", "Brian")], Some(2));
-    open(
-        &mut runtime,
-        SettingsSection::Members,
-        SettingsPage::Members(Box::new(page)),
-    );
-    assert!(runtime.find("server-settings/member/11").is_some());
-    assert!(runtime.find("server-settings/member/12").is_some());
-
-    press(&mut runtime, "server-settings/member/12/more");
-    assert_eq!(runtime.state.server_settings_ui.menu.as_deref(), Some("12"));
-    press(&mut runtime, "server-settings/member/12/more");
-    assert!(runtime.state.server_settings_ui.menu.is_none());
-}
-
-#[test]
 fn a_ban_dialog_chooses_and_escape_closes_it_first() {
     let mut runtime = preview();
     runtime.state.client.app.state.person_dialog = Some(PersonDialog {
@@ -204,16 +172,17 @@ fn a_ban_dialog_chooses_and_escape_closes_it_first() {
 #[test]
 fn a_ban_opens_its_dialog_and_done_closes_it() {
     let mut runtime = preview();
-    let mut page = BansPage::default();
-    page.bans.push(Ban {
+    let page = BansPage::new(vec![Ban {
         user: person("21", "Mallory"),
         reason: Some("Spam".into()),
-    });
+    }]);
     open(
         &mut runtime,
         SettingsSection::Bans,
         SettingsPage::Bans(Box::new(page)),
     );
+    // Revoke Ban beside the list asks with the dialog.
+    assert!(runtime.find("server-settings/ban/21").is_some());
     press(&mut runtime, "server-settings/ban/21");
     assert!(runtime.find("server-settings/ban-dialog").is_some());
 
@@ -259,18 +228,19 @@ fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
 fn on_a_phone_an_audit_rows_words_wrap_inside_its_card_and_the_filters_fit() {
     let mut runtime = phone();
     let said = "somebody_with_a_name created a voice channel A room with a rather long name";
-    let page = AuditLogPage {
-        rows: vec![AuditRow {
+    let mut page = AuditLogPage {
+        rows: vec![Arc::new(AuditRow {
             id: 1,
             actor: None,
             title: AuditWords(said.into()),
             start: 1_700_000_000,
             end: 1_700_000_000,
             kind: AuditKind::Create,
-            lines: Vec::new(),
-        }],
+            ..AuditRow::default()
+        })],
         ..Default::default()
     };
+    page.arrange();
     runtime.state.mobile.detail = true;
     open(
         &mut runtime,
@@ -278,7 +248,7 @@ fn on_a_phone_an_audit_rows_words_wrap_inside_its_card_and_the_filters_fit() {
         SettingsPage::AuditLog(Box::new(page)),
     );
     let ([_, top, _, high], [_, y, _, h]) = (
-        rect(&runtime, "server-settings/audit/0"),
+        rect(&runtime, "server-settings/audit/1"),
         rect(&runtime, said),
     );
     assert!(h > 30.0, "two lines or more: {h}");
@@ -311,9 +281,7 @@ fn a_phones_members_have_no_column_headings() {
         open(&mut runtime, SettingsSection::Members, page);
         assert!(runtime.find("server-settings/member/11").is_some());
         let elements = runtime.elements();
-        elements
-            .iter()
-            .any(|e| e.text.as_deref() == Some("Joined Discord"))
+        elements.iter().any(|e| e.text.as_deref() == Some("Name"))
     };
     assert!(shown(preview()));
     assert!(!shown(phone()));

@@ -7,14 +7,12 @@
 use icebreak_rune_kit::times::WindowTimes;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces4;
 use std::sync::Arc;
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::ChatMessage;
 use icebreak_text::i18n::tr;
-use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use super::{message_cards, message_extras, reply_line, timeline_edges, timeline_place};
 use icebreak_rune_kit::widgets::initials;
@@ -107,8 +105,17 @@ pub fn view(w: &Window) -> El {
         .grow(1.0)
         .min_h(0.0)
         .child(timeline);
-    let unread =
-        timeline_edges::unread_bar(w).map(|bar| bar.pin(Some(0.0), Some(0.0), Some(0.0), None));
+    // As wide as the messages: short of the scrollbar.
+    let (left, right) = if w.compact() {
+        (0.0, 0.0)
+    } else {
+        (SCROLLBAR / 2.0, SCROLLBAR)
+    };
+    let unread = timeline_edges::unread_bar(w).map(|bar| {
+        row()
+            .child(bar)
+            .pin(Some(left), Some(0.0), Some(right), None)
+    });
     let present = state.detached.then(|| super::present_pill::view(w));
     view.children(unread).children(present)
 }
@@ -144,14 +151,16 @@ pub(super) fn row_at(
     let unread = ends.unread == Some(message.item.as_str());
     let joined = !day && !unread && before.is_some_and(|prev| joins(prev, message));
     let content = message_row(w, message, joined, day || unread, markup, op);
-    if day || unread {
+    let row = if day || unread {
         col()
             .w_full()
             .child(timeline_edges::divider(w, message, day, unread))
             .child(content)
     } else {
         content
-    }
+    };
+    // What Shift shows may reach down over the next message.
+    row.paint_order(i16::from(super::actions::shows_all(w, &message.item)))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -202,18 +211,12 @@ fn message_row(
     let compact = w.prefs.message_display_compact;
     let mut body = col().grow(1.0).shrink().min_w(0.0).gap(0.0);
     if !joined {
-        let name_ink = message
-            .color
-            .map_or(look.text, |color| look.name(color, look.chat));
         let mut head = row().gap(8.0).items_center();
         // Compact display's avatar, at the text's size, before the name.
         if compact && w.prefs.display_compact_avatars() {
             head = head.child(author_face(w, message, w.look.size.body().size.round()));
         }
-        let name = text(message.author.clone())
-            .font(w.look.size.name())
-            .color(name_ink)
-            .truncate();
+        let name = super::author_name::view(w, message);
         head = head.child(if message.sender.is_empty() {
             name
         } else {
@@ -366,98 +369,7 @@ fn message_row(
         body = body.child(extra);
     }
     if !message.reactions.is_empty() {
-        let mut chips = row().w_full().flex_wrap().gap(6.0).py(4.0);
-        let emoji_pictures = (message.reactions.len() > 2 && message.emoji.len() > 2).then(|| {
-            let mut map = std::collections::HashMap::with_capacity(message.emoji.len());
-            for emoji in &message.emoji {
-                map.entry(emoji.text.as_str())
-                    .or_insert(emoji.picture.as_str());
-            }
-            map
-        });
-        for reaction in &message.reactions {
-            // One of your own keeps its tint under the pointer.
-            let (ground, hovered) = if reaction.mine {
-                (look.accent.alpha(0.2), look.accent.alpha(0.3))
-            } else {
-                (look.raised, look.hover)
-            };
-            let picture = match &emoji_pictures {
-                Some(map) => map.get(reaction.key.as_str()).copied(),
-                None => message
-                    .emoji
-                    .iter()
-                    .find(|emoji| emoji.text == reaction.key)
-                    .map(|emoji| emoji.picture.as_str()),
-            };
-            let face = picture
-                .and_then(|picture| w.icon(Some(picture), 20.0, 2.0))
-                .unwrap_or_else(|| {
-                    text(reaction_label(&reaction.key))
-                        .font(w.look.size.body())
-                        .color(look.text)
-                });
-            let mut chip = row()
-                .h(30.0)
-                .px(10.0)
-                .gap(8.0)
-                .items_center()
-                .radius(8.0)
-                .fill(ground)
-                .child(face)
-                .child(
-                    text(reaction.count.to_string())
-                        .font(w.look.size.scaled(TextStyle::new(14.0, 600.0)))
-                        .color(look.secondary),
-                );
-            if message.can_react && !message.deleted {
-                let item = message.item.clone();
-                let key = reaction.key.clone();
-                chip = chip
-                    .key(format!("reaction/{item}/{key}"))
-                    .role("button")
-                    .label(reaction_label(&key))
-                    .focusable(true)
-                    .hover(hovered)
-                    .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
-                        w.felt(tx);
-                        w.areas.messages.quick_cache = None;
-                        w.dispatch(Action::React {
-                            item: item.clone(),
-                            key: key.clone(),
-                        });
-                    });
-            }
-            let chip = icebreak_rune_kit::motion::pop(w.plugin_emoji_chip(chip, &reaction.key));
-            chips = chips.child(super::reaction_tip::on_chip(
-                w,
-                chip,
-                &message.item,
-                &reaction.key,
-            ));
-        }
-        if !message.deleted && super::actions::can_add_reaction(w, message) {
-            use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};
-            use icebreak_rune_kit::icons;
-            let item = message.item.clone();
-            chips = chips.child(
-                icons::ghost_button(
-                    look,
-                    format!("reaction-add/{item}"),
-                    &icons::SMILE_PLUS,
-                    tr("Add Reaction"),
-                    (30., 20.),
-                    look.secondary,
-                    Some(move |w: &mut Window| {
-                        w.open_emoji_picker_for(PickerTarget::React(item.clone()));
-                    }),
-                )
-                .w(32.)
-                .fill(look.raised)
-                .hover(look.active),
-            );
-        }
-        body = body.child(chips);
+        body = body.child(super::reaction_chips::view(w, message));
     }
     if let Some(delivery) = message_extras::delivery(w, message) {
         body = body.child(delivery);
@@ -544,13 +456,4 @@ fn show_author(w: &mut Window, user: &str) {
         user: user.to_owned(),
         large: false,
     });
-}
-
-/// A reaction's emoji, or a custom emoji's name until its picture is
-/// ported (`name:id`).
-fn reaction_label(key: &str) -> String {
-    match key.split_once(':') {
-        Some((name, _)) => format!(":{name}:"),
-        None => key.to_owned(),
-    }
 }

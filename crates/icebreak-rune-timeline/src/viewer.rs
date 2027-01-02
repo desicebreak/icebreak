@@ -1,16 +1,16 @@
 //! Full-window image viewer overlay for `AppState::viewer`.
 
-use crate::viewer_zoom::WindowViewerZoom;
 use icebreak_app_state::{Action, Viewer};
 use icebreak_model::chat::{ChatMessage, Picture};
 use icebreak_text::i18n::tr;
 use rune::{El, Tx, WakeKey, col, el, row, text};
 use std::time::Duration;
 
+mod bar;
+mod strip;
+
 use super::{media_menu, viewer_zoom};
-use icebreak_rune_kit::times::WindowTimes;
 use icebreak_rune_kit::ui::viewer_zoom::Loading;
-use icebreak_rune_kit::widgets::avatar;
 use icebreak_rune_kit::{
     icons,
     look::{Look, type_},
@@ -88,9 +88,6 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     let look = &w.look;
     let state = w.client.state();
     let message = state.message(&viewer.item);
-    let file = message.and_then(|m| m.attachments.get(viewer.index));
-    let image_count = message.map_or(0, |m| m.attachments.iter().filter(|a| a.image).count());
-    let name = file.map_or("", |f| f.name.as_str());
     let drawn = w.areas.messages.zoom.drawn(&viewer.item, viewer.index);
 
     let content = match viewer.pictures.get(&viewer.index) {
@@ -106,84 +103,37 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
         _ => el(),
     };
 
-    let ink = look.secondary;
-    let tool = |key: &str, icon: &'static rune::Icon, label: &str| {
-        row()
-            .key(key)
-            .role("button")
-            .label(label)
-            .help(label)
-            .focusable(true)
-            .size(w.tap(36.0), w.tap(36.0))
-            .center()
-            .radius(8.0)
-            .hover(look.hover)
-            .child(icons::draw(icon, 20.0, ink))
-    };
-    let mut buttons = row()
-        .gap(2.0)
-        .padding(2.0)
-        .radius(10.0)
-        .fill(look.raised)
-        .items_center();
-    let (zoom, label) = if drawn.zoomed() {
-        (&icons::ZOOM_OUT, tr("Zoom Out"))
-    } else {
-        (&icons::ZOOM_IN, tr("Zoom In"))
-    };
-    buttons = buttons
-        .child(tool("viewer/zoom", zoom, label).on_press(|w: &mut Window| w.viewer_toggle()));
-    if file.is_some() {
-        let (item, index, name) = (viewer.item.clone(), viewer.index, name.to_owned());
-        buttons =
-            buttons.child(tool("viewer/save", &icons::DOWNLOAD, tr("Save")).on_press(
-                move |w: &mut Window| w.save_attachment(item.clone(), index, name.clone()),
-            ));
-    }
-    // A phone's own sheet, where there is one to open.
-    if file.is_some() && w.can_share() {
-        let (item, index, name) = (viewer.item.clone(), viewer.index, name.to_owned());
-        buttons =
-            buttons.child(tool("viewer/share", &icons::SHARE, tr("Share")).on_press(
-                move |w: &mut Window| w.share_attachment(item.clone(), index, name.clone()),
-            ));
-    }
-    if let Some(url) = file.and_then(|f| f.url.as_deref()) {
-        let link = url.to_owned();
-        buttons = buttons.child(
-            tool("viewer/open-link", &icons::LINK, tr("Open Link")).on_press(
-                move |w: &mut Window| {
-                    w.dispatch(Action::CloseImage);
-                    icebreak_rune_kit::link_tip::open(w, &link);
-                },
-            ),
-        );
-    }
-    let shut = tool("viewer/close", &icons::X, tr("Close"))
+    let shut = bar::tool(w, "viewer/close", &icons::X, tr("Close"))
         .on_press(|w: &mut Window| w.dispatch(Action::CloseImage));
 
     let header = row()
         .w_full()
-        .h(56.0)
+        .min_h(56.0)
         .px(12.0)
         .gap(8.0)
         .items_center()
-        .child(sender(w, message, name))
-        .child(buttons)
+        .child(bar::sender(w, viewer, message))
+        .children((!w.compact()).then(|| bar::buttons(w, viewer, drawn.zoomed())))
         .child(shut);
     let step = |key: &str, icon, label: &str, by: isize| {
-        tool(key, icon, label)
+        bar::tool(w, key, icon, label)
             .fill(look.raised)
             .on_press(move |w: &mut Window| w.dispatch(Action::StepImage(by)))
     };
     // Each side's arrow is as wide as the other, so the picture stays put.
-    let steps = (image_count > 1).then(|| {
+    let steps = (images(message).len() > 1).then(|| {
         (
             step("viewer/prev", &icons::CHEVRON_LEFT, tr("Previous"), -1),
             step("viewer/next", &icons::CHEVRON_RIGHT, tr("Next"), 1),
         )
     });
     let (before, after) = steps.unzip();
+    let strip = message.and_then(|message| strip::view(w, viewer, message));
+    let (beside, under) = if strip::beside(w) {
+        (strip, None)
+    } else {
+        (None, strip)
+    };
 
     // The backdrop takes the whole window, and what's on it keeps clear of a
     // phone's status bar and home indicator. The desktop's insets are zero.
@@ -208,9 +158,14 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                     .min_h(0.0)
                     .w_full()
                     .px(12.0)
-                    .pb(24.0)
+                    .pb(if under.is_some() || w.compact() {
+                        8.0
+                    } else {
+                        24.0
+                    })
                     .gap(12.0)
                     .items_center()
+                    .children(beside)
                     .children(before)
                     .child(icebreak_rune_kit::motion::dialog(
                         col()
@@ -233,6 +188,16 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                     ))
                     .children(after),
             )
+            .children(under.map(|strip| row().w_full().justify_center().pb(8.0).child(strip)))
+            .children(w.compact().then(|| {
+                // Under the thumb, where a phone's width has no room above.
+                row()
+                    .w_full()
+                    .justify_center()
+                    .px(12.0)
+                    .pb(8.0)
+                    .child(bar::buttons(w, viewer, drawn.zoomed()))
+            }))
             .children(
                 w.areas
                     .messages
@@ -243,36 +208,8 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     )
 }
 
-/// Who sent the picture and when, over its file's name.
-fn sender(w: &Window, message: Option<&ChatMessage>, name: &str) -> El {
-    let look = &w.look;
-    let line = |words: String, style, ink| text(words).font(style).color(ink).truncate();
-    let mut words = col().grow(1.0).min_w(0.0);
-    let Some(message) = message else {
-        return words.child(line(name.to_owned(), type_::NAME, look.text));
-    };
-    words = words
-        .child(
-            row()
-                .min_w(0.0)
-                .gap(8.0)
-                .items_center()
-                .child(line(message.author.clone(), type_::NAME, look.text))
-                .child(line(w.sent_time(message), type_::SMALL, look.muted)),
-        )
-        .child(line(name.to_owned(), type_::SMALL, look.muted));
-    row()
-        .grow(1.0)
-        .min_w(0.0)
-        .gap(10.0)
-        .items_center()
-        .child(avatar(
-            w,
-            message.avatar.as_deref(),
-            &message.author,
-            36.0,
-            None,
-            look.rail,
-        ))
-        .child(words)
+/// Where the message's pictures are among its attachments.
+fn images(message: Option<&ChatMessage>) -> Vec<usize> {
+    let files = message.map_or(&[][..], |message| &message.attachments);
+    (0..files.len()).filter(|at| files[*at].image).collect()
 }

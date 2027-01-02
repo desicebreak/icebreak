@@ -103,9 +103,10 @@ export const threadActivity = (thread: Thread) => BigInt(messages.get(thread.id)
 /** A message's `attachments` as the files uploaded for them, which leave
  *  the uploads; undefined if one wasn't uploaded. */
 export function takeUploads(attachments: any[] | undefined, channel: string): File[] | undefined {
-  const named = (attachments ?? []).map((attachment) => attachment.uploaded_filename);
-  if (named.some((name) => !uploads.get(name)?.data)) return undefined;
-  return named.map((name) => {
+  const named = attachments ?? [];
+  // Alt text is 1024 characters at most.
+  if (named.some((file) => !uploads.get(file.uploaded_filename)?.data || [...(file.description ?? "")].length > 1024)) return undefined;
+  return named.map(({ uploaded_filename: name, description }) => {
     const upload = uploads.get(name)!;
     uploads.delete(name);
     return addFile({
@@ -114,6 +115,7 @@ export function takeUploads(attachments: any[] | undefined, channel: string): Fi
       filename: upload.filename,
       contentType: contentType(upload.filename),
       data: upload.data!,
+      description,
       ...imageSize(upload.data!),
     });
   });

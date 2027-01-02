@@ -53,8 +53,13 @@ fn the_image_viewers_buttons_stay_clear_of_the_status_bar() {
         "viewer/prev",
         "viewer/next",
         "viewer/zoom",
+        "viewer/copy-image",
+        "viewer/copy-link",
         "viewer/save",
         "viewer/open-link",
+        "viewer/jump",
+        "viewer/thumb/0",
+        "viewer/thumb/1",
         "viewer/close",
     ] {
         let at = rect(&runtime, key).unwrap_or_else(|| panic!("no `{key}`"));

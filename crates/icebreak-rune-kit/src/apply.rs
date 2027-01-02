@@ -15,7 +15,8 @@ use icebreak_protocol::desktop::{IconChoice, IconTarget};
 use rune::{FontSmoothing, Tx};
 
 use crate::{
-    look::Chat,
+    look::{Chat, Look},
+    pictures::Moving,
     prefs::{Prefs, applied::Animate},
     pump::Inbound,
     window::Window,
@@ -120,8 +121,16 @@ impl Window {
             changed = true;
         }
         self.client.share_typing = self.prefs.flag("share_typing", true);
-        self.apply_motion(tx);
         crate::pictures::set_playing(&self.prefs);
+        self.apply_motion(tx);
+        // Turned on, it takes the theme's own colours again from the start.
+        if crate::contrast::set(self.prefs.flag(crate::contrast::KEY, true)) {
+            self.look = Look {
+                size: self.look.size,
+                ..crate::ui::settings::theme_look(&self.prefs, self.client.root())
+            };
+            changed = true;
+        }
         self.client.app.finds_invites = self
             .prefs
             .link_previews
@@ -146,9 +155,8 @@ impl Window {
         }
     }
 
-    /// Whether animated pictures hold their first frame: motion is reduced,
-    /// or they were turned off. (Moving only under the pointer isn't Rune's
-    /// to do yet, so On hover is held still too.)
+    /// Whether animated pictures hold their first frame at rest: motion is
+    /// reduced, they were turned off, or only the one under the pointer moves.
     pub fn pictures_still(&self) -> bool {
         self.motion_reduced() || matches!(self.applied.animate, Animate::Never | Animate::Hover)
     }
@@ -172,12 +180,18 @@ impl Window {
     pub fn sync_images(&mut self, tx: &mut Tx) {
         let unfocused = self.applied.animate == Animate::Focused && !self.around.focused;
         let hold = self.pictures_still() || unfocused;
+        let hovered = !self.motion_reduced() && self.applied.animate == Animate::Hover;
+        crate::pictures::set_moving(match (hovered, hold) {
+            (true, _) => Moving::Hovered,
+            (false, true) => Moving::None,
+            (false, false) => Moving::All,
+        });
+        if crate::pictures::ticks() {
+            crate::pictures::wake(tx);
+        }
         if self.applied.still != Some(hold) {
             self.applied.still = Some(hold);
             tx.set_animated_images_paused(hold);
-            if !hold {
-                crate::pictures::wake(tx);
-            }
         }
     }
 

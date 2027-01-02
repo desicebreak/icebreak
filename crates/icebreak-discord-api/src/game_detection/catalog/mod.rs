@@ -28,8 +28,10 @@ use crate::{
     db::{DiscordDb, open_standalone_games_db},
 };
 
+mod find;
 mod inspect_cache;
 
+pub(super) use find::find;
 pub use inspect_cache::*;
 
 const MAX_FILE: u64 = 32 * 1024 * 1024;

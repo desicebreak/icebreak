@@ -36,6 +36,8 @@ pub enum Act {
     /// Open the server in the row's `key`.
     GoServer,
     ViewServerIcon,
+    /// The server's name, to the clipboard.
+    CopyServerName,
     /// A profile activity's View All Activity and Manage Privacy.
     AllActivity,
     ActivityPrivacy,

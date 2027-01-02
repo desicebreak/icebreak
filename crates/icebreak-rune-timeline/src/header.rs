@@ -9,7 +9,7 @@ use icebreak_app_state::{Action, MenuChoice, PickerAction, PlaceAction};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_nav::inbox::WindowInbox;
-use icebreak_rune_people::profile::WindowProfile;
+use icebreak_rune_people::{profile::WindowProfile, profile_panel};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -370,7 +370,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         }
         tools.push(toggle);
     } else if room.direct && room.person.is_some() {
-        let open = state.profile.is_some();
+        let open = if w.compact() {
+            state.profile.is_some()
+        } else {
+            profile_panel::open(w).is_some()
+        };
         let dm = room.id.clone();
         let label = if open {
             tr("Hide profile")
@@ -384,7 +388,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             label,
             open,
             move |w, _| {
-                if w.client.state().profile.is_some() {
+                if !w.compact() {
+                    profile_panel::toggle(w);
+                } else if w.client.state().profile.is_some() {
                     w.save_profile_note();
                     w.dispatch(Action::CloseProfile);
                 } else {

@@ -1,7 +1,10 @@
 //! Integrations (webhooks, bots and apps) and Server Template in a Discord
 //! (the behaviour is in the admin area; this file holds the types)
 
-use icebreak_protocol::chat::{ServerIntegration, ServerTemplate, ServerWebhook};
+use icebreak_protocol::chat::{
+    CommandOverwrite, CommandRules, CommandScope, LinkedAccount, PickedPicture, ServerIntegration,
+    ServerTemplate, ServerWebhook, ServiceRules,
+};
 
 /// A webhook's name, as Discord's client caps it.
 pub const WEBHOOK_NAME_LIMIT: usize = 80;
@@ -22,7 +25,29 @@ pub struct IntegrationsPage {
     pub new_channel: Option<String>,
     /// The webhook Delete asks about, by id.
     pub confirm: Option<String>,
+    /// The webhook being changed.
+    pub editing: Option<WebhookDraft>,
+    /// The app or service whose Manage is open, by id, and whether Remove
+    /// Integration asks about it.
+    pub managing: Option<String>,
+    pub removing: bool,
+    /// This account's own Twitch and YouTube accounts.
+    pub accounts: Vec<LinkedAccount>,
+    /// The commands of the app whose Manage is open, once they came or
+    /// didn't, and the one whose rules show, or none for all of them.
+    pub commands: Option<Result<CommandRules, String>>,
+    pub command: Option<String>,
     pub busy: bool,
+}
+
+/// A webhook as its card's fields have it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WebhookDraft {
+    pub id: String,
+    pub name: String,
+    pub channel: String,
+    /// Another picture, or none of its own, when that changed.
+    pub picture: Option<Option<PickedPicture>>,
 }
 
 impl IntegrationsPage {
@@ -39,6 +64,44 @@ impl IntegrationsPage {
 
     pub fn webhook(&self, id: &str) -> Option<&ServerWebhook> {
         self.webhooks.as_ref()?.iter().find(|hook| hook.id == id)
+    }
+
+    /// The app or service whose Manage is open.
+    pub fn managed(&self) -> Option<&ServerIntegration> {
+        let id = self.managing.as_deref()?;
+        self.integrations.as_ref()?.iter().find(|app| app.id == id)
+    }
+
+    /// The accounts the server could connect and hasn't.
+    pub fn connectable(&self) -> impl Iterator<Item = &LinkedAccount> {
+        let connected = self.integrations.as_deref().unwrap_or_default();
+        self.accounts.iter().filter(move |account| {
+            self.integrations.is_some()
+                && !connected
+                    .iter()
+                    .any(|app| app.kind == account.kind && app.account == account.id)
+        })
+    }
+
+    /// Who may use a command, by id, as Discord last said; none before the
+    /// commands came.
+    pub fn overwrites(&self, command: &str) -> Option<&[CommandOverwrite]> {
+        let rules = self.commands.as_ref()?.as_ref().ok()?;
+        Some(rules.overwrites.get(command).map_or(&[], Vec::as_slice))
+    }
+
+    /// Whether the webhook being changed differs from Discord's, and has a
+    /// name.
+    pub fn edited(&self) -> bool {
+        self.editing.as_ref().is_some_and(|draft| {
+            let name = draft.name.trim();
+            !name.is_empty()
+                && self.webhook(&draft.id).is_some_and(|hook| {
+                    draft.picture.is_some()
+                        || hook.name != name
+                        || hook.channel_id.as_deref() != Some(&draft.channel)
+                })
+        })
     }
 }
 
@@ -77,6 +140,34 @@ pub enum ServerExtraInput {
     CreateWebhook,
     /// Delete Webhook on a webhook: asks first, as Discord's client does.
     DeleteWebhook(String),
+    /// Open a webhook's fields, by id, or close them.
+    EditWebhook(Option<String>),
+    WebhookRename(String),
+    WebhookMove(String),
+    SaveWebhook,
+    /// Open an app's or a service's Manage, by id, or close it.
+    Manage(Option<String>),
+    /// Connect one of this account's own accounts on Twitch or YouTube.
+    ConnectService {
+        kind: String,
+        id: String,
+    },
+    /// For the integration whose Manage is open: count its subscribers
+    /// again, or change what it does with them.
+    SyncService,
+    ServiceRules(ServiceRules),
+    /// For the app whose Manage is open: ask for its commands again, show
+    /// one's rules or those of all, and let a role, a member or a channel
+    /// use it, not use it, or go by the rest.
+    LoadCommands,
+    Command(Option<String>),
+    Overwrite {
+        id: String,
+        scope: CommandScope,
+        allow: Option<bool>,
+    },
+    /// Remove Integration: asks first.
+    RemoveIntegration,
     // Server Template
     TemplateName(String),
     TemplateDescription(String),

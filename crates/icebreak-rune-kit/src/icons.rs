@@ -39,6 +39,7 @@ kit_icons! {
     BELL_OFF => "bell-off",
     BELL => "bell",
     BOLD => "bold",
+    BOLT => "bolt",
     BOOKMARK => "bookmark",
     BOOKMARK_FILLED => "bookmark-filled",
     BOT => "bot",
@@ -116,6 +117,7 @@ kit_icons! {
     LOGO => "logo",
     LOG_OUT => "log-out",
     MARK_READ => "mark-read",
+    MARK_UNREAD => "mark-unread",
     MAXIMIZE => "maximize",
     ANNOUNCEMENT_LOCK => "megaphone-lock",
     ANNOUNCEMENT => "megaphone",
@@ -336,7 +338,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 196, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 198, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

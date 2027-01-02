@@ -67,3 +67,7 @@ export const historyRequests: string[] = [];
 
 // Each forward's channel and its X-Context-Properties, oldest first.
 export const forwards: { target: string; context: string }[] = [];
+
+// How many of the next forwards answer Unknown Message though the original
+// is there, as Discord does at times.
+export const forwardMisses = { left: 0 };

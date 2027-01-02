@@ -13,7 +13,7 @@ environment format of `--env` is typed in `testing/fake_discord_env.ts`.
 | --- | --- |
 | `base/` | The options and fixture ids (`config.ts`), the people and friendships, Alice's settings blob, snowflakes and permission bits, how a user is put on the wire, generated pictures, and JSON and 404 answers (`http.ts`). |
 | `chat/` | Members, roles, bans and the audit log, profiles, files, messages and DMs (`messages.ts`; `wire_message.ts` puts one on the wire), threads and the forum, search, and the logs that `GET /_control/...` routes report. |
-| `guild/` | The server's roles and permissions, channels, emoji and stickers, settings, the filler servers, READY, presences and the member list. |
+| `guild/` | The server's roles and permissions, channels, emoji and stickers, settings, the games its members play, the filler servers, READY, presences and the member list. |
 | `gateway/` | Gateway sockets and dispatching events, what the client sends on the gateway, and the remote login. |
 | `voice/` | Who is in which channel, calls in DMs, the voice server: its UDP socket, RTP, the codecs' keyframes, cameras, streams, the soundboard, and what the client sends on the voice gateway. |
 | `app/` | Interactions and slash commands, invites, gifts and scheduled events, GIFs and favourites, showcase posts, and `--env`. |

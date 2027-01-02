@@ -1,7 +1,8 @@
-//! Who and what someone shares with this account, on the full profile: a tab
-//! for each, and the first of both under what they're doing.
+//! Who and what someone shares with this account, on the full profile: under
+//! each tab's page, or on a phone a tab for each, and the first of both under
+//! what they're doing.
 
-use icebreak_app_state::{Action, Navigation, OverlayAction};
+use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileView};
 use icebreak_model::chat::{Presence, Profile, ProfileFriend, ProfileServer};
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
@@ -13,7 +14,7 @@ use crate::{
 use icebreak_rune_kit::{
     form,
     look::{Look, type_},
-    profile_look::friend_found,
+    profile_look::{Tab, friend_found, mutuals_known, tab_label, tabs},
     widgets::{avatar, server_icon},
     window::Window,
 };
@@ -42,6 +43,46 @@ pub(super) fn shared_glance(w: &Window, profile: &Profile) -> Vec<El> {
             .child(grid(cells, columns))
     })
     .collect()
+}
+
+/// All that's shared, each under how many there are. The one whose count was
+/// pressed on the card comes first.
+pub(super) fn shared_sections(w: &Window, view: &ProfileView) -> Vec<El> {
+    let profile = &view.profile;
+    if !mutuals_known(view) {
+        return Vec::new();
+    }
+    let mut sections: Vec<Tab> = tabs(w.client.state(), view)
+        .into_iter()
+        .filter(|tab| match tab {
+            Tab::Friends => !profile.friends.is_empty(),
+            Tab::Servers => !profile.servers.is_empty(),
+            _ => false,
+        })
+        .collect();
+    let asked = w.areas.profile.full.tab;
+    sections.sort_by_key(|tab| Some(*tab) != asked);
+    sections
+        .into_iter()
+        .map(|tab| {
+            let list = if tab == Tab::Friends {
+                friends_page(w, profile)
+            } else {
+                servers_page(w, profile)
+            };
+            col()
+                .key(format!("profile-full/shared/{tab:?}"))
+                .w_full()
+                .pr(14.0)
+                .gap(6.0)
+                .child(
+                    text(tab_label(tab, profile, true))
+                        .font(type_::HEADING)
+                        .color(w.look.muted),
+                )
+                .child(list)
+        })
+        .collect()
 }
 
 /// A mutual friend's or server's row; a press goes there.
@@ -101,7 +142,7 @@ pub(super) fn friends_page(w: &Window, profile: &Profile) -> El {
     }
     let found = profile.friends.iter();
     let found = found.filter(|friend| friend_found(&search, &friend.name));
-    list.child(grid(friend_cells(w, found), columns(w, 220.0, 3)))
+    list.child(grid(friend_cells(w, found), columns(w, 220.0, 4)))
 }
 
 fn friend_cells<'a>(w: &Window, friends: impl Iterator<Item = &'a ProfileFriend>) -> Vec<El> {
@@ -143,7 +184,7 @@ fn friend_cells<'a>(w: &Window, friends: impl Iterator<Item = &'a ProfileFriend>
 
 pub(super) fn servers_page(w: &Window, profile: &Profile) -> El {
     let cells = server_cells(w, profile.servers.iter());
-    grid(cells, columns(w, 220.0, 3))
+    grid(cells, columns(w, 220.0, 4))
 }
 
 fn server_cells<'a>(w: &Window, servers: impl Iterator<Item = &'a ProfileServer>) -> Vec<El> {

@@ -1,8 +1,6 @@
 use super::*;
 use icebreak_media::decoders::{ICON_SIDE, decode_icon, decode_picture, decode_svg};
-use icebreak_model::chat::{
-    EFFECT_PICTURE, HOLDS_EXPRESSIONS, Picture, VIEW_AVATAR, VIEW_AVATAR_SIDE,
-};
+use icebreak_model::chat::{HOLDS_EXPRESSIONS, Picture};
 
 /// Encoded bytes held until a decoder takes its turn. Public pictures
 /// above one cache chunk can be read in place. Small files stay cheaper
@@ -344,23 +342,7 @@ impl PictureLoads {
                 None => return,
             },
         };
-        let (width, height) = if pending.url.ends_with(VIEW_AVATAR) {
-            (VIEW_AVATAR_SIDE, VIEW_AVATAR_SIDE)
-        } else if pending.url.contains("/banners/") {
-            BANNER_SIZE
-        } else if pending.url.ends_with(EFFECT_PICTURE) {
-            EFFECT_SIZE
-        } else if is_frame_layer(&pending.url) {
-            FRAME_SIZE
-        } else if pending.url.contains("/collectibles-shop/") {
-            COLLECTIBLE_SIZE
-        } else if pending.url.contains("/badge-icons/") {
-            (BADGE_SIZE, BADGE_SIZE)
-        } else if icebreak_discord_proto::ready::is_sticker(&pending.url) {
-            STICKER_SIZE
-        } else {
-            (ICON_SIDE, ICON_SIDE)
-        };
+        let (width, height) = super::picture_sizes::most(&pending.url);
         let Some(decoding) = self.decodes.take(&pending.batch).await else {
             return;
         };

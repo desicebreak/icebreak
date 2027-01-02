@@ -31,13 +31,17 @@ use icebreak_app_state::state::server_settings::{
 };
 use icebreak_model::chat::Permission;
 use icebreak_protocol::chat::{
-    AuditLog, AuditQuery, Ban, BansAction, GuildSettings, PickedPicture, ServerPicture,
+    AuditLog, AuditQuery, Ban, BanRecord, BansAction, GuildSettings, PickedPicture, ServerPicture,
     ServerSettingsPage, SettingsSection,
 };
+pub use managing::ServerSettingsManagingActions;
+pub use members_ask::{ServerSettingsMembersAskActions, ServerSettingsMembersAskQueries};
 pub use ownership::{ServerSettingsOwnershipActions, ServerSettingsOwnershipQueries};
 pub use people_input::ServerSettingsPeopleInputActions;
+pub use profile::ServerSettingsProfileActions;
 pub use role_input::{ServerSettingsRoleInputActions, ServerSettingsRoleInputQueries};
 pub use soundboard::ServerSettingsSoundboardActions;
+pub use tag::ServerSettingsTagActions;
 
 /// What the window asks of this area.
 pub trait ServerSettingsQueries {
@@ -57,10 +61,14 @@ mod actions;
 mod audit_log;
 mod bans;
 mod boost;
+mod dropped;
 mod engagement;
 mod expressions;
 mod extras;
 mod helpers;
+mod manage;
+mod managing;
+mod members_ask;
 mod ownership;
 mod people_input;
 mod permissions;
@@ -70,7 +78,9 @@ mod roles;
 mod safety;
 mod saving;
 mod soundboard;
+mod tag;
 
+use dropped::ServerSettingsDrops;
 use helpers::ServerSettingsHelpers;
 
 pub use actions::ServerSettingsActions;
@@ -84,6 +94,7 @@ impl ServerSettingsQueries for Application {
         if self.may(server, Permission::ManageServer) {
             sections.extend([
                 SettingsSection::Profile,
+                SettingsSection::Tag,
                 SettingsSection::Engagement,
                 SettingsSection::BoostPerks,
             ]);
@@ -115,6 +126,7 @@ impl ServerSettingsQueries for Application {
         }
         if self.may(server, Permission::ManageServer) {
             sections.push(SettingsSection::Invites);
+            sections.push(SettingsSection::Access);
         }
         // Discord's Apps.
         if self.may(server, Permission::ManageWebhooks)
@@ -132,9 +144,13 @@ impl ServerSettingsQueries for Application {
         if self.may(server, Permission::Ban) || self.may(server, Permission::ViewAuditLog) {
             sections.push(SettingsSection::Bans);
         }
-        // Discord's Server Template.
+        // Discord's AutoMod, Community and Server Template.
         if self.may(server, Permission::ManageServer) {
-            sections.push(SettingsSection::Template);
+            sections.extend([
+                SettingsSection::AutoMod,
+                SettingsSection::Community,
+                SettingsSection::Template,
+            ]);
         }
         sections
     }

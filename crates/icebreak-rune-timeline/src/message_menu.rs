@@ -8,7 +8,9 @@ use icebreak_rune_composer::picker::WindowPicker2;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_rune_plugins_ui::look::{
+    on::WindowPluginsLookOn, surfaces::WindowPluginsLookSurfaces,
+};
 use std::borrow::Cow;
 
 use icebreak_app_state::{Action, CommandTarget, OverlayAction, PickerAction, ThreadFrom};
@@ -16,6 +18,7 @@ use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
 use icebreak_text::i18n::tr;
 use rune::Tx;
 
+pub(crate) mod bar;
 mod saved;
 mod share;
 
@@ -94,7 +97,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
             Act::EndPoll => Some(&icons::CHART_BAR),
             Act::Pin => Some(&icons::PIN),
             Act::Apps => Some(&icons::APPS),
-            Act::MarkUnread => Some(&icons::INBOX),
+            Act::MarkUnread => Some(&icons::MARK_UNREAD),
             Act::CopyLink => Some(&icons::CHAIN),
             Act::Delete => Some(&icons::TRASH),
             Act::CopyId => Some(&icons::ID),
@@ -105,7 +108,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
         },
         shortcut,
         danger: false,
-        separated: matches!(act, Act::Reply | Act::CopyText),
+        separated: false,
     }
 }
 
@@ -210,13 +213,12 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             Some("C"),
         ));
     }
-    saved::rows(w, message, &mut rows);
-    if w.areas
-        .messages
-        .menu
-        .as_ref()
-        .is_some_and(|menu| menu.selected.is_some())
-    {
+    let ui = &w.areas.messages;
+    let selected = match &ui.menu {
+        Some(menu) => &menu.selected,
+        None => &ui.selected,
+    };
+    if selected.is_some() {
         rows.push(row_of(
             Act::CopySelection,
             "copy-selection",
@@ -239,6 +241,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             Some("P"),
         ));
     }
+    saved::rows(w, message, &mut rows);
     // The apps' message commands, beside it as Discord's are; not on an
     // answer only this account sees or one still to come.
     if sent
@@ -268,17 +271,13 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
     if message.can_delete && writes {
         rows.push(Row {
             danger: true,
-            separated: true,
             ..row_of(Act::Delete, "delete", tr("Delete Message"), Some(tr("Del")))
         });
     }
     rows.extend(read_report::report(w, message));
     // Last, as Discord's client puts it.
     if link {
-        rows.push(Row {
-            separated: true,
-            ..row_of(Act::CopyId, "copy-id", tr("Copy Message ID"), None)
-        });
+        rows.push(row_of(Act::CopyId, "copy-id", tr("Copy Message ID"), None));
     }
     if message.pinned
         && let Some(pin) = rows.iter_mut().find(|r| r.act == Act::Pin)
@@ -286,6 +285,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         pin.icon = Some(&icons::PIN_OFF);
     }
     share::rows(w, message, &mut rows);
+    separate(&mut rows);
     // What plugins change in it, and the rows they add, under a line.
     if !rows.is_empty() {
         let added = w.plugin_edit_message_rows(message, &mut rows);
@@ -304,6 +304,23 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
     rows
 }
 
+/// A line above each group's first row, whichever rows the message has:
+/// reacting, answering, the rest, what removes or reports it, and its ID.
+fn separate(rows: &mut [Row]) {
+    let group = |act: Act| match act {
+        Act::AddReaction | Act::ViewReactions => 0,
+        Act::Edit | Act::Reply | Act::Forward | Act::NewThread | Act::ViewThread => 1,
+        Act::Delete | Act::Report => 3,
+        Act::CopyId => 4,
+        _ => 2,
+    };
+    let mut before = None;
+    for row in rows {
+        let group = group(row.act);
+        row.separated = before.replace(group).is_some_and(|before| before != group);
+    }
+}
+
 /// The open room's apps' message commands, as (command, name, app).
 fn apps(w: &Window, room: &str) -> Vec<(String, String, String)> {
     w.client
@@ -312,6 +329,25 @@ fn apps(w: &Window, room: &str) -> Vec<(String, String, String)> {
         .into_iter()
         .map(|command| (command.command, command.name, command.app_name))
         .collect()
+}
+
+/// A row's button in the toolbar was pressed: what the row does, with what
+/// the row folds open in a menu of its own.
+fn press(w: &mut Window, tx: &mut Tx, act: Act, plugin: &str, item: &str) {
+    if act == Act::Plugin {
+        w.plugin_menu_row(plugin);
+        return;
+    }
+    w.areas.messages.menu = None;
+    if matches!(act, Act::Apps | Act::Remind) {
+        let at = tx
+            .press_point()
+            .map_or(w.areas.messages.keys.at, |at| (at.window_x, at.window_y));
+        let mut menu = Menu::new(item.to_owned(), at, None);
+        menu.part = true;
+        w.areas.messages.menu = Some(menu);
+    }
+    run(w, tx, act, item);
 }
 
 /// A row was pressed, or its key.
@@ -324,15 +360,16 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
                 &mut menu.remind
             };
             *open = !*open;
+            if menu.part && !*open {
+                w.areas.messages.menu = None;
+            }
         }
         return;
     }
-    let selected = w
-        .areas
-        .messages
-        .menu
-        .as_mut()
-        .and_then(|menu| menu.selected.take());
+    let selected = w.areas.messages.menu.as_mut().map_or_else(
+        || w.areas.messages.selected.clone(),
+        |menu| menu.selected.take(),
+    );
     w.areas.messages.menu = None;
     let state = w.client.state();
     let Some(message) = state.message(item) else {

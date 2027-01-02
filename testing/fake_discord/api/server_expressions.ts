@@ -7,7 +7,8 @@ import { logAudit, removed } from "../chat/members.ts";
 import { keepPicture } from "../chat/profiles.ts";
 import { dispatch } from "../gateway/gateway.ts";
 import { aliceMay, serverRoles } from "../guild/permissions.ts";
-import { leftServer, setLeftServer } from "../guild/channels.ts";
+import { messages, nextId } from "../chat/messages.ts";
+import { guildChannel, leftServer, madeChannels, setLeftServer } from "../guild/channels.ts";
 import {
   emojiSlots,
   expressions,
@@ -19,9 +20,59 @@ import {
   type ServerEmoji,
   type ServerSticker,
 } from "../guild/expressions.ts";
-import { heldForMfa, serverSettings } from "../guild/guild.ts";
+import { ACTIVITY_FEED, heldForMfa, MUTABLE_FEATURES, serverSettings } from "../guild/guild.ts";
 import { guildChannels } from "../guild/channel_list.ts";
 import { guild } from "../guild/guild_wire.ts";
+
+/** Access and Community in PATCH /guilds/{id}: the features a client may
+ *  change (Safety Setup's and the Activity Feed's too), the owner's content level, and Community's channels, where "1"
+ *  makes #rules, or #moderator-only for the updates. COMMUNITY and DISCOVERABLE take
+ *  Administrator, and DISCOVERABLE more than "Server" has. */
+function guildFeatures(body: any, changes: Partial<typeof serverSettings>, invalid: (field: string, code: string, message: string) => Response): Response | null {
+  for (const field of ["rules_channel_id", "public_updates_channel_id", "safety_alerts_channel_id"] as const) {
+    if (!(field in body)) continue;
+    let id = body[field];
+    if (field !== "safety_alerts_channel_id" && id === "1") {
+      id = nextId(Date.now());
+      const channel = guildChannel(id, field === "rules_channel_id" ? "rules" : "moderator-only", 0, 0, null);
+      messages.set(id, []);
+      madeChannels.set(id, channel);
+      dispatch("CHANNEL_CREATE", channel);
+    }
+    if (id !== null && !guildChannels().some((known: any) => known.id === id && known.type === 0)) {
+      return invalid(field, "CHANNEL_TYPE_INVALID", "Invalid channel type");
+    }
+    changes[field] = id;
+  }
+  if ("preferred_locale" in body) changes.preferred_locale = String(body.preferred_locale);
+  if ("description" in body) {
+    if (String(body.description ?? "").length > 300) return invalid("description", "BASE_TYPE_MAX_LENGTH", "Must be 300 or fewer in length.");
+    changes.description = body.description || null;
+  }
+  if ("owner_configured_content_level" in body) {
+    if (![0, 1, 2, 3].includes(body.owner_configured_content_level)) {
+      return invalid("owner_configured_content_level", "BASE_TYPE_CHOICES", "Value must be one of {0, 1, 2, 3}.");
+    }
+    changes.owner_configured_content_level = body.owner_configured_content_level;
+  }
+  if ("features" in body) {
+    if (!Array.isArray(body.features)) return invalid("features", "BASE_TYPE_BAD_TYPE", "Only lists may be used in an array.");
+    const wanted: string[] = body.features.map(String);
+    const differs = (feature: string) => wanted.includes(feature) !== serverSettings.features.includes(feature);
+    if ((differs("COMMUNITY") || differs("DISCOVERABLE")) && !aliceMay(3)) return json({ message: "Missing Permissions", code: 50013 }, 403);
+    if (differs("DISCOVERABLE") && wanted.includes("DISCOVERABLE")) {
+      return invalid("features", "GUILD_DISCOVERY_REQUIREMENTS", "This server doesn't meet Server Discovery's requirements.");
+    }
+    if (differs("PRUNE_REQUIRES_ADMIN") && serverSettings.owner !== ALICE) return json({ message: "Missing Permissions", code: 50013 }, 403);
+    if (ACTIVITY_FEED.every((feature) => wanted.includes(feature))) {
+      return invalid("features", "GUILD_FEATURES_INVALID", "Only one of these features can be set.");
+    }
+    // What a client may not turn stays as it is, sent or left out.
+    const mutable = (feature: string) => MUTABLE_FEATURES.includes(feature);
+    changes.features = [...serverSettings.features.filter((known) => !mutable(known)), ...wanted.filter(mutable)];
+  }
+  return null;
+}
 
 export async function serverExpressionsRoutes(req: Request, path: string, origin: string, url: URL, method: string, login: string | null, where: () => string | undefined): Promise<Response | null> {
   let m: RegExpMatchArray | null;
@@ -250,8 +301,10 @@ export async function serverExpressionsRoutes(req: Request, path: string, origin
         changes.default_message_notifications = body.default_message_notifications;
       }
       if ("premium_progress_bar_enabled" in body) changes.premium_progress_bar_enabled = !!body.premium_progress_bar_enabled;
+      const refused = guildFeatures(body, changes, invalid);
+      if (refused) return refused;
       // Safety Setup's; a Community server can't go below its lowest.
-      const community = has("COMMUNITY");
+      const community = (changes.features ?? serverSettings.features).includes("COMMUNITY");
       if ("verification_level" in body) {
         const level = body.verification_level;
         if (![0, 1, 2, 3, 4].includes(level) || (community && level === 0)) {

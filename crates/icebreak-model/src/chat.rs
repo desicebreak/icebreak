@@ -7,6 +7,7 @@ use crate::{capability::RoomCapabilities, network::Network};
 mod channels;
 mod discovery;
 mod embeds;
+mod game_card;
 mod media;
 mod members;
 mod messages;
@@ -36,6 +37,7 @@ pub use discovery::{
 pub use embeds::{
     Beside, ButtonStyle, Card, CardButton, CardOption, CardRow, Embed, EmbedField, ForwardOrigin,
 };
+pub use game_card::{GameCard, GameCardUnder, GameItem, GameStat};
 pub use media::{
     Attachment, Placement, Video, VideoCommand, VoiceMessage, VoicePlayback, VoiceTuning,
 };
@@ -71,17 +73,19 @@ pub use search::{
     SearchHit, SearchSort, Searched, Topic, UnreadPage,
 };
 pub use servers::{
-    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,
-    Muting, NotificationChange, Notifications, NotifyLevel, Permission, Permissions, Role,
-    ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit,
-    VoicePerson, VoiceRegion,
+    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, EventPlace,
+    ListedCategory, Muting, NewEvent, NotificationChange, Notifications, NotifyLevel, Permission,
+    Permissions, Role, ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole,
+    ThreadEdit, VoicePerson, VoiceRegion,
 };
 pub use snippets::{notification_text, plain_snippet, plain_text, reply_snippet, sort_members};
 pub use threads::{
     CustomEmoji, ForumTag, ListedThread, PostStarter, PostStarters, RecentMessage, ShownEmoji,
     ThreadLink, ThreadPerson,
 };
-pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, share_slice, sync_list};
+pub use uploads::{
+    MAX_DESCRIPTION, OutgoingFile, Refusal, Staged, file_size, share_list, share_slice, sync_list,
+};
 
 /// The text limit Icebreak enforces before queueing a message or an edit.
 pub const MAX_MESSAGE_BYTES: usize = 16_000;

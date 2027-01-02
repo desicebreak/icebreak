@@ -1,31 +1,115 @@
 //! Server Settings > Roles: role list with search, create, reorder, duplicate,
 //! and delete, plus the open role editor (Display / Permissions / Members) and
-//! confirmation/add-members dialogs.
+//! confirmation/add-members dialogs. A wide page has the open role beside the
+//! list ([`Spread`]), each part scrolling by itself.
 
 mod editor;
 mod list;
 mod members;
+mod permissions;
 
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
     Action, RoleConfirm, RoleInput, RoleLock, RolesPage, ServerSettings, SettingsAction,
 };
 use icebreak_text::i18n::{fill, tr};
-use rune::{El, col, el, row};
+use rune::{El, ScrollSpec, col, el, row};
 
 use super::over;
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
+    sheet,
     widgets::{Kind, button},
     window::Window,
 };
 
 pub fn roles(w: &Window, core: &ServerSettings, page: &RolesPage) -> El {
     let rules = w.client.app.role_rules(&core.server);
-    if let Some(draft) = &page.open {
-        return editor::view(w, page, draft, &rules);
+    let room = sheet::wide_room(w);
+    let spread = Spread::of(w);
+    if spread == Spread::One {
+        return match &page.open {
+            Some(draft) => editor::view(w, page, draft, &rules, room),
+            None => list::list(w, page, rules, false),
+        };
     }
-    list::list(w, page, &rules)
+    let width = if spread == Spread::Columns {
+        460.0
+    } else {
+        380.0
+    };
+    let height = tall(w);
+    let list = part(
+        "server-settings/roles/list",
+        height,
+        list::list(w, page, rules.clone(), true),
+    )
+    .w(width);
+    let rest = room - width - BETWEEN;
+    let open = page.open.as_ref().map(|draft| {
+        if spread == Spread::Columns {
+            return editor::columns(w, page, draft, &rules, (rest, height));
+        }
+        part(
+            "server-settings/roles/open",
+            height,
+            editor::view(w, page, draft, &rules, rest - GRIP),
+        )
+        .w(rest)
+    });
+    row()
+        .w_full()
+        .gap(BETWEEN)
+        .items_start()
+        .child(list)
+        .children(open)
+}
+
+/// The room between a wide page's parts.
+const BETWEEN: f32 = 32.0;
+/// What a part leaves beside its content for its scroll bar.
+const GRIP: f32 = 12.0;
+
+/// How a page lays Roles out, by its width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spread {
+    /// The list, or the open role in its place.
+    One,
+    /// The open role, a tab at a time, beside the list.
+    Two,
+    /// The open role's tabs in columns beside the list.
+    Columns,
+}
+
+impl Spread {
+    pub fn of(w: &Window) -> Self {
+        let room = sheet::wide_room(w);
+        if w.compact() || room < 1100.0 {
+            Self::One
+        } else if room < 1900.0 {
+            Self::Two
+        } else {
+            Self::Columns
+        }
+    }
+}
+
+/// The height the settings leave a page's parts: the window's less the
+/// card's margins, its head, and the page's own.
+fn tall(w: &Window) -> f32 {
+    (w.mobile.layout().height - 80.0 - 51.0 - 32.0 - 24.0 - 2.0).max(320.0)
+}
+
+/// `content` scrolling by itself beside the page's other parts.
+fn part(key: &str, height: f32, content: El) -> El {
+    col()
+        .key(key.to_owned())
+        .h(height)
+        .min_w(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(col().w_full().pr(GRIP).child(content))
 }
 
 /// Why a role can't be changed, in Discord's words.

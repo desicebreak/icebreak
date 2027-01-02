@@ -7,9 +7,9 @@ use crate::{
     settings::{account as account_page, connected_apps},
 };
 use icebreak_rune_kit::layer::Layer;
-use icebreak_rune_kit::{device_menu, window::Window};
+use icebreak_rune_kit::window::Window;
 use icebreak_rune_people::{
-    profile_card, profile_editor, profile_full, status::editor as status_editor,
+    profile_card, profile_editor, profile_full, profile_panel, status::editor as status_editor,
 };
 
 /// True when this area closed something at `layer`.
@@ -22,8 +22,7 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
                 || status_editor::escape(w)
                 || accounts::escape(w)
         }
-        Layer::Overlay => false,
-        Layer::Menu => device_menu::escape(w),
+        Layer::Overlay | Layer::Menu => false,
     }
 }
 
@@ -36,6 +35,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     changed |= profile_editor::sync(w);
     changed |= profile_full::sync(w);
     changed |= profile_card::sync(w, tx);
+    changed |= profile_panel::sync(w);
     changed
 }
 
@@ -47,5 +47,4 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     out.extend(accounts::dialog(w));
     out.extend(status_editor::dialog(w));
     out.extend(account_page::username_dialog(w));
-    out.extend(device_menu::overlay(w));
 }

@@ -20,8 +20,9 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
             ServerPrivacy,
             EditServerProfile,
             HideMuted,
+            ReportServer,
             LeaveServer,
-            CopyId
+            CopyServerInfo
         ],
         "as Discord's dropdown orders them"
     );

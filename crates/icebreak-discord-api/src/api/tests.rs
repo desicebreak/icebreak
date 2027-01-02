@@ -72,6 +72,7 @@ fn a_forum_post_nests_its_first_message() {
     let upload = super::Upload {
         filename: "crash.png".into(),
         uploaded_filename: "uploads/1/crash.png".into(),
+        description: Some("A stack trace".into()),
     };
     assert_eq!(
         super::post_body("Crash", 4320, &["7".into()], "It closes.", &[upload]),
@@ -82,7 +83,7 @@ fn a_forum_post_nests_its_first_message() {
             "message": {
                 "content": "It closes.",
                 "attachments": [
-                    { "id": "0", "filename": "crash.png", "uploaded_filename": "uploads/1/crash.png" },
+                    { "id": "0", "filename": "crash.png", "uploaded_filename": "uploads/1/crash.png", "description": "A stack trace" },
                 ],
             },
         })

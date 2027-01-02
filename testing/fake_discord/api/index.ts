@@ -3,9 +3,14 @@ import { apiToken, SECOND_TOKEN, TOKEN } from "../base/config.ts";
 import { json, unknown } from "../base/http.ts";
 import { heldForMfa, mfa, needsMfa } from "../guild/guild.ts";
 import { invalidRemoteTicket, seal, tickets } from "../gateway/remote_auth.ts";
+import { serverManagingRoutes } from "./server_managing.ts";
 import { serverSettingsRoutes } from "./server_settings.ts";
+import { serverProfileRoutes } from "./server_profile.ts";
+import { serverPeopleRoutes } from "./server_people.ts";
 import { serverExpressionsRoutes } from "./server_expressions.ts";
+import { serverTagRoutes } from "./server_tag.ts";
 import { soundboardProfilesRoutes } from "./soundboard_profiles.ts";
+import { profileTabsRoutes } from "./profile_tabs.ts";
 import { messageRoutes } from "./messages.ts";
 import { threadRoutes } from "./threads_and_reads.ts";
 import { accountRoutes } from "./account.ts";
@@ -92,7 +97,7 @@ export async function api(req: Request, path: string, origin: string): Promise<R
     }
   };
 
-  for (const routes of [serverSettingsRoutes, serverExpressionsRoutes, soundboardProfilesRoutes, messageRoutes, threadRoutes, accountRoutes, channelRoutes, moderationRoutes, callAndInviteRoutes, eventAndCommandRoutes, savedMessageRoutes, reportingRoutes]) {
+  for (const routes of [serverManagingRoutes, serverSettingsRoutes, serverProfileRoutes, serverPeopleRoutes, serverExpressionsRoutes, serverTagRoutes, soundboardProfilesRoutes, profileTabsRoutes, messageRoutes, threadRoutes, accountRoutes, channelRoutes, moderationRoutes, callAndInviteRoutes, eventAndCommandRoutes, savedMessageRoutes, reportingRoutes]) {
     const response = await routes(req, path, origin, url, method, login, where);
     if (response) return response;
   }

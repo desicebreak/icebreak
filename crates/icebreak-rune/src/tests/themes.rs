@@ -215,3 +215,24 @@ fn appearance_swatches_and_account_link_work_at_narrow_desktop_width() {
     super::press(&mut rt, "settings/close");
     assert!(!rt.state.settings.open);
 }
+
+#[test]
+fn protect_contrast_goes_on_and_off_at_once() {
+    let mut runtime = preview();
+    let bad = icebreak_themes::theme::BUILT_IN
+        .iter()
+        .find(|theme| {
+            let on = icebreak_rune_kit::look::colour(theme.theme.on_accent);
+            icebreak_rune_kit::look::Look::of(&theme.theme).on_accent != on
+        })
+        .expect("a theme with words that are hard to read on its accent");
+    let own = icebreak_rune_kit::look::colour(bad.theme.on_accent);
+    runtime.state.prefs.set_theme(bad.id);
+    for (on, kept) in [(false, true), (true, false)] {
+        runtime.state.prefs.put("protect_contrast", &on);
+        runtime.invalidate();
+        runtime.frame(1.0 / 60.0);
+        runtime.frame(1.0 / 60.0);
+        assert_eq!(runtime.state.look.on_accent == own, kept, "{on}");
+    }
+}

@@ -201,6 +201,18 @@ fn entries_read_as_discords_sentences_and_lines() {
         ]
     );
     assert_eq!(rows[1].lines[1].items, ["Kick Members", "View Channels"]);
+    // The details have a field's two values, and where the row's things are.
+    let sides = rows[1].lines[0].sides.as_deref().unwrap();
+    assert_eq!(
+        (sides.was.as_str(), sides.now.as_str()),
+        ("Helpers", "Helpers+")
+    );
+    assert!(rows[0].lines[0].reason && rows[0].lines[0].sides.is_none());
+    assert_eq!(
+        (rows[0].target.as_deref(), &*rows[0].about),
+        (Some("5"), "mallory")
+    );
+    assert_eq!((rows[2].action, rows[2].entries), (24, 2));
     // Grouped: the oldest's id, both times, every change in order.
     assert_eq!(
         (rows[2].id.to_string(), rows[2].start < rows[2].end),
@@ -248,13 +260,6 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
             .is_empty(),
         "one at a time"
     );
-    assert!(
-        app.dispatch(Action::Settings(SettingsAction::AuditLog(
-            AuditInput::Action(Some(20))
-        )))
-        .is_empty(),
-        "filters wait, as in Discord's client"
-    );
     app.apply(Event::Server(ServerEvent::AuditLogLoaded {
         server: SERVER.into(),
         query: older,
@@ -277,7 +282,10 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
             action: None
         }
     );
-    assert!(page(&app).rows.is_empty() && page(&app).fetching());
+    // Those fetched that match show meanwhile.
+    assert_eq!(page(&app).rows.len(), 1);
+    assert!(page(&app).fetching());
+    assert_eq!(page(&app).summary.entries, AUDIT_PAGE as u32 + 1);
     // An answer to another query is dropped.
     app.apply(Event::Server(ServerEvent::AuditLogLoaded {
         server: SERVER.into(),
@@ -291,6 +299,24 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
         result: Err("no".into()),
     }));
     assert!(page(&app).failed && !page(&app).fetching());
+    assert_eq!(page(&app).rows.len(), 1);
+    // With no filter everything fetched is back, and nothing is asked.
+    let all = app.dispatch(Action::Settings(SettingsAction::AuditLog(
+        AuditInput::User(None),
+    )));
+    assert!(all.is_empty());
+    assert_eq!(page(&app).rows.len(), AUDIT_PAGE + 1);
+
+    // Another filter while Discord answers takes its place.
+    let filter = |app: &mut Application, action| {
+        let effects = app.dispatch(Action::Settings(SettingsAction::AuditLog(
+            AuditInput::Action(action),
+        )));
+        asked(&effects).cloned()
+    };
+    assert_eq!(filter(&mut app, Some(20)).unwrap().action, Some(20));
+    assert_eq!(filter(&mut app, Some(22)).unwrap().action, Some(22));
+    assert_eq!(page(&app).rows.len(), AUDIT_PAGE);
 }
 
 #[test]
@@ -314,13 +340,20 @@ fn a_row_opens_its_lines_one_at_a_time() {
             AuditInput::Toggle(row),
         )));
     };
-    toggle(&mut app, 0);
-    assert_eq!(page(&app).open, Some(0));
-    toggle(&mut app, 1);
-    assert_eq!(page(&app).open, Some(1));
-    // A row with nothing to show doesn't open.
-    toggle(&mut app, 2);
-    assert_eq!(page(&app).open, Some(1));
-    toggle(&mut app, 1);
+    let ids: Vec<u64> = page(&app).rows.iter().map(|row| row.id).collect();
+    assert_eq!(page(&app).chosen().map(|row| row.id), Some(ids[0]));
+    toggle(&mut app, ids[0]);
+    assert_eq!(page(&app).open, Some(ids[0]));
+    toggle(&mut app, ids[1]);
+    assert_eq!(page(&app).open, Some(ids[1]));
+    // A row with nothing to show doesn't open, but its details show beside
+    // the list.
+    toggle(&mut app, ids[2]);
+    assert_eq!(page(&app).open, Some(ids[1]));
+    toggle(&mut app, ids[1]);
     assert_eq!(page(&app).open, None);
+    app.dispatch(Action::Settings(SettingsAction::AuditLog(
+        AuditInput::Choose(ids[2]),
+    )));
+    assert_eq!(page(&app).chosen().map(|row| row.id), Some(ids[2]));
 }

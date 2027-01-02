@@ -12,6 +12,8 @@ export type File = {
   draw?: (width: number, height: number) => Uint8Array;
   /** A voice message's recording: how long it plays, and its loudness. */
   voice?: { seconds: number; waveform: Uint8Array };
+  /** Its alt text. */
+  description?: string;
 };
 
 export const files = new Map<string, File>();
@@ -32,6 +34,7 @@ export function wireAttachment(file: File, origin: string) {
     url: `${origin}/${path}`,
     proxy_url: `${origin}/media/${path}`,
     content_type: file.contentType,
+    ...(file.description ? { description: file.description } : {}),
     ...(file.width ? { width: file.width, height: file.height } : {}),
     ...(file.voice
       ? { duration_secs: file.voice.seconds, waveform: Buffer.from(file.voice.waveform).toString("base64") }

@@ -6,16 +6,17 @@ use std::sync::Arc;
 
 use icebreak_app_state::aside::Aside;
 use icebreak_app_state::{
-    BrowseChannels, ChannelSection, ChannelSettingsScreen, DmScreen, EmojiPage, IntegrationsPage,
-    Navigation, Overwrites, PictureEdit, Pins, ProfilePage, ProfileView, RolesPage, Search,
-    ServerSettings, SettingsPage, SoundDraft, SoundboardPage, StickerDraft, StickersPage,
-    TemplatePage,
+    AccessPage, AutoModPage, BrowseChannels, ChannelSection, ChannelSettingsScreen, CommunityPage,
+    DmScreen, EmojiPage, IntegrationsPage, Navigation, Overwrites, Pins, ProfilePage, ProfileView,
+    RolesPage, RuleDraft, Search, ServerSettings, SettingsPage, SoundDraft, SoundboardPage,
+    StickerDraft, StickersPage, TemplatePage,
 };
 use icebreak_model::capability::Capability;
 use icebreak_model::chat::{ChannelKind, ChannelSettings, Profile, SearchSort};
 use icebreak_protocol::chat::{
-    ChannelOverwrite, GuildSettings, ServerEmoji, ServerIntegration, ServerProfile, ServerRoles,
-    ServerSound, ServerSticker, ServerWebhook, SettingsSection, SoundForm, StickerForm,
+    AutoModRule, AutoModTrigger, ChannelOverwrite, GuildSettings, ServerAccess, ServerCommunity,
+    ServerEmoji, ServerIntegration, ServerProfile, ServerRoles, ServerSound, ServerSticker,
+    ServerWebhook, SettingsSection, SoundForm, StickerForm,
 };
 use icebreak_rune_kit::ui::settings::Section;
 use rune::Runtime;
@@ -107,7 +108,7 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
     let original = ServerProfile {
         name: "A server with a rather long name".into(),
         description: "We draw windows.".into(),
-        icon: None,
+        ..Default::default()
     };
     let emoji = EmojiPage::new(
         vec![ServerEmoji {
@@ -154,6 +155,7 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
             channel_id: Some("c1".into()),
             name: "A webhook with a long name".into(),
             token: None,
+            ..Default::default()
         }]),
         integrations: Some(vec![ServerIntegration {
             id: "i1".into(),
@@ -161,6 +163,7 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
             kind: "discord".into(),
             enabled: true,
             account_name: Some("organisation".into()),
+            ..Default::default()
         }]),
         ..Default::default()
     };
@@ -168,12 +171,7 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
         (
             "server profile",
             SettingsSection::Profile,
-            SettingsPage::Profile(ProfilePage {
-                name: original.name.clone(),
-                description: original.description.clone(),
-                icon: PictureEdit::Keep,
-                original,
-            }),
+            SettingsPage::Profile(Box::new(ProfilePage::new(original))),
         ),
         (
             "emoji",
@@ -199,6 +197,38 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
             "template",
             SettingsSection::Template,
             SettingsPage::Template(Box::<TemplatePage>::default()),
+        ),
+        (
+            "access",
+            SettingsSection::Access,
+            SettingsPage::Access(Box::new(AccessPage::new(ServerAccess {
+                rules_on: true,
+                rules: vec!["Be respectful to everyone in the server".into()],
+                ..ServerAccess::default()
+            }))),
+        ),
+        (
+            "automod",
+            SettingsSection::AutoMod,
+            SettingsPage::AutoMod(Box::new(AutoModPage::new(vec![AutoModRule {
+                id: "1".into(),
+                name: "A rule with a long name that goes on".into(),
+                block: true,
+                ..AutoModRule::default()
+            }]))),
+        ),
+        (
+            "automod rule",
+            SettingsSection::AutoMod,
+            SettingsPage::AutoMod(Box::new(AutoModPage {
+                open: Some(RuleDraft::new(AutoModTrigger::Words)),
+                ..AutoModPage::default()
+            })),
+        ),
+        (
+            "community",
+            SettingsSection::Community,
+            SettingsPage::Community(Box::new(CommunityPage::new(ServerCommunity::default()))),
         ),
         (
             "roles",

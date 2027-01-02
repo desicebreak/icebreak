@@ -69,6 +69,10 @@ pub struct ChatServer {
     /// The room ids of the channels this account pinned to the top of its
     /// channel list, a Discord server's, in the order they show there.
     pub pinned: Vec<String>,
+    /// How many posts are new in each of its forums that has any, by the
+    /// forum's room id: made since it was last read, and neither followed nor
+    /// opened by this account.
+    pub new_posts: Vec<(String, u64)>,
     /// The address of its banner, which tops its channel list.
     pub banner: Option<String>,
     /// Verified or partnered, which its name carries a tick for.
@@ -114,6 +118,26 @@ pub struct ServerEvent {
     /// Under way now.
     pub active: bool,
     pub interested: u64,
+}
+
+/// Where a new scheduled event happens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EventPlace {
+    /// A voice channel, or a stage, by its room id.
+    Channel { room: String, stage: bool },
+    /// Somewhere outside the network, in the words of whoever makes it.
+    Elsewhere(String),
+}
+
+/// A scheduled event to make. One elsewhere needs an end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewEvent {
+    pub name: String,
+    pub description: String,
+    pub place: EventPlace,
+    /// When it starts and ends, in Unix milliseconds.
+    pub start_ms: u64,
+    pub end_ms: Option<u64>,
 }
 
 /// Where a Discord channel or category goes in its server's channel list.

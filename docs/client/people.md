@@ -14,15 +14,17 @@ offline a ring, and mobile-only a phone.
   keeps the choice and moves an open list between those two positions.
 - The member list (`crates/icebreak-rune-people/src/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
-  display name colours, server tag, role icon, boosting gem, timeout clock
+  display name colours, server tag, role icon, the owner's crown ("Server Owner", or "Group Owner" in a
+  group DM), boosting gem, timeout clock
   and activity line. A custom status with words takes that line; otherwise a
   game being played shows as a green controller and its name, an emoji-only
-  status after it. Role gradients take priority over display name colours.
+  status after it; without a game, music shows behind a green note, and a
+  stream or something watched behind a green screen. Role gradients take priority over display name colours.
   Appearance controls decorations, nameplates, tags and colour treatments.
   The window requests stills for visible members and asks for moving
   collectibles on hover when animation is enabled.
-  Above the roster, Activity shows three cards with a member, title, time
-  and artwork. A live presence image takes priority over the feed thumbnail.
+  Above the roster, Activity shows three cards with a member (in their role's
+  colour while the list has them), title, time, streak and artwork. A live presence image takes priority over the feed thumbnail.
   Select a card to open the profile. The eye saves card visibility across
   restarts. The arrow expands the feed in a scrollable area that leaves
   room for the member list. Placeholder rows reserve space while members
@@ -46,7 +48,9 @@ offline a ring, and mobile-only a phone.
   tag (OFFICIAL on Discord's own), the voice channel they're in (a click
   goes to it, in its server) or what they're up to, a group's members, and its
   nameplate under the pointer or while open, filling the row to its edges and
-  6 px corners; a new DM offers Wave, which sends 👋.
+  6 px corners. At rest every name and the line under it is the same muted
+  grey, a muted DM's too; its person's name colours show with the nameplate.
+  A new DM offers Wave, which sends 👋.
 - A right click on a member, a DM or a message's author opens the person's
   menu, built from the core's `person_choices`:
   Profile, Mention, Message, Call, Add Note,
@@ -84,7 +88,7 @@ offline a ring, and mobile-only a phone.
   `Action::OpenActivityButton`: the core answers with
   `Effect::AskToOpen`, the "Leaving Icebreak" question, always asked
   here as nothing shows the address before the click), the mutual line
-  (which opens the full profile on its tab; in the docked card with no
+  (which opens the full profile on its tab; with no
   mutual friend it leads with the first three mutual servers' icons, 16 px
   and overlapping, then the servers' count), the bio cut to three lines
   with View full bio, the roles, the connections when Appearance's "Show
@@ -92,35 +96,57 @@ offline a ring, and mobile-only a phone.
   floating card only, drawn by the full profile's `connections`), and a box
   that messages them. Right-click an avatar on a profile card or click it
   in the full profile to open it in the image viewer. The full
-  profile is as tall as what it shows, up to the window but 48 px around it
-  and to 1080 by 860 px, and
-  has the card down its left, with the status in a bubble and the buttons on
-  one line under the name (Message, or Add Friend to a stranger, over the
-  room left by square ones for the friendship, Block and More, which opens
-  the person's menu; a friend request has a line of its own), Member Since, Friends Since, the roles, connections
+  profile fills the window but 48 px around it, up to 1600 by 1200 px, and
+  has the card down its whole left, 38% of it and up to 480 px wide, on the
+  person's own colours (`profile_theme.rs`), with the status in a bubble and
+  the buttons on one line under the name: Message, or Add Friend to a
+  stranger, over the room left by square ones, each an icon with a tip, for
+  Start Call, Invite to Server, the friend nickname and Mute
+  (`profile_tools.rs`), the friendship, Block and More, which opens the
+  person's menu, those on offer; where they don't fit beside the main button
+  they go on under it, and a friend request has a line of its own. Then come
+  Member Since, Friends Since, the roles, connections
   and the note (saved on Enter, and as the profile closes, grows or goes
   to another person; Escape puts back what was kept), and its tabs on the
   right: Board, Activity (the voice card of the call they're in first, what
-  they're doing, then recent activity and the first mutual servers and
-  friends; the card on the left leaves the first two to it), Wishlist, Mutual
-  Friends (with a search over more than eight) and
-  Mutual Servers, each in as many columns as fit, up to three, the Board and
-  Activity up to two (a server clicked shows its card over the profile:
+  they're doing, then recent activity; the card on the left leaves these to it) and
+  Wishlist. Under each tab's page is what's shared: Mutual Friends (with a
+  search over more than eight) and Mutual Servers, in as many columns as fit,
+  up to four, and under the Board what they're doing too. The mutual line of a
+  floating card opens the full profile with those first. A phone's full
+  profile keeps the mutual line and has a tab for each instead. The Board and
+  Activity take up to three columns, and a board's list of games shows two
+  lines of covers before Show more (a server clicked shows its card over the profile:
   its banner and icon, name, members and
   channels, their nickname there, and Go to server; clicking its icon
   opens it in the image viewer), the tab settled as
   the profile opens or goes to another person, so a Board that comes with
   Discord's answer doesn't take over, rows the shape of
   what's coming while Discord hasn't said, and Discord's words while a tab is empty. A mutual tab
-  asks only for the pictures of the rows its scroll shows (`rows_shown`). A one-to-one DM has the
-  card docked beside it, with what the DM list knows of them now, and
-  View Full Profile at its foot, a 40 px button; the docked card of a
-  private profile (not this account's own) has a "Private Profile" bar, 32
-  px, over its banner in the profile's colour, mostly dark, and a note under
-  the mutual line that the profile is private and a friend would see more;
-  its Member Since has no Discord logo and its mutual line is the faded
-  ink; the header's profile button shows or
-  hides it, kept in `layout.toml`. Activities' times and a song's bar
+  asks only for the pictures of the rows its scroll shows (`rows_shown`). A one-to-one DM has their
+  profile in a panel beside it (`profile_panel.rs`), 320 to 440 px wide by
+  the window's width, with what the DM list knows of them at first. Under the
+  name, badges (all of them) and mutual line are the bio (3, 8 or 16 lines by
+  the window's height, then View full bio), Member Since beside Friends Since,
+  all they're doing, the last four
+  things they did, Game Collection (the games on their board, each once) and
+  Wishlist as one row of pictures each, with "+N" for what doesn't fit and a
+  press opening that tab, the roles,
+  connections and the note. Nothing shows for what they don't have. View Full
+  Profile stays at its foot, a 40 px button; the full profile opens with what
+  the panel has. The header's profile button shows or hides the panel, kept as
+  `profile_panel` in `layout.toml`; until it's pressed, the panel shows in a
+  window 1100 px wide or more. A phone's button opens the full profile.
+  The floating card and the panel lie on the profile's own two colours
+  (`profile_theme.rs`), edged with them: each covered 60% with black, or white
+  on a light theme, and further if the theme's text doesn't read on it, its
+  fainter words lifted towards the text. The full
+  profile keeps the theme's ground.
+  A private profile (not this account's own) has a "Private Profile" bar with
+  a lock, 32 px, over its banner on both, and a note that some of it is
+  hidden, which to a stranger adds that a friend would see more
+  (`profile_private.rs`); a phone's page and the full profile have both in
+  the column. Activities' times and a song's bar
   move each second as they're drawn. A profile's effect
   lies over the card, the docked one and the full
   profile's left: its still at rest, and while the pointer is on the card

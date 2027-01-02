@@ -66,15 +66,16 @@ fn the_card_enlarges_and_the_full_profile_lists_what_is_shared() {
         runtime.find("profile/enlarge").is_none(),
         "the card is the modal's"
     );
-    for tab in ["Activity", "Friends", "Servers"] {
-        assert!(
-            runtime.find(&format!("profile-full/tab/{tab}")).is_some(),
-            "{tab} tab"
-        );
+    // What's shared is on the page itself, with no tab or line for it.
+    assert!(runtime.find("profile-full/tab/Activity").is_some());
+    for gone in [
+        "profile-full/tab/Friends",
+        "profile-full/tab/Servers",
+        "profile/mutual-friends",
+    ] {
+        assert!(runtime.find(gone).is_none(), "{gone}");
     }
-    press(&mut runtime, "profile-full/tab/Friends");
     assert!(runtime.find("profile-full/friend/3").is_some());
-    press(&mut runtime, "profile-full/tab/Servers");
     assert!(runtime.find("profile-full/server/s1").is_some());
     runtime.key(KeyEvent {
         key: Key::Escape,
@@ -89,12 +90,13 @@ fn an_empty_tab_has_discords_words_and_a_board_expands() {
     let mut runtime = preview();
     let mut profile = person();
     profile.friends.clear();
+    profile.recent_came = true;
     profile.board_asked = true;
     profile.board_named = true;
     profile.widgets = vec![ProfileWidget {
         title: "Games I Like".into(),
         lists_games: true,
-        games: (0..10)
+        games: (0..40)
             .map(|index| ProfileGame {
                 id: index.to_string(),
                 name: format!("Game {index}"),
@@ -108,7 +110,7 @@ fn an_empty_tab_has_discords_words_and_a_board_expands() {
     assert!(runtime.find("profile-full/widget/0").is_some());
     press(&mut runtime, "profile-full/widget/0");
     assert!(runtime.state.areas.profile.full.expanded.contains(&0));
-    press(&mut runtime, "profile-full/tab/Friends");
+    press(&mut runtime, "profile-full/tab/Activity");
     assert!(runtime.find("profile-full/empty").is_some());
 }
 
@@ -147,10 +149,10 @@ fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
 }
 
 #[test]
-fn the_full_profile_is_as_tall_as_it_needs_with_its_buttons_on_one_line() {
+fn the_full_profile_fills_the_window_with_its_buttons_on_one_line() {
     let mut runtime = preview();
     for (width, height, wide, most) in [
-        (1920.0, 1080.0, 1080.0, 860.0),
+        (1920.0, 1080.0, 1600.0, 984.0),
         (1000.0, 700.0, 904.0, 604.0),
     ] {
         runtime.set_viewport((width, height), 1.0);
@@ -160,7 +162,9 @@ fn the_full_profile_is_as_tall_as_it_needs_with_its_buttons_on_one_line() {
         super::at_rest(&mut runtime);
         let [_, _, w, h] = rect(&runtime, "profile-full");
         assert_eq!(w, wide, "at {width}x{height}");
-        assert!((440.0..most).contains(&h), "{h} at {width}x{height}");
+        assert_eq!(h, most, "at {width}x{height}");
+        let [_, top, _, tall] = rect(&runtime, "profile-full/card");
+        assert_eq!(tall, most - 32.0, "the card goes down to the end, {top}");
         let line = rect(&runtime, "profile/message")[1];
         for key in ["profile/unfriend", "profile/block", "profile/more"] {
             assert_eq!(rect(&runtime, key)[1], line, "{key}");
@@ -174,6 +178,51 @@ fn the_full_profile_is_as_tall_as_it_needs_with_its_buttons_on_one_line() {
         let [_, top, _, tall] = rect(&runtime, "profile-full/card");
         assert!(top + tall <= y + h, "the card scrolls inside it");
     }
+}
+
+#[test]
+fn a_card_press_on_mutual_friends_puts_them_over_the_rest() {
+    let mut runtime = preview();
+    let mut profile = person();
+    profile.activities = vec![Activity::new(Kind::Playing, "Chess")].into();
+    show(&mut runtime, profile, false);
+    press(&mut runtime, "profile/mutual-servers");
+    super::at_rest(&mut runtime);
+    let servers = rect(&runtime, "profile-full/shared/Servers")[1];
+    let friends = rect(&runtime, "profile-full/shared/Friends")[1];
+    let playing = rect(&runtime, "profile/activity-more/2")[1];
+    assert!(servers < friends && friends < playing);
+}
+
+#[test]
+fn the_full_profile_has_more_of_their_menu_as_buttons() {
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    state.preview = false;
+    state.discord_mut().user = Some("1".into());
+    state.discord_mut().friends = vec![icebreak_model::chat::Friend {
+        tag: None,
+        id: "2".into(),
+        name: "Cat".into(),
+        nickname: None,
+        avatar: None,
+        decoration: None,
+        presence: Some(icebreak_model::chat::Presence::Online),
+        activity: None,
+        activities: Arc::from([]),
+        since: None,
+        style: None,
+    }]
+    .into();
+    show(&mut runtime, person(), true);
+    super::at_rest(&mut runtime);
+    let (tool, more) = ("profile/tool/AddNickname", "profile/more");
+    assert_eq!(
+        rect(&runtime, tool)[1..],
+        [rect(&runtime, more)[1], 32.0, 32.0]
+    );
+    show(&mut runtime, person(), false);
+    assert!(runtime.find(tool).is_none(), "not on the card");
 }
 
 #[test]
@@ -258,5 +307,49 @@ fn an_activitys_menu_shows_all_activity_or_its_privacy() {
     assert_eq!(
         runtime.state.settings.section,
         icebreak_rune_settings::settings::Section::Games
+    );
+}
+
+#[test]
+fn a_games_card_shows_what_the_game_says_of_them() {
+    use icebreak_model::chat::{GameCard, GameCardUnder, GameStat};
+    let mut runtime = preview();
+    let mut profile = person();
+    let stat = |value: &str, label: &str| GameStat {
+        value: value.into(),
+        label: Some(label.into()),
+    };
+    profile.widgets = vec![ProfileWidget {
+        title: "Starfield Outpost".into(),
+        application: Some("20".into()),
+        card: Some(Box::new(GameCard {
+            title: Some("Bass Bea".into()),
+            subtitles: vec!["Server: Europe".into()],
+            under: GameCardUnder::Stats(vec![stat("56", "Level"), stat("1,024", "Crew")]),
+            ..Default::default()
+        })),
+        ..Default::default()
+    }];
+    profile.board_asked = true;
+    profile.board_named = true;
+    show(&mut runtime, profile, true);
+    let elements = runtime.elements();
+    let said: Vec<&str> = elements
+        .iter()
+        .filter_map(|element| element.text.as_deref())
+        .collect();
+    for words in [
+        "Starfield Outpost",
+        "Bass Bea",
+        "Server: Europe",
+        "56",
+        "Crew",
+    ] {
+        assert!(said.contains(&words), "no {words}: {said:?}");
+    }
+    assert!(
+        !said
+            .iter()
+            .any(|words| words.contains("only shows in Discord"))
     );
 }

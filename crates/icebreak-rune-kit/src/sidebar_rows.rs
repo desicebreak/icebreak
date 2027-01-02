@@ -60,6 +60,9 @@ pub fn rows(
                     }
                 }
             }
+            for (forum, new) in &server.new_posts {
+                forum_counts.entry(forum.clone()).or_default().0 += new;
+            }
             movable = server_rows(
                 state,
                 rooms,

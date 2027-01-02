@@ -271,8 +271,8 @@ impl WindowWindow for Window {
         changed |= self.sync_art();
         self.sync_backdrop(tx);
         self.sync_system_bars(tx);
-        if icebreak_rune_kit::pictures::has_active() {
-            changed |= icebreak_rune_kit::pictures::tick(now, self.pictures_still(), tx);
+        if icebreak_rune_kit::pictures::ticks() {
+            changed |= icebreak_rune_kit::pictures::tick(now, tx);
         }
         changed |= icebreak_rune_kit::code::poll();
         self.follow();
@@ -287,7 +287,12 @@ impl WindowWindow for Window {
         self.qr.follow(address);
         self.roster.follow(state);
         self.friends.sync(state);
+        let first = self.lists.first_direct().cloned();
         if self.lists.follow(self.client.state()) {
+            let now = self.lists.first_direct();
+            if !settles && now.map(|room| &room.id) != first.as_ref().map(|room| &room.id) {
+                icebreak_rune_nav::channels::direct::came_first(tx);
+            }
             self.rail_pictures();
             self.rooms_in_view();
         }

@@ -11,6 +11,7 @@
 use crate::keybinds::WindowKeybinds;
 mod devices;
 mod meter;
+mod sensitivity;
 mod video;
 
 use icebreak_app_state::Action;
@@ -183,7 +184,7 @@ fn input_card(w: &Window) -> El {
     if push {
         rows.extend(push_to_talk(w));
     } else if linked(w) {
-        rows.push(meter::sensitivity(w));
+        rows.push(sensitivity::view(w));
     }
     rows.push(form::switch(
         w,

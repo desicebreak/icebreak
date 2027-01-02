@@ -253,6 +253,13 @@ pub fn pictures(profile: &Profile) -> impl Iterator<Item = &str> {
         .widgets
         .iter()
         .flat_map(|widget| widget.games.iter().filter_map(|game| game.icon.as_deref()))
+        .chain(
+            profile
+                .widgets
+                .iter()
+                .filter_map(|widget| widget.card.as_deref())
+                .flat_map(|card| card.pictures()),
+        )
         .chain(wishlist.iter().filter_map(|item| item.picture.as_deref()))
         .chain(
             profile

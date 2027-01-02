@@ -1,5 +1,11 @@
 use super::*;
 
+/// How long each time a forward waits for Discord to find its message.
+const FORWARD_WAITS: [std::time::Duration; 2] = [
+    std::time::Duration::from_millis(300),
+    std::time::Duration::from_millis(1200),
+];
+
 impl Discord {
     /// Sends a message, or a reply in the same channel as `options` says,
     /// with files given as their names and contents.
@@ -23,20 +29,14 @@ impl Discord {
         channel: &str,
         content: &str,
         options: crate::api::Sending<'_>,
-        files: Vec<(String, std::path::PathBuf, u64)>,
+        files: Vec<crate::api::LocalFile>,
         progress: impl Fn(u64) + Send + Sync + 'static,
     ) -> Result<Message> {
         let progress = Arc::new(progress);
         let uploads = self
-            .finish_uploads(files.into_iter().map(|(name, path, size)| {
+            .finish_uploads(files.into_iter().map(|file| {
                 let progress = progress.clone();
-                async move {
-                    self.api
-                        .upload_file(channel, &name, &path, Some(size), move |bytes| {
-                            progress(bytes);
-                        })
-                        .await
-                }
+                self.upload_local(channel, file, move |bytes| progress(bytes))
             }))
             .await?;
         self.send_uploaded(guild, channel, content, options, uploads)
@@ -120,14 +120,29 @@ impl Discord {
     pub(super) async fn upload_paths(
         &self,
         channel: &str,
-        files: Vec<(String, PathBuf)>,
+        files: impl IntoIterator<Item = crate::api::LocalFile>,
     ) -> Result<Vec<crate::api::Upload>> {
-        self.finish_uploads(files.into_iter().map(|(name, path)| async move {
-            self.api
-                .upload_file(channel, &name, &path, None, |_| {})
-                .await
-        }))
+        self.finish_uploads(
+            files
+                .into_iter()
+                .map(|file| self.upload_local(channel, file, |_| {})),
+        )
         .await
+    }
+
+    /// Uploads one file from disk, which its message names with its alt text.
+    async fn upload_local(
+        &self,
+        channel: &str,
+        file: crate::api::LocalFile,
+        progress: impl Fn(u64) + Send + 'static,
+    ) -> Result<crate::api::Upload> {
+        let mut upload = self
+            .api
+            .upload_file(channel, &file.name, &file.path, file.size, progress)
+            .await?;
+        upload.description = file.description;
+        Ok(upload)
     }
 
     /// Keeps attachment order and cleans up partial success.
@@ -161,7 +176,7 @@ impl Discord {
     /// Posts in a server's forum, as Discord's client does: a post named
     /// `title` with the forum's tags by id, archiving after the forum's
     /// default quiet, or three days, and a first message of `content` and
-    /// files, given as their names and paths, uploaded to the forum.
+    /// files uploaded to the forum.
     /// Returns the post's id; it lists once Discord's THREAD_CREATE comes.
     pub async fn post_in_forum(
         &self,
@@ -170,7 +185,7 @@ impl Discord {
         title: &str,
         tags: &[String],
         content: &str,
-        files: Vec<(String, PathBuf)>,
+        files: Vec<crate::api::LocalFile>,
     ) -> Result<String> {
         let archive_after = {
             let snapshot = self.snapshots.borrow();
@@ -215,6 +230,10 @@ impl Discord {
     /// Forwards message `id` of `channel`, in `guild`, to `target`, in
     /// `target_guild`, as Discord's client does; `silent` notifies nobody.
     /// The gateway shows it.
+    ///
+    /// Discord at times answers one of several forwards of the same message
+    /// with Unknown Message while it takes the others. Nothing was sent
+    /// then, so it's asked again before the forward counts as failed.
     pub async fn forward(
         &self,
         (guild, channel, id): (&str, &str, &str),
@@ -222,10 +241,22 @@ impl Discord {
         silent: bool,
     ) -> Result<()> {
         let nonce = icebreak_discord_proto::message::nonce();
-        let sent = self
-            .api
-            .forward(server(guild), channel, id, target, &nonce, silent)
-            .await?;
+        let mut waits = FORWARD_WAITS.iter();
+        let sent = loop {
+            let answer = self
+                .api
+                .forward(server(guild), channel, id, target, &nonce, silent)
+                .await;
+            match (answer, waits.next()) {
+                (Err(error), Some(wait))
+                    if crate::api::code(&error) == Some(crate::api::UNKNOWN_MESSAGE) =>
+                {
+                    tracing::info!("Discord didn't find a message to forward; asking again");
+                    tokio::time::sleep(*wait).await;
+                }
+                (answer, _) => break answer?,
+            }
+        };
         self.write_names()
             .learn_message(server(target_guild), &sent);
         Ok(())

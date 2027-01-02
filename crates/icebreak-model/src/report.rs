@@ -103,15 +103,18 @@ pub enum ReportElementKind {
     },
     Breadcrumbs,
     MessagePreview,
+    /// The server being reported.
+    GuildPreview,
     Success,
     Fail,
     BlockUsers,
     MuteUsers,
     DeleteMessage,
+    LeaveGuild,
 }
 
 /// A finished report, as `POST /reporting/{type}` takes it, about the
-/// message `item` of a room.
+/// message `item` of a room, or with no `item` about a server.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReportSubmission {
     pub name: String,
@@ -253,11 +256,13 @@ fn parse_element(element: &Value) -> Option<ReportElement> {
         },
         "breadcrumbs" => ReportElementKind::Breadcrumbs,
         "message_preview" => ReportElementKind::MessagePreview,
+        "guild_preview" => ReportElementKind::GuildPreview,
         "success" => ReportElementKind::Success,
         "fail" => ReportElementKind::Fail,
         "block_users" => ReportElementKind::BlockUsers,
         "mute_users" => ReportElementKind::MuteUsers,
         "delete_message" => ReportElementKind::DeleteMessage,
+        "leave_guild" => ReportElementKind::LeaveGuild,
         _ => return None,
     };
     Some(ReportElement {

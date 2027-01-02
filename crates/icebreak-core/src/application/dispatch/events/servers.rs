@@ -128,6 +128,14 @@ impl EventsServers for Application {
                 self.overwrite_names(room, members);
             }
             Event::Server(ServerEvent::Left { place, result }) => self.left(place, result),
+            Event::Server(ServerEvent::ChannelScores(scores)) => {
+                self.state.channel_scores = scores;
+                // The sidebar suggests by them.
+                self.state.list_changes += 1;
+            }
+            Event::Server(ServerEvent::EventCreated { server, result }) => {
+                self.event_created(&server, result);
+            }
             Event::Server(ServerEvent::ServerPrivacySaved { server, result }) => {
                 self.server_privacy_saved(server, result);
             }
@@ -166,8 +174,17 @@ impl EventsServers for Application {
                 section,
                 result,
             }) => self.server_settings_loaded(server, section, result),
+            Event::Server(ServerEvent::ServerGames { server, top, games }) => {
+                self.server_games(&server, top, games);
+            }
+            Event::Server(ServerEvent::ServerGamesFound {
+                server,
+                query,
+                result,
+                whole,
+            }) => self.server_games_found(&server, &query, result, whole),
             Event::Server(ServerEvent::ServerPicture { kind, path, result }) => {
-                self.server_picture_read(kind, path, result);
+                return self.server_picture_read(kind, path, result);
             }
             Event::Server(ServerEvent::ServerSettingsChanged { server, settings }) => {
                 self.server_settings_changed(server, *settings);
@@ -194,6 +211,11 @@ impl EventsServers for Application {
                 user,
                 result,
             }) => self.unbanned(server, user, result),
+            Event::Server(ServerEvent::BanTraced {
+                server,
+                user,
+                found,
+            }) => self.ban_traced(server, user, found),
             Event::Server(ServerEvent::AuditLogLoaded {
                 server,
                 query,
@@ -204,6 +226,11 @@ impl EventsServers for Application {
                 query,
                 result,
             }) => return self.members_found(server, query, result),
+            Event::Server(ServerEvent::MembersDone {
+                server,
+                action,
+                result,
+            }) => return self.members_done(server, action, result),
             Event::Server(ServerEvent::MembersIndexing { server, query }) => {
                 self.members_indexing(server, query);
             }
@@ -229,7 +256,7 @@ impl EventsServers for Application {
                 upload,
                 result,
                 emojis,
-            }) => self.emojis_changed(server, upload, result, emojis),
+            }) => return self.emojis_changed(server, upload, result, emojis),
             Event::Server(ServerEvent::StickersChanged {
                 server,
                 form,

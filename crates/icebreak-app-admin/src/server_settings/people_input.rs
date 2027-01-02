@@ -1,5 +1,6 @@
 //! What's done on Members and Invites, and what Discord answers.
 
+use super::members_ask::ServerSettingsMembersAskActions;
 use super::*;
 use icebreak_app_state::state::server_settings::people_input::members;
 use icebreak_protocol::chat::{InvitesAction, ListedMember, MembersQuery, ServerInvite};
@@ -43,8 +44,22 @@ impl ServerSettingsPeopleInputActions for Application {
         let query = match input {
             MemberInput::Search(text) => page.search(text),
             MemberInput::Sort(sort) => page.sort_by(sort),
-            MemberInput::Page(to) => page.go(to),
-            MemberInput::PageSize(size) => page.resize(size),
+            MemberInput::Filter(filter) => page.filter_by(filter),
+            MemberInput::View(view) => page.look(view),
+            MemberInput::Retry => page.retry(),
+            MemberInput::Select(user) => {
+                page.select(user);
+                None
+            }
+            MemberInput::SelectAll => {
+                page.select_all();
+                None
+            }
+            MemberInput::SelectNone => {
+                page.selected.clear();
+                None
+            }
+            input => return self.ask_members(input),
         };
         query
             .map(|query| members(server, query))
@@ -74,18 +89,18 @@ impl ServerSettingsPeopleInputActions for Application {
         match result {
             Ok((found, total)) => {
                 page.take(&query, found, total);
-                // Searching again after a change starts over, and a page
-                // past the first chunk needs those after it once more.
+                // Scrolled past those that came, it asks for the next at
+                // once.
                 return page
-                    .fetch_for_page()
+                    .ahead()
                     .map(|query| members(server, query))
                     .into_iter()
                     .collect();
             }
-            // Discord's client says nothing, and shows what it had.
-            Err(_) => {
+            Err(error) => {
                 page.asking = None;
                 page.indexing = false;
+                page.failed = Some((query, error));
             }
         }
         vec![]
@@ -164,6 +179,14 @@ impl ServerSettingsPeopleInputActions for Application {
     }
 
     fn invites_loaded(&mut self, server: String, result: Result<Vec<ServerInvite>, String>) {
+        // Engagement puts one by its widget's image, and does without.
+        if let Some(settings) = &mut self.state.server_settings
+            && settings.server == server
+            && let Some(Page::Engagement(page)) = &mut settings.page
+        {
+            page.take_invites(result.unwrap_or_default());
+            return;
+        }
         let Some((_, page)) = self.invites_page(Some(&server)) else {
             return;
         };

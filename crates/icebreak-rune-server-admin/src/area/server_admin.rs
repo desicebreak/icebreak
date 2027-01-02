@@ -36,6 +36,8 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     };
     let mut changed = w.lists.options(query, voice_all);
     changed |= mfa_wait(w, tx);
+    crate::server_settings::ban_record::follow(w, tx);
+    changed |= crate::server_settings::live::sync(w, tx);
     verification_answers(w);
     changed
 }

@@ -11,7 +11,7 @@ import { aliceMay } from "../guild/permissions.ts";
 import { isAnimatedEmoji, stickerById } from "../guild/expressions.ts";
 import { envFavorites, gifCatalog, linkedGifEmbed, wireGif } from "../app/gifs.ts";
 import { memberIn } from "../app/env.ts";
-import { forwards, historyRequests } from "../http/diagnostics.ts";
+import { forwardMisses, forwards, historyRequests } from "../http/diagnostics.ts";
 import { dispatched, endPoll, previewUpdate, wireMessage } from "../chat/wire_message.ts";
 import { readStates } from "../seed/read_state.ts";
 
@@ -62,6 +62,10 @@ export async function messageRoutes(req: Request, path: string, origin: string, 
         }
         const original = byId.get(ref.message_id);
         if (!original || original.channel !== ref.channel_id) return notFound("Unknown Message", 10008);
+        if (forwardMisses.left > 0) {
+          forwardMisses.left--;
+          return notFound("Unknown Message", 10008);
+        }
         forwards.push({ target: m[1]!, context: req.headers.get("X-Context-Properties") ?? "" });
         const forward = post(m[1]!, users.alice, "", Date.now(), {
           nonce: body.nonce ? String(body.nonce) : undefined,

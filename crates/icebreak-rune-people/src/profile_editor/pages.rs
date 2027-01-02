@@ -90,7 +90,7 @@ pub(super) fn tabs(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
     match tab {
         Tab::Activity => {
             page = page.child(heading(look, tr("Current activity")));
-            let cards = activity_cards(w, profile, false);
+            let cards = activity_cards(w, &w.look, profile, false);
             if cards.is_empty() {
                 page = page.child(note(look, tr("Nothing going on right now.")));
             }
@@ -110,7 +110,7 @@ pub(super) fn tabs(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
                     page = page.child(soon());
                 }
             }
-            for card in board_cards(w, profile, &ui.expanded, "profile-editor", true, toggle) {
+            for card in board_cards(w, profile, &ui.expanded, "profile-editor", None, toggle) {
                 page = page.child(card);
             }
         }
