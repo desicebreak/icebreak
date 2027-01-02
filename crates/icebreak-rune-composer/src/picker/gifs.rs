@@ -2,7 +2,7 @@
 //! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
 
 use crate::picker::WindowPicker;
-use icebreak_app_state::{Action, AppState, GifPicture, GifView, PickerAction};
+use icebreak_app_state::{Action, AppState, GifView, PickerAction};
 use icebreak_model::chat::GIF_CARD;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -13,12 +13,12 @@ use super::{
     gif_cache::{self, GifItem},
     gif_pic, grid,
     masonry::{self, BAND},
-    rows,
+    playing, rows,
     width::tiles,
 };
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
-    pictures,
+    pictures::{self, Kind::Gif as GIF},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -276,7 +276,7 @@ fn favorites_view(w: &Window) -> El {
     tiles_view(w)
 }
 
-/// The GIFs listed, a band at a time: those on screen move.
+/// The GIFs listed, a band at a time.
 fn tiles_view(w: &Window) -> El {
     let plan = gif_cache::get_or_build(w);
     col()
@@ -291,14 +291,21 @@ fn tiles_view(w: &Window) -> El {
                 let top = index as f32 * BAND;
                 let starting = plan.masonry.bands[index].iter();
                 el().w_full().h(BAND).children(starting.map(|&at| {
-                    let moves = plan.masonry.in_bands(at, &w.picker.rows);
                     let place = plan.masonry.places[at];
-                    gif_tile(w, (place.width, place.height), at, &plan.items[at], moves)
+                    gif_tile(w, (place.width, place.height), at, &plan.items[at])
                         .absolute(place.x, place.y - top)
                 }))
             },
         )
-        .on_visible_rows(rows::scrolled)
+        // A tile is in the band it starts in, and the tallest reach almost a
+        // view down from there; a fling goes a third of one in a frame.
+        .virtual_overscan(1.5, 1.0)
+        // What's in view is told by where the list is (`playing`), and a tile
+        // holds its GIF's frames, so nothing is built again for a scroll.
+        .on_visible_rows(|w: &mut Window, shown| {
+            rows::scrolled(w, shown);
+            false
+        })
 }
 
 /// The pointer came onto the card of `query`, or left it.
@@ -350,29 +357,13 @@ fn category_card(
     tile.child(overlay.child(text(label).font(font).color(white).truncate()))
 }
 
-/// A GIF's tile, which `moves` while it's on screen.
-fn gif_tile(
-    w: &Window,
-    (width, height): (f32, f32),
-    idx: usize,
-    item: &GifItem,
-    moves: bool,
-) -> El {
+/// A GIF's tile, which moves while it's on screen.
+fn gif_tile(w: &Window, (width, height): (f32, f32), idx: usize, item: &GifItem) -> El {
     let look = &w.look;
     let send_url = item.url.clone();
     let fav_url = item.url.clone();
-    let asked = w.client.state().gifs.pictures.get(&item.src);
-    let picture = asked.and_then(|asked| match &asked.picture {
-        GifPicture::Shown(picture) => {
-            let fit = rune::SurfaceFit::Fill;
-            if moves {
-                pictures::image_kind(picture, fit, pictures::Kind::Gif)
-            } else {
-                pictures::still(picture, fit)
-            }
-        }
-        _ => None,
-    });
+    let picture = playing::picture(w, &item.src)
+        .and_then(|picture| pictures::image_in_list(picture, rune::SurfaceFit::Fill, GIF));
     let preview = match picture {
         Some(img) => img.size(width, height).radius(6.0).label("GIF"),
         // On its way: one that can't be had isn't listed.

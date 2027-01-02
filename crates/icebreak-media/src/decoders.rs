@@ -3,6 +3,7 @@
 use icebreak_model::chat::*;
 
 mod pack;
+mod sent;
 #[cfg(unix)]
 mod shelf;
 pub use pack::pack;
@@ -506,33 +507,14 @@ pub fn animation_frames(
     file: AnimationReader,
     width: u32,
     height: u32,
-) -> Box<dyn Iterator<Item = Vec<u8>>> {
+) -> Frames {
     match format {
         #[cfg(feature = "discord")]
-        AnimationFormat::Lottie => {
-            let frames = match file {
-                // The JSON held already, rather than a copy of it.
-                AnimationReader::Memory(data) => {
-                    crate::lottie::Frames::new(data.get_ref(), width, height)
-                }
-                file => {
-                    use std::io::Read;
-                    let mut data = Vec::new();
-                    file.take(crate::lottie::MAX_BYTES as u64 + 1)
-                        .read_to_end(&mut data)
-                        .ok()
-                        .and_then(|_| crate::lottie::Frames::new(&data, width, height))
-                }
-            };
-            match frames {
-                Some(frames) => Box::new(frames),
-                None => Box::new(std::iter::empty()),
-            }
-        }
+        AnimationFormat::Lottie => Box::new(sent::Lottie::new(file, width, height)),
         #[cfg(feature = "discord")]
         AnimationFormat::Video => crate::video::frames(file, width, height),
-        format => match image_frames(file, format) {
-            Some((_, frames)) => Box::new(
+        format => match sent::Images::new(file, format) {
+            Some(frames) => Box::new(
                 frames
                     .map_while(Result::ok)
                     .map(move |frame| shrink(frame.into_buffer(), width, height)),

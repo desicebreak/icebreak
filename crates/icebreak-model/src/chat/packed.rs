@@ -11,7 +11,7 @@ pub type PackedBytes = Box<dyn AsRef<[u8]> + Send + Sync>;
 /// Straight RGBA, packed without loss. The code that packed it says how it
 /// unpacks, as an animation carries its decoder.
 pub struct PackedPixels {
-    data: PackedBytes,
+    data: std::sync::Arc<PackedBytes>,
     length: usize,
     unpack: Unpack,
     /// The pixels unpacked for good, once something read them in place.
@@ -21,7 +21,7 @@ pub struct PackedPixels {
 impl PackedPixels {
     pub fn new(data: PackedBytes, length: usize, unpack: Unpack) -> Self {
         Self {
-            data,
+            data: std::sync::Arc::new(data),
             length,
             unpack,
             whole: std::sync::OnceLock::new(),
@@ -30,9 +30,17 @@ impl PackedPixels {
 
     /// The pixels, as long as they were before.
     pub fn unpack(&self) -> Vec<u8> {
-        let mut pixels = (self.unpack)((*self.data).as_ref(), self.length);
-        pixels.resize(self.length, 0);
-        pixels
+        self.unpacking()()
+    }
+
+    /// What unpacks them, for another thread to run.
+    pub fn unpacking(&self) -> impl FnOnce() -> Vec<u8> + Send + 'static {
+        let (data, length, unpack) = (self.data.clone(), self.length, self.unpack);
+        move || {
+            let mut pixels = unpack((**data).as_ref(), length);
+            pixels.resize(length, 0);
+            pixels
+        }
     }
 }
 
@@ -46,6 +54,6 @@ impl PixelBuffer for PackedPixels {
     }
 
     fn held(&self) -> usize {
-        (*self.data).as_ref().len() + self.whole.get().map_or(0, Vec::len)
+        (**self.data).as_ref().len() + self.whole.get().map_or(0, Vec::len)
     }
 }

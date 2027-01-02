@@ -26,9 +26,10 @@ export type Env = {
   groups?: Group[];
   /** Servers, as the server list shows them, top first. */
   servers?: Server[];
-  /** The GIF picker's Favorites, first first: picture files, .gif or .webp,
-   *  each kept as a Tenor page whose picture it is. */
-  favoriteGifs?: string[];
+  /** The GIF picker's Favorites, first first: picture or video files, each
+   *  kept as a Tenor page whose picture it is. With its size given, a file is
+   *  served as it is, read only when it's asked for. */
+  favoriteGifs?: (string | { file: string; width: number; height: number })[];
 };
 
 export type Status = "online" | "idle" | "dnd" | "offline";
@@ -149,6 +150,11 @@ export type Server = {
   /** Channels outside any category, above the categories. */
   channels?: Channel[];
   categories?: { name: string; channels: Channel[] }[];
+  /** Its custom emoji: picture files, .png, or .gif or .webp for one that
+   *  moves, each named as its file is. */
+  emojis?: string[];
+  /** Its stickers, likewise: .png, .gif, or .json for a Lottie. */
+  stickers?: string[];
 };
 
 export type Role = {
@@ -241,7 +247,13 @@ function cached(data: Uint8Array, name: string, make: (file: string) => void): B
 
 /** Reads a picture or video, with its size from ffprobe and, for a video,
  *  its first frame. */
-export function readMedia(dir: string, path: string): Media {
+export function readMedia(dir: string, path: string, size?: { width: number; height: number }): Media {
+  if (size) {
+    return {
+      get data() { return new Uint8Array(readFileSync(resolve(dir, path))); },
+      contentType: TYPES[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream", ...size,
+    };
+  }
   const file = resolve(dir, path);
   const data = new Uint8Array(readFileSync(file));
   const contentType = TYPES[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";

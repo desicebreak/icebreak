@@ -9,12 +9,13 @@ use icebreak_app_state::{Action, AppState, PickerAction};
 use icebreak_model::chat::Sticker;
 use icebreak_rune_kit::{icons, look::type_, pictures, widgets::initials, window::Window};
 use icebreak_text::i18n::tr;
-use rune::{Align, Color, El, col, el, row, text, text_input};
+use rune::{Align, Color, El, SurfaceFit, col, el, row, text, text_input};
 
 use super::{
     WindowPicker,
     grid::{self, Grid},
     placeholder_box,
+    playing::Tile,
     rows::{self, Rows},
     sticker_cache::{self, StickerItem, StickerMeta, StickerPlan, StickerSection},
     width::{list_width, spread},
@@ -50,6 +51,23 @@ pub(super) fn near(w: &mut Window) -> Option<Vec<String>> {
                 .chain(covers.filter_map(|section| section.cover_picture.as_deref())),
         )
     })
+}
+
+/// The stickers' tiles between `from` and `to`, down the list.
+pub(super) fn tiles(w: &Window, from: f32, to: f32, each: &mut dyn FnMut(Tile<'_>)) {
+    let plan = sticker_cache::get_or_build(w, w.client.app.discord_nitro());
+    let (columns, _) = spread(list_width(w), TILE, 12.);
+    for (nth, first, y) in rows_of(w, &plan, columns).between(from, to, ROW_H) {
+        let items = plan.sections[nth].items.iter().skip(first).take(columns);
+        for (at, item) in items.enumerate() {
+            each(Tile {
+                at: (nth << 32) + first + at,
+                y,
+                height: TILE,
+                src: &item.sticker.picture,
+            });
+        }
+    }
 }
 
 pub fn view(w: &Window) -> (El, El) {
@@ -116,10 +134,9 @@ pub fn view(w: &Window) -> (El, El) {
                         let face = section_face(w, section, grid::HEAD, w.look.text);
                         return row().w_full().child(grid::heading(w, &section.name, face));
                     };
-                    let moves = w.picker.rows.contains(&index);
                     let mut line = row().w_full().h(ROW_H).gap(gap);
                     for item in section.items.iter().skip(offset).take(columns) {
-                        line = line.child(sticker_tile(w, item, moves));
+                        line = line.child(sticker_tile(w, item));
                     }
                     line
                 },
@@ -153,7 +170,7 @@ fn section_face(w: &Window, section: &StickerSection, size: f32, ink: Color) -> 
             .and_then(|server| w.icon(server.icon.as_deref(), size, size / 2.))
             .or_else(|| {
                 let pic = section.cover_picture.as_deref()?;
-                sticker_picture(state, pic, true).map(|img| img.size(size, size).radius(size / 5.))
+                sticker_picture(state, pic).map(|img| img.size(size, size).radius(size / 5.))
             })
             .unwrap_or_else(|| initials(&w.look, &section.name, size)),
     }
@@ -168,16 +185,16 @@ fn sticker_preview(w: &Window, meta: &StickerMeta) -> El {
         .as_deref()
         .and_then(|sid| state.servers.iter().find(|known| known.id == sid))
         .and_then(|known| w.icon(known.icon.as_deref(), 32., 8.));
-    let image = sticker_picture(state, &meta.sticker.picture, true);
+    let image = sticker_picture(state, &meta.sticker.picture);
     grid::preview(w, image, &meta.sticker.name, meta.origin.as_deref(), badge)
 }
 
-fn sticker_picture(state: &AppState, url: &str, moves: bool) -> Option<El> {
-    pictures::image_or_still(state.pictures.get(url)?, pictures::Kind::Sticker, moves)
+fn sticker_picture(state: &AppState, url: &str) -> Option<El> {
+    pictures::image_as(state.pictures.get(url)?, pictures::Kind::Sticker)
 }
 
-/// A sticker's tile, whose picture `moves` while it's on screen.
-fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
+/// A sticker's tile, whose picture moves while it's on screen.
+fn sticker_tile(w: &Window, item: &StickerItem) -> El {
     let look = &w.look;
     let Sticker {
         id, name, picture, ..
@@ -185,7 +202,11 @@ fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
     let usable = item.usable;
     let send_id = id.clone();
     let fav_id = id.clone();
-    let preview = match sticker_picture(w.client.state(), picture, moves) {
+    let shown =
+        w.client.state().pictures.get(picture).and_then(|shown| {
+            pictures::image_in_list(shown, SurfaceFit::Fit, pictures::Kind::Sticker)
+        });
+    let preview = match shown {
         Some(img) => img.size(TILE, TILE).radius(6.0).label(name),
         // Its name stands in for a picture that can't be had, not for one on
         // its way.

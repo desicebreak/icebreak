@@ -12,12 +12,13 @@ use icebreak_rune_kit::{
     window::Window,
 };
 use icebreak_text::i18n::{self, tr};
-use rune::{Align, Color, El, Tx, col, el, row, text, text_input};
+use rune::{Align, Color, El, SurfaceFit, Tx, col, el, row, text, text_input};
 
 use super::{
     PickerTarget, WindowPicker2,
     emoji_cache::{self, EmojiPlan, Favorites, MixedItem, SectionIcon, SectionItems, describe},
     grid::{self, Grid},
+    playing::Tile,
     rows::{self, Rows},
     width::{list_width, spread},
 };
@@ -48,6 +49,23 @@ pub(super) fn near(w: &mut Window) -> Option<Vec<String>> {
                 .flat_map(|(nth, first)| plan.sections[nth].items.pictures(first, columns)),
         )
     })
+}
+
+/// The custom emoji's tiles between `from` and `to`, down the list.
+pub(super) fn tiles(w: &Window, from: f32, to: f32, each: &mut dyn FnMut(Tile<'_>)) {
+    let plan = plan(w);
+    let (columns, _) = spread(list_width(w), 48., 0.);
+    for (nth, first, y) in rows_of(w, &plan, columns).between(from, to, 48.) {
+        let pictures = plan.sections[nth].items.pictures(first, columns);
+        for (at, src) in pictures.enumerate() {
+            each(Tile {
+                at: (nth << 32) + first + at,
+                y,
+                height: 48.,
+                src,
+            });
+        }
+    }
 }
 
 pub fn view(w: &Window) -> (El, El) {
@@ -108,18 +126,12 @@ pub fn view(w: &Window) -> (El, El) {
                         let face = section_icon(w, &section.icon, grid::HEAD, w.look.text);
                         return row().w_full().child(grid::heading(w, &section.title, face));
                     };
-                    let moves = w.picker.rows.contains(&index);
                     let mut line = row().w_full().h(48.).gap(gap);
                     match &section.items {
                         SectionItems::Custom { prefix, items } => {
                             for emoji in items.iter().skip(offset).take(columns) {
-                                line = line.child(custom_tile(
-                                    w,
-                                    emoji,
-                                    &row_plan.favorites,
-                                    prefix,
-                                    moves,
-                                ));
+                                line =
+                                    line.child(custom_tile(w, emoji, &row_plan.favorites, prefix));
                             }
                         }
                         SectionItems::Mixed { prefix, items } => {
@@ -134,7 +146,7 @@ pub fn view(w: &Window) -> (El, El) {
                                         tone,
                                     ),
                                     MixedItem::Custom(emoji) => {
-                                        custom_tile(w, emoji, &row_plan.favorites, prefix, moves)
+                                        custom_tile(w, emoji, &row_plan.favorites, prefix)
                                     }
                                 });
                             }
@@ -256,14 +268,8 @@ fn unicode_tile(
     tile(look, button, star, describe(glyph))
 }
 
-/// A custom emoji's tile, whose picture `moves` while it's on screen.
-fn custom_tile(
-    w: &Window,
-    e: &CustomEmoji,
-    favorites: &Favorites,
-    prefix: &str,
-    moves: bool,
-) -> El {
+/// A custom emoji's tile, whose picture moves while it's on screen.
+fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str) -> El {
     let look = &w.look;
     let key = names::custom_key(e);
     let active = favorites.contains_key(key.as_str());
@@ -272,7 +278,7 @@ fn custom_tile(
         .state()
         .pictures
         .get(&e.picture)
-        .and_then(|p| pictures::image_or_still(p, pictures::Kind::Emoji, moves));
+        .and_then(|p| pictures::image_in_list(p, SurfaceFit::Fit, pictures::Kind::Emoji));
     let face = match pic {
         Some(img) => img.size(40., 40.),
         // Blank until its picture comes, as Discord's is.

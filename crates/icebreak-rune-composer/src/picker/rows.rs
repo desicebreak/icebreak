@@ -59,6 +59,28 @@ impl Rows {
         (nth, below.checked_sub(1).map(|line| line * self.columns))
     }
 
+    /// The rows of tiles between `from` and `to`, down the list, where a row
+    /// is `height` tall: each with its section, its first tile and its top.
+    pub fn between(
+        &self,
+        from: f32,
+        to: f32,
+        height: f32,
+    ) -> impl Iterator<Item = (usize, usize, f32)> {
+        let ends = self.starts.iter().skip(1).copied();
+        let ends = ends.chain(std::iter::once(self.count));
+        let sections = self.starts.iter().zip(ends).enumerate();
+        sections.flat_map(move |(nth, (&start, end))| {
+            let lines = end - start - 1;
+            let top = (start - nth) as f32 * height + (nth + 1) as f32 * super::grid::HEADING;
+            let line = |y: f32| ((y - top).max(0.0) / height) as usize;
+            let first = line(from).min(lines);
+            (first..lines.min(line(to) + 1))
+                .map(move |line| (nth, line * self.columns, top + line as f32 * height))
+                .filter(move |&(_, _, y)| y < to && y + height > from)
+        })
+    }
+
     /// The sections and first tiles of the rows to have pictures for, those
     /// on screen first.
     pub fn near(&self, shown: &Range<usize>) -> impl Iterator<Item = (usize, usize)> {
@@ -86,22 +108,21 @@ pub(super) fn around(shown: &Range<usize>, count: usize) -> impl Iterator<Item =
 }
 
 /// The list shows the rows `shown`: the rail marks the first one's section,
-/// and the pictures around them are asked for. Says whether they changed,
-/// as only those on screen move.
+/// and the pictures around them are asked for. Says whether the mark moved,
+/// which is all there's to build again: what plays is `playing`'s to say.
 pub(super) fn seen(w: &mut Window, rows: &Rows, shown: Range<usize>) -> bool {
     let section = (!shown.is_empty()).then(|| rows.at(shown.start).0);
-    let marked = std::mem::replace(&mut w.picker.row_section, section) != section;
-    scrolled(w, shown) || marked
+    let before = std::mem::replace(&mut w.picker.row_section, section);
+    scrolled(w, shown);
+    before != section
 }
 
 /// The list shows the rows `shown`; as [`seen`], for one without sections.
-pub(super) fn scrolled(w: &mut Window, shown: Range<usize>) -> bool {
-    if w.picker.rows == shown {
-        return false;
+pub(super) fn scrolled(w: &mut Window, shown: Range<usize>) {
+    if w.picker.rows != shown {
+        w.picker.rows = shown;
+        w.sync_picker();
     }
-    w.picker.rows = shown;
-    w.sync_picker();
-    true
 }
 
 /// Whether the pictures near the rows on screen are yet to be asked for, with
@@ -157,6 +178,9 @@ mod tests {
         assert_eq!(rows.at(3), (0, Some(8)));
         assert_eq!(rows.at(4), (1, None));
         assert_eq!(rows.at(6), (2, Some(0)));
+        // A head is 32 px: the last row's from 32 * 3 + 48 * 3.
+        let between: Vec<_> = rows.between(100.0, 241.0, 48.0).collect();
+        assert_eq!(between, [(0, 4, 80.0), (0, 8, 128.0), (2, 0, 240.0)]);
         let near: Vec<_> = rows.near(&(5..7)).collect();
         assert_eq!(near, [(2, 0), (0, 8), (0, 4), (0, 0)]);
     }

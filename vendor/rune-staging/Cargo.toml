@@ -1,0 +1,50 @@
+# Icebreak: written by scripts/vendor-rune from Rune's manifest; see README.icebreak.md.
+[package]
+name = "rune-staging"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Per-frame GPU uploads through reused staging memory, shared by Rune's renderers."
+
+[dependencies]
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", default-features = false }
+rune-gpu = { git = "https://github.com/anomalyco/rune", rev = "0d37cf922cfcb891d4fad74a70f79cd95b99cd72", default-features = false }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(rune_wasm_split)", "cfg(rune_strip_panics)"] }
+unused_imports = "allow"
+
+[lints.clippy]
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+expect_used = "allow"
+let_underscore_must_use = "deny"
+todo = "warn"
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "allow"
+assertions_on_constants = "allow"
+chunks_exact_to_as_chunks = "allow"
+cloned_ref_to_slice_refs = "allow"
+collapsible_if = "allow"
+collapsible_match = "allow"
+enum_variant_names = "allow"
+field_reassign_with_default = "allow"
+large_enum_variant = "allow"
+len_zero = "allow"
+manual_is_multiple_of = "allow"
+manual_range_contains = "allow"
+needless_borrows_for_generic_args = "allow"
+needless_range_loop = "allow"
+ptr_arg = "allow"
+result_large_err = "allow"
+single_range_in_vec_init = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
+wrong_self_convention = "allow"

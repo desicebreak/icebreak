@@ -10379,7 +10379,6 @@ dependencies = [
 [[package]]
 name = "rune-staging"
 version = "0.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=0d37cf922cfcb891d4fad74a70f79cd95b99cd72#0d37cf922cfcb891d4fad74a70f79cd95b99cd72"
 dependencies = [
  "rune-core",
  "rune-gpu",

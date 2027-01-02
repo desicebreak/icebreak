@@ -95,10 +95,23 @@ impl Masonry {
         masonry
     }
 
-    /// Whether any of the tile at `index` is in the bands `shown`.
-    pub fn in_bands(&self, index: usize, shown: &std::ops::Range<usize>) -> bool {
-        let place = self.places[index];
-        place.y < shown.end as f32 * BAND && place.y + place.height > shown.start as f32 * BAND
+    /// The tiles any of which is between `from` and `to`, down the list.
+    pub fn between(&self, from: f32, to: f32) -> impl Iterator<Item = usize> {
+        // The tallest of them starts this far above.
+        let tallest = self
+            .places
+            .first()
+            .map_or(0.0, |place| place.width * TALLEST);
+        let band = |y: f32| ((y.max(0.0) / BAND) as usize).min(self.bands.len());
+        let bands = band(from - tallest)..(band(to) + 1).min(self.bands.len());
+        self.bands[bands]
+            .iter()
+            .flatten()
+            .copied()
+            .filter(move |&index| {
+                let place = self.places[index];
+                place.y < to && place.y + place.height > from
+            })
     }
 }
 
@@ -130,8 +143,9 @@ mod tests {
             [vec![0, 1], vec![2], vec![], vec![3], vec![], vec![]]
         );
         // The second reaches into the bands under the one it starts in.
-        assert!(masonry.in_bands(1, &(2..4)));
-        assert!(!masonry.in_bands(0, &(2..4)));
+        assert_eq!(masonry.between(200.0, 400.0).collect::<Vec<_>>(), [1, 2, 3]);
+        assert_eq!(masonry.between(-50.0, 115.0).collect::<Vec<_>>(), [0, 1]);
+        assert_eq!(masonry.between(900.0, 1000.0).count(), 0);
     }
 
     #[test]

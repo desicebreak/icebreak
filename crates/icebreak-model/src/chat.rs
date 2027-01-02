@@ -52,7 +52,8 @@ pub use messages::{
 pub use packed::{PackedBytes, PackedPixels, Unpack};
 pub use pictures::{
     Animation, AnimationFile, AnimationFormat, AnimationReader, DecodeFrames, FrameDecoder,
-    MakePixels, Picture, PixelBuffer, PixelSource, Pixels, Storage, set_pixel_buffers,
+    FrameSource, Frames, MakePixels, Picture, PixelBuffer, PixelSource, Pixels, Storage,
+    set_pixel_buffers,
 };
 pub use pictures::{Icon, IconSource};
 pub use profile::{

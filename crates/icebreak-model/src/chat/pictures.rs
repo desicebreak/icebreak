@@ -186,10 +186,12 @@ pub struct Animation {
     pub decoder: FrameDecoder,
 }
 
-/// Reads an animation's frames from the start, as RGBA at `width` by `height`,
-/// each decoded as it's taken.
-pub type DecodeFrames =
-    fn(AnimationFormat, AnimationReader, u32, u32) -> Box<dyn Iterator<Item = Vec<u8>>>;
+/// An animation's frames as RGBA, each decoded as it's taken, by whichever
+/// thread takes it.
+pub type Frames = Box<dyn Iterator<Item = Vec<u8>> + Send>;
+
+/// Reads an animation's frames from the start, at `width` by `height`.
+pub type DecodeFrames = fn(AnimationFormat, AnimationReader, u32, u32) -> Frames;
 
 /// The function that decodes an animation's frames. The pictures are made by
 /// the decoders, which know the formats; this crate only holds the animation.
@@ -214,7 +216,7 @@ impl Eq for FrameDecoder {}
 
 /// Where an animation's file is: in memory, or on disk, where Icebreak keeps
 /// the pictures it downloaded, and where it takes no memory.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AnimationFile {
     Memory(Arc<[u8]>),
     Disk(PathBuf),
@@ -244,6 +246,26 @@ impl AnimationFile {
                 .ok()
                 .map(|file| AnimationReader::Kept(std::io::BufReader::new(file))),
         }
+    }
+}
+
+/// An animation's frames apart from its picture, which the window keeps.
+pub struct FrameSource {
+    file: AnimationFile,
+    format: AnimationFormat,
+    decoder: FrameDecoder,
+    size: (u32, u32),
+    count: usize,
+}
+
+impl FrameSource {
+    /// The frames from the first; none when its file is gone.
+    pub fn open(&self) -> Frames {
+        let Some(file) = self.file.open() else {
+            return Box::new(std::iter::empty());
+        };
+        let (width, height) = self.size;
+        Box::new((self.decoder.0)(self.format, file, width, height).take(self.count))
     }
 }
 
@@ -304,16 +326,24 @@ pub enum AnimationFormat {
 impl Picture {
     /// An animation's frames from the first, as RGBA at the picture's size,
     /// each decoded as it's taken; none for a still.
-    pub fn frames(&self) -> Box<dyn Iterator<Item = Vec<u8>>> {
-        let Some(animation) = &self.animation else {
-            return Box::new(std::iter::empty());
-        };
-        let (width, height) = (self.width, self.height);
-        let Some(file) = animation.file.open() else {
-            return Box::new(std::iter::empty());
-        };
-        let frames = (animation.decoder.0)(animation.format, file, width, height);
-        Box::new(frames.take(animation.delays.len()))
+    pub fn frames(&self) -> Frames {
+        match self.frame_source() {
+            Some(source) => source.open(),
+            None => Box::new(std::iter::empty()),
+        }
+    }
+
+    /// Where an animation's frames come from, for another thread to decode;
+    /// none for a still.
+    pub fn frame_source(&self) -> Option<FrameSource> {
+        let animation = self.animation.as_ref()?;
+        Some(FrameSource {
+            file: animation.file.clone(),
+            format: animation.format,
+            decoder: animation.decoder,
+            size: (self.width, self.height),
+            count: animation.delays.len(),
+        })
     }
 
     /// Reads an animation's frames from `kept` from now on, rather than

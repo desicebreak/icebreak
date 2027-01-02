@@ -8,6 +8,8 @@ mod gif_cache;
 mod gifs;
 mod grid;
 mod masonry;
+pub mod meter;
+mod playing;
 mod rows;
 mod sticker_cache;
 mod stickers;
@@ -183,6 +185,7 @@ impl WindowPicker for Window {
                 self.load_near(near);
             }
         }
+        playing::play(self);
     }
 
     fn sync_picker_ahead(&mut self, now: f64) {
@@ -326,6 +329,10 @@ pub fn modal(w: &Window) -> El {
                         .fill(look.chat)
                         .scroll(ScrollSpec {
                             stick_bottom: false,
+                        })
+                        .on_scroll_offset(|at| meter::scrolled(at.offset[1]))
+                        .on_scroll_offset_state(|w: &mut Window, at, tx: &mut rune::Tx| {
+                            playing::scrolled(w, at, tx);
                         })
                         .child(body.1),
                 )

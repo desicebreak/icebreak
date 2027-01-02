@@ -1,0 +1,34 @@
+diff --git a/crates/rune-staging/src/lib.rs b/crates/rune-staging/src/lib.rs
+--- a/crates/rune-staging/src/lib.rs
++++ b/crates/rune-staging/src/lib.rs
+@@ -53,9 +53,12 @@
+ /// The size of a new chunk; a larger write up to `KEEP_CHUNK_MAX` gets its next power of two.
+ const CHUNK: u64 = 128 * 1024;
+ /// Returned normal chunks kept for reuse during active frames, by count and in bytes.
+-const KEEP_CHUNKS: usize = 8;
+-const KEEP_BYTES: u64 = 2 << 20;
+-const KEEP_CHUNK_MAX: u64 = KEEP_BYTES;
++// Icebreak: were 8 chunks of 2 MiB in all. A grid of playing pictures uploads 2 to 8 MiB
++// a frame, with two frames in flight; past what was kept, each picture's upload made a
++// GPU buffer and freed it, milliseconds of the frame each.
++const KEEP_CHUNKS: usize = 32;
++const KEEP_BYTES: u64 = 32 << 20;
++const KEEP_CHUNK_MAX: u64 = 2 << 20;
+ /// Warm normal chunk floor kept across `trim_oversized` calls (1 chunk, 128 KiB, smallest first):
+ /// the first frame after trim reuses mapped memory with zero allocations while > 128 KiB burst
+ /// chunks are released back to the OS/driver (active small frames retain up to `ACTIVE_SMALL_KEEP_BYTES`).
+@@ -588,7 +591,13 @@
+                     {
+                         Some(i) => self.free.swap_remove(i),
+                         None => {
+-                            let alloc_size = CHUNK.max(size.next_power_of_two());
++                            // Icebreak: a frame that filled a chunk gets one twice as large, so
++                            // that its writes share a few instead of taking one each.
++                            let filled = self.active.iter().map(|c| c.buffer.size()).filter(|&s| s <= KEEP_CHUNK_MAX).max();
++                            let alloc_size = CHUNK
++                                .max(size.next_power_of_two())
++                                .max(filled.map_or(0, |s| s * 2))
++                                .min(KEEP_CHUNK_MAX);
+                             if alloc_size >= ring::CONSOLIDATE_MIN_CHUNK_BYTES {
+                                 let has_large = self.free.iter().any(|c| c.buffer.size() >= ring::CONSOLIDATE_MIN_CHUNK_BYTES)
+                                     || self.active.iter().any(|c| {

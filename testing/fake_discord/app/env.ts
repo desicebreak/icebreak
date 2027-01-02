@@ -7,10 +7,12 @@ import {
   type CustomStatus,
   type Env,
   type Message as EnvMessage,
+  type Server,
   type Status,
   type Unread,
 } from "../../fake_discord_env.ts";
-import { basename } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
 import { ALICE, nitro, setNitro, world } from "../base/config.ts";
 import { relationships, userById, users, type User } from "../base/users.ts";
 import { protoBytes, protoFixed64, setSettings, settings, settingsOf, text } from "../base/settings.ts";
@@ -25,6 +27,7 @@ import { threads } from "../chat/threads.ts";
 import { streamKey, streams, voice, wireVoiceState } from "../voice/voice_state.ts";
 import { dispatch } from "../gateway/gateway.ts";
 import { serverRoles } from "../guild/permissions.ts";
+import { expressions, wireEmoji, wireSticker, type ServerEmoji, type ServerSticker } from "../guild/expressions.ts";
 import { guildChannel, type GuildChannel } from "../guild/channels.ts";
 import { presences } from "../guild/presence.ts";
 import { annexB, ivf } from "../voice/recordings.ts";
@@ -49,6 +52,8 @@ type EnvServer = {
   channels: GuildChannel[];
   /** Its members by user id: their roles' ids and nickname. */
   members: Map<string, { roles: string[]; nick: string | null }>;
+  emojis: ServerEmoji[];
+  stickers: ServerSticker[];
 };
 
 export type World = {
@@ -200,6 +205,23 @@ export function applyEnv({ env, dir }: { env: Env; dir: string }): World {
     queue(id, group.messages, { ...group, dm: true });
   }
 
+  // Their pictures are served as those uploaded to "Server" are.
+  const expressionsOf = (spec: Server, user: string) => {
+    const kept = (path: string) => {
+      const id = newId();
+      const data = new Uint8Array(readFileSync(resolve(dir, path)));
+      const [name, extension] = [basename(path).replace(/\.[^.]+$/, ""), path.split(".").pop()!.toLowerCase()];
+      expressions.pictures.set(id, { type: extension === "json" ? "application/json" : `image/${extension}`, data });
+      return { id, name, extension, user };
+    };
+    return {
+      emojis: (spec.emojis ?? []).map(kept).map(({ extension, ...emoji }) => ({ ...emoji, animated: extension !== "png" })),
+      stickers: (spec.stickers ?? []).map(kept).map(({ extension, ...sticker }) => ({
+        ...sticker, tags: "", description: "", format_type: { gif: 4, json: 3 }[extension] ?? 1,
+      })),
+    };
+  };
+
   const channelGuild = new Map<string, EnvServer>();
   const recordingsByStream: World["recordings"] = new Map();
   const guilds = (env.servers ?? []).map((spec) => {
@@ -212,7 +234,7 @@ export function applyEnv({ env, dir }: { env: Env; dir: string }): World {
       })),
     ];
     const owner = who(spec.owner ?? "me");
-    const server: EnvServer = { id, name: spec.name, icon: pictureHash(spec.icon, null), owner: owner.id, roles, channels: [], members: new Map() };
+    const server: EnvServer = { id, name: spec.name, icon: pictureHash(spec.icon, null), owner: owner.id, roles, channels: [], members: new Map(), ...expressionsOf(spec, owner.id) };
     for (const entry of spec.members ?? []) {
       const member = typeof entry === "string" ? { who: entry } : entry;
       const held = (member.roles ?? []).map((name) => {
@@ -334,8 +356,8 @@ export function envGuild(server: EnvServer) {
     },
     channels,
     roles: server.roles,
-    emojis: [],
-    stickers: [],
+    emojis: server.emojis.map((emoji) => wireEmoji(emoji)),
+    stickers: server.stickers.map((sticker) => ({ ...wireSticker(sticker), guild_id: server.id })),
     threads: [],
     stage_instances: [],
     guild_scheduled_events: [],

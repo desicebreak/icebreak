@@ -15,7 +15,7 @@ export async function pictureRoutes(req: Request, path: string, origin: string, 
     if (!(await file.exists())) return notFound();
     return new Response(file, { headers: { "content-type": `image/${gif[2]}` } });
   }
-  const favorite = req.method === "GET" ? path.match(/^\/_favorites\/(\d+)\.(gif|webp)$/) : null;
+  const favorite = req.method === "GET" ? path.match(/^\/_favorites\/(\d+)\.(gif|webp|mp4|webm|png|jpg)$/) : null;
   const favoriteGif = favorite && envFavorites?.[Number(favorite[1])];
   if (favoriteGif) {
     return new Response(favoriteGif.media.data, { headers: { "content-type": favoriteGif.media.contentType } });

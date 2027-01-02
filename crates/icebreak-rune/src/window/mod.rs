@@ -271,9 +271,7 @@ impl WindowWindow for Window {
         changed |= self.sync_art();
         self.sync_backdrop(tx);
         self.sync_system_bars(tx);
-        if icebreak_rune_kit::pictures::ticks() {
-            changed |= icebreak_rune_kit::pictures::tick(now, tx);
-        }
+        changed |= icebreak_rune_kit::pictures::tick(now, tx);
         changed |= icebreak_rune_kit::code::poll();
         self.follow();
         let state = self.client.state();
@@ -301,6 +299,7 @@ impl WindowWindow for Window {
         } else {
             surfaces::follow(self, tx);
         }
+        icebreak_rune_composer::picker::meter::frame(self, tx);
         changed
     }
 }

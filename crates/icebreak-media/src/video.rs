@@ -18,7 +18,7 @@ mod packets;
 pub(crate) use packets::Decodable;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod phone;
-use icebreak_model::chat::{AnimationReader, Picture, Pixels};
+use icebreak_model::chat::{AnimationReader, Frames, Picture, Pixels};
 
 #[repr(C)]
 struct Raw {
@@ -460,11 +460,7 @@ pub(crate) fn decode_kept_animation(
 /// A video animation's pictures from the first, at `width` by `height`, each
 /// decoded as it's taken. One thread decodes them: they're small, and come
 /// one at a time.
-pub(crate) fn frames(
-    file: AnimationReader,
-    width: u32,
-    height: u32,
-) -> Box<dyn Iterator<Item = Vec<u8>>> {
+pub(crate) fn frames(file: AnimationReader, width: u32, height: u32) -> Frames {
     let Some(mut video) = Video::open_with(file, false, 1) else {
         return Box::new(std::iter::empty());
     };

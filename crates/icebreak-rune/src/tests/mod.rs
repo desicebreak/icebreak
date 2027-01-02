@@ -66,6 +66,7 @@ mod phone_background;
 mod phone_share;
 mod picker;
 mod picker_ahead;
+mod picker_playing;
 #[cfg(feature = "plugins")]
 mod plugin_column;
 #[cfg(feature = "plugins")]

@@ -192,8 +192,14 @@ pictures of the rows on screen first, then of three screens below and two
 above, and asks again as the rows change (`picker/rows.rs`). Past 2000 emoji
 and stickers (400 on a phone) that aren't among those held, the ones far from
 the rows on screen go. A tile whose picture isn't there yet is blank; an
-emoji or sticker that can't be had shows its name, and a GIF isn't listed. Only the rows on screen move: the rest draw their
-first frame.
+emoji or sticker that can't be had shows its name, and a GIF isn't listed.
+
+Only the pictures in view move, each at the pace its file gives. `picker/playing.rs`
+tells from where the list is, in the frame that scrolls it, which are in view
+and which are near, and those near have their next two frames ready. A tile
+holds its picture's Rune handle and frames go into that, so neither a frame nor
+a scroll builds the picker again
+([how pictures play](rune.md#how-animated-pictures-play)).
 
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
 cards at least 230 px wide and 110 high. Search results and favorites go in
