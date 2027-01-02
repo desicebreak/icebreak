@@ -94,6 +94,8 @@ for [fonts](third-party/fonts.md), [icons](third-party/icons.md) and
 older releases: their AppStream metadata (v0.2.0 to v0.4.1 and the 0.5.0
 nightlies before the move) links to it on `main`, and software centres show
 it as the screenshot. It can go once those releases are out of use.
+Both are `#general` of `testing/envs/example.json` at 1920x1080:
+`scripts/ui-session start --discord --fake-args '--env testing/envs/example.json' --size 1920x1080`.
 
 ## Dependencies
 

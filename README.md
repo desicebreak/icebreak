@@ -19,6 +19,10 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
+<p align="center">
+  <img src="assets/images/icebreak.png" alt="A server in Icebreak: its channels on the left with four people in a voice channel, #general with pictures, a reply and reactions in the middle, and the members on the right">
+</p>
+
 Icebreak talks to Discord directly and draws its own window with
 [Rune](https://github.com/anomalyco/rune). It runs on Linux, Windows, macOS,
 Android and iOS, and it's meant to be a complete client, not a light one.
