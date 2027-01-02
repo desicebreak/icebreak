@@ -2,13 +2,12 @@
 //! its presence, the name and what the account is up to, then the mic and the
 //! headphones (which mute and deafen the call, as the iced card did), each
 //! with its caret, Reconnect while offline and Settings, all drawn as
-//! Icebreak's icons. Its popover is `status`; the carets open the call's
-//! device menus in a call and `device_menu` out of one.
+//! Icebreak's icons. Its popover is `status`; the carets open the device
+//! menus, which are the call's.
 
 use icebreak_app_state::Action;
 use icebreak_model::voice::{Command, Phase};
 use icebreak_rune_calls::call::popups::{self, Popup};
-use icebreak_rune_kit::device_menu::WindowDeviceMenu;
 use icebreak_rune_kit::icons;
 use icebreak_rune_people::members::nameplate;
 use icebreak_rune_people::status::WindowStatus;
@@ -75,9 +74,7 @@ fn tool(
     icons::ghost_button(look, key, icon, label, (32.0, glyph), ink, Some(press))
 }
 
-/// The caret of a device's menu, which opens above it: in a call the call's
-/// device menu, with the mic's level and the output's volume, and otherwise
-/// the list of devices.
+/// The caret of a device's menu, which opens above it.
 fn caret(w: &Window, key: &str, label: &str, input: bool, off: bool) -> El {
     let look = &w.look;
     row()
@@ -100,11 +97,7 @@ fn caret(w: &Window, key: &str, label: &str, input: bool, off: bool) -> El {
 
 /// The input (or output) menu opens, or closes when it's open.
 fn device_menu(w: &mut Window, input: bool) {
-    if w.client.state().voice.active() {
-        popups::open(w, if input { Popup::Input } else { Popup::Output });
-    } else {
-        w.toggle_device_menu(input);
-    }
+    popups::open(w, if input { Popup::Input } else { Popup::Output });
 }
 
 /// Out of a call, the toggles mute or deafen the next one, or stop doing

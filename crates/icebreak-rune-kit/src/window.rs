@@ -90,7 +90,8 @@ pub struct Window {
     pub profile_note_user: Option<String>,
     pub profile_note_saved: String,
     pub profile_confirm: Option<(String, RelationshipChange)>,
-    pub profile_pictures: Weak<ProfileView>,
+    /// The profile opened and the one beside a DM, as last asked for.
+    pub profile_pictures: [Weak<ProfileView>; 2],
     /// The account's own profile whose pictures were asked for.
     pub own_pictures: Weak<icebreak_model::chat::Profile>,
     /// The link whose question shows (`link_tip::leaving`), as the link says
@@ -131,6 +132,7 @@ impl Window {
         let composer_selection = client.state().selection_version;
         let sidebar_of = client.state().navigation.clone();
         let mut lists = Lists::default();
+        lists.restore_dismissed(crate::suggested::dismissed(&prefs));
         lists.follow(client.state());
         Self {
             client,
@@ -181,7 +183,7 @@ impl Window {
             profile_note_user: None,
             profile_note_saved: String::new(),
             profile_confirm: None,
-            profile_pictures: Weak::new(),
+            profile_pictures: Default::default(),
             own_pictures: Weak::new(),
             leaving: None,
             menu: None,

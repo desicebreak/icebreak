@@ -105,13 +105,14 @@ pub enum RoomCommand {
         room: String,
         item: String,
     },
-    /// Fetch Discord's menu for reporting a message of `room`;
+    /// Fetch Discord's menu for reporting a message of `room`, or the
+    /// server `room` names;
     /// [`RoomEvent::ReportMenu`] follows.
     ReportMenu {
         request: u64,
         room: String,
     },
-    /// Report a message of `room`, as its menu was walked;
+    /// Report a message of `room`, or that server, as its menu was walked;
     /// [`RoomEvent::Reported`] follows.
     Report {
         request: u64,

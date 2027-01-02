@@ -2,28 +2,29 @@
 //! thread beside it, or the New Thread form's first message), drag-and-drop
 //! onto the window with Discord's upload/refusal card, and attachment saving.
 
-use crate::icons;
-use icebreak_model::chat::file_size;
+mod shown;
+mod tray;
+
+pub use shown::shown_overlay;
+pub use tray::{aside_tray, facts, first_tray, tray};
+
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use icebreak_app_state::{Action, PickerAction};
-use icebreak_model::chat::{Picture, Staged};
-use icebreak_text::i18n::{self, tr};
-use rune::{El, col, el, row, text};
+use icebreak_model::chat::Picture;
+use icebreak_text::i18n::tr;
+use rune::{El, col, el, text};
 
-use crate::widgets::{Kind, button, small_button};
+use crate::widgets::{Kind, button};
 use crate::{
-    look::{Look, rgb, type_},
-    pictures,
+    look::{rgb, type_},
     window::Window,
 };
 
-const TILE_WIDTH: f32 = 124.0;
-const TILE_PICTURE_H: f32 = 84.0;
 const DROP_CARD_W: f32 = 320.0;
 
 /// Which composer a staged file list, file dialog, or drop targets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
     Channel,
     Aside,
@@ -40,11 +41,19 @@ impl Place {
     }
 }
 
+/// A staged picture as decoded to show here, and the size it is sent at.
+pub struct Decoded {
+    pub picture: Arc<Picture>,
+    pub size: (u32, u32),
+}
+
 /// Window-local state for staged file previews and drag-and-drop feedback.
 #[derive(Default)]
 pub struct UploadsUi {
     /// Decoded thumbnails for staged images, keyed by path (`None` while decoding).
-    pub thumbnails: HashMap<PathBuf, Option<Arc<Picture>>>,
+    pub thumbnails: HashMap<PathBuf, Option<Decoded>>,
+    /// The staged files' cards: what is written on them, and what is open.
+    pub tray: tray::Tray,
     /// Which composer a file drag is currently hovering over.
     pub dragging: Option<Place>,
     /// Why the last drop was refused: title and help text.
@@ -143,6 +152,7 @@ impl Window {
 
     /// Prune stale staged thumbnails and start decoding previews for new staged images.
     pub fn sync_uploads(&mut self) {
+        self.sync_staged_fields();
         let state = self.client.state();
         let staged = state.staged();
         let aside = state.aside_staged();
@@ -176,13 +186,19 @@ impl Window {
         let runtime = self.client.runtime().clone();
         for path in to_decode {
             self.uploads.thumbnails.insert(path.clone(), None);
-            self.pump.preview_upload(&runtime, path);
+            self.pump.preview_upload(&runtime, path, tray::DECODED);
         }
     }
 
-    pub fn upload_preview(&mut self, path: PathBuf, picture: Option<Arc<Picture>>) {
+    pub fn upload_preview(&mut self, path: PathBuf, preview: Option<Decoded>) {
+        if let Some(shown) = &mut self.uploads.tray.shown
+            && shown.path == path
+        {
+            shown.large = preview.map(|preview| preview.picture);
+            return;
+        }
         if let Some(slot) = self.uploads.thumbnails.get_mut(&path) {
-            *slot = picture;
+            *slot = preview;
         }
     }
 
@@ -194,153 +210,6 @@ impl Window {
             Place::First => state.can_attach_first(),
         }
     }
-}
-
-/// Files staged for the channel composer (or a forum's new post form).
-pub fn tray(w: &Window) -> Option<El> {
-    let state = w.client.state();
-    tray_of(w, state.staged(), state.can_mark_spoilers(), Place::Channel)
-}
-
-/// Files staged for the thread beside the channel.
-pub fn aside_tray(w: &Window) -> Option<El> {
-    let state = w.client.state();
-    tray_of(
-        w,
-        state.aside_staged(),
-        state.aside_can_mark_spoilers(),
-        Place::Aside,
-    )
-}
-
-/// Files staged for the New Thread form's first message.
-pub fn first_tray(w: &Window) -> Option<El> {
-    let state = w.client.state();
-    let form = state.new_thread()?;
-    tray_of(
-        w,
-        &form.files,
-        state.can_mark_first_spoilers(),
-        Place::First,
-    )
-}
-
-fn tray_of(w: &Window, staged: &[Staged], can_spoil: bool, place: Place) -> Option<El> {
-    if staged.is_empty() {
-        return None;
-    }
-    let mut tiles = row()
-        .key(format!("upload/{}/tray", place.key()))
-        .w_full()
-        .px(16.0)
-        .pb(8.0)
-        .gap(8.0)
-        .flex_wrap();
-    for (index, file) in staged.iter().enumerate() {
-        tiles = tiles.child(staged_tile(w, index, file, can_spoil, place));
-    }
-    Some(tiles)
-}
-
-fn staged_tile(w: &Window, index: usize, file: &Staged, can_spoil: bool, place: Place) -> El {
-    let look = &w.look;
-    let pkey = place.key();
-    let inner_w = TILE_WIDTH - 12.0;
-
-    let preview = if file.spoiler {
-        spoiler_box(look, inner_w, TILE_PICTURE_H)
-    } else if let Some(picture) = w
-        .uploads
-        .thumbnails
-        .get(&file.path)
-        .and_then(Option::as_ref)
-        && let Some(image) = pictures::image(picture)
-    {
-        image
-            .size(inner_w, TILE_PICTURE_H)
-            .radius(6.0)
-            .label(&file.name)
-    } else {
-        col()
-            .w(inner_w)
-            .h(TILE_PICTURE_H)
-            .center()
-            .radius(6.0)
-            .fill(look.sidebar)
-            .child(text("FILE").font(type_::SMALL).color(look.muted))
-    };
-
-    let mut actions = row().w_full().gap(4.0).justify_end();
-    if can_spoil {
-        let label = if file.spoiler {
-            i18n::fill(tr("Stop covering {}"), &[&file.name])
-        } else {
-            i18n::fill(tr("Mark {} as a spoiler"), &[&file.name])
-        };
-        actions = actions.child(
-            small_button(
-                look,
-                format!("upload/{pkey}/spoiler/{index}"),
-                if file.spoiler { "Unspoil" } else { "Spoiler" },
-                Kind::Plain,
-                move |w| match place {
-                    Place::Channel => w.dispatch(Action::ToggleSpoiler(index)),
-                    Place::Aside => w.dispatch(Action::ToggleAsideSpoiler(index)),
-                    Place::First => {
-                        w.dispatch(Action::Picker(PickerAction::ToggleFirstSpoiler(index)));
-                    }
-                },
-            )
-            .label(label),
-        );
-    }
-    actions = actions.child(
-        icons::icon_button(
-            look,
-            format!("upload/{pkey}/remove/{index}"),
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            move |w| match place {
-                Place::Channel => w.dispatch(Action::Unstage(index)),
-                Place::Aside => w.dispatch(Action::UnstageAside(index)),
-                Place::First => w.dispatch(Action::Picker(PickerAction::UnstageFirst(index))),
-            },
-        )
-        .label(i18n::fill(tr("Remove {}"), &[&file.name])),
-    );
-
-    col()
-        .key(format!("upload/{pkey}/tile/{index}"))
-        .w(TILE_WIDTH)
-        .padding(6.0)
-        .gap(4.0)
-        .radius(8.0)
-        .fill(look.raised)
-        .child(preview)
-        .child(
-            text(file.name.clone())
-                .font(type_::SMALL)
-                .color(look.text)
-                .truncate(),
-        )
-        .child(
-            text(file_size(file.size))
-                .font(type_::SMALL)
-                .color(look.muted)
-                .truncate(),
-        )
-        .child(actions)
-}
-
-fn spoiler_box(look: &Look, w: f32, h: f32) -> El {
-    col()
-        .w(w)
-        .h(h)
-        .center()
-        .radius(6.0)
-        .fill(look.active)
-        .child(text(tr("Spoiler")).font(type_::SMALL).color(look.text))
 }
 
 /// Overlay card while files are dragged over the window, or explaining why a drop was refused.

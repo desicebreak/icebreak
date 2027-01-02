@@ -3,12 +3,7 @@
 //! row showing that picture ([`shared`]).
 
 use icebreak_app_account::prelude::*;
-use std::{
-    cell::{Cell, RefCell},
-    collections::HashMap,
-    ops::Range,
-    sync::Arc,
-};
+use std::{cell::RefCell, collections::HashMap, ops::Range, sync::Arc};
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::Picture;
@@ -16,8 +11,11 @@ use rune::{El, Pixels, SurfaceFit, Tx, WakeKey, el};
 
 use crate::{lists::Row, window::Window};
 
+mod playing;
 mod shared;
 
+pub use playing::{Kind, plays, set_playing};
+pub(crate) use playing::{Moving, set_moving};
 pub(crate) use shared::Shared;
 pub use shared::{install, let_go_of_unpacked};
 
@@ -48,46 +46,15 @@ impl AnimEntry {
     }
 }
 
-/// What a picture is, to Settings' "Animate GIFs", "Animate stickers",
-/// "Animate emoji" and "Animate other images".
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Gif,
-    Sticker,
-    Emoji,
-    Other,
-}
-
-impl Kind {
-    const ALL: [Kind; 4] = [Kind::Gif, Kind::Sticker, Kind::Emoji, Kind::Other];
-
-    /// The key `layout.toml` keeps whether this kind plays under.
-    pub fn pref(self) -> &'static str {
-        match self {
-            Kind::Gif => "animate_gifs",
-            Kind::Sticker => "animate_stickers",
-            Kind::Emoji => "animate_emoji",
-            Kind::Other => "animate_other_images",
-        }
-    }
-}
-
 thread_local! {
-    /// Which kinds may play, in `Kind::ALL`'s order; set as the prefs change.
-    static PLAYS: Cell<[bool; 4]> = const { Cell::new([true; 4]) };
     static ANIM_NOW: RefCell<Option<f64>> = const { RefCell::new(None) };
     static ANIMS: RefCell<HashMap<u64, AnimEntry>> = RefCell::new(HashMap::new());
 }
 
-/// Takes in which kinds of picture Settings lets play. Called once per
-/// change to the prefs, never in the view.
-pub fn set_playing(prefs: &crate::prefs::Prefs) {
-    PLAYS.with(|plays| plays.set(Kind::ALL.map(|kind| prefs.flag(kind.pref(), true))));
-}
-
-/// Whether a picture of this kind may move.
-pub fn plays(kind: Kind) -> bool {
-    PLAYS.with(|plays| plays.get()[kind as usize])
+/// Whether the clock has anything to do: a picture moves, or which ones do
+/// changed.
+pub fn ticks() -> bool {
+    has_active() || playing::changed()
 }
 
 /// True when at least one animated picture is currently being tracked.
@@ -101,29 +68,24 @@ pub fn moving() -> usize {
 }
 
 /// Advances any visible animated pictures whose next frame is due and schedules
-/// the next wake on Rune's clock. Stays on frame 0 when `reduced_motion` is true.
-pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
-    let mut changed = false;
+/// the next wake on Rune's clock. One that may no longer move goes back to its
+/// first frame.
+pub fn tick(now: f64, tx: &mut Tx) -> bool {
+    let mut changed = playing::take_change();
+    let started = changed;
     let mut earliest: Option<f64> = None;
     ANIM_NOW.with(|cell| *cell.borrow_mut() = Some(now));
     ANIMS.with(|map| {
         let mut map = map.borrow_mut();
-        map.retain(|_, entry| {
+        map.retain(|id, entry| {
+            if !playing::moves(*id) {
+                return false;
+            }
             // Nothing draws again before a frame is over, however long it is.
             let frame = entry.delay_secs(entry.index.saturating_sub(1));
             let seen = *entry.last_seen.get_or_insert(now);
             now - seen <= ANIM_IDLE_SECS + frame
         });
-        if reduced_motion {
-            for entry in map.values_mut() {
-                if entry.current.take().is_some() {
-                    changed = true;
-                }
-                entry.next_at = now + entry.delay_secs(0);
-            }
-            tx.cancel_wake(ANIM_WAKE);
-            return;
-        }
         for entry in map.values_mut() {
             if entry.finished || entry.needs_restart {
                 continue;
@@ -162,6 +124,8 @@ pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
     });
     match earliest {
         Some(due) => tx.wake_at_key(ANIM_WAKE, due),
+        // The view that's drawn now is what has the pictures start.
+        None if started => wake(tx),
         None => tx.cancel_wake(ANIM_WAKE),
     }
     changed
@@ -198,12 +162,24 @@ pub fn image_fit(picture: &Picture, fit: SurfaceFit) -> Option<El> {
 }
 
 /// A picture of `kind`, which holds its first frame while Settings has that
-/// kind's animation off.
+/// kind's animation off, or "Play animations" has it still.
 pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> {
+    let animated = picture
+        .animation
+        .as_ref()
+        .is_some_and(|anim| anim.delays.len() > 1);
+    if !animated || !plays(kind) {
+        return still(picture, fit);
+    }
+    let id = picture.rgba.buffer::<Shared>()?.id;
+    Some(playing::follow_pointer(frame(picture, fit)?, id))
+}
+
+/// The frame an animated picture is at, its first while it's still.
+fn frame(picture: &Picture, fit: SurfaceFit) -> Option<El> {
     let source = picture.rgba.buffer::<Shared>()?;
     if let Some(anim) = &picture.animation
-        && anim.delays.len() > 1
-        && plays(kind)
+        && playing::moves(source.id)
     {
         let now = ANIM_NOW.with(|c| *c.borrow());
         let mut waiting = false;
@@ -285,6 +261,7 @@ pub(crate) fn picture_stamp(picture: &Picture, kind: Kind) -> u64 {
     {
         let playing = plays(kind);
         stamp = stamp.rotate_left(1) ^ u64::from(playing);
+        stamp = stamp.rotate_left(2) ^ playing::stamp(shared.id);
         if playing
             && let Some((index, has_frame)) = ANIMS.with(|map| {
                 map.borrow()
@@ -374,29 +351,45 @@ impl Window {
 
     pub fn profile_pictures(&mut self) {
         self.own_pictures();
-        let Some(view) = self.client.state().profile.as_ref() else {
-            self.profile_pictures = std::sync::Weak::new();
+        for at in 0..self.profile_pictures.len() {
+            self.pictures_of_profile(at);
+        }
+    }
+
+    /// Those of the profile opened (0) or the one beside a DM (1), once each
+    /// time it changes.
+    fn pictures_of_profile(&mut self, at: usize) {
+        let state = self.client.state();
+        let view = [&state.profile, &state.panel_profile][at];
+        let Some(view) = view else {
+            self.profile_pictures[at] = std::sync::Weak::new();
             return;
         };
-        if std::ptr::eq(self.profile_pictures.as_ptr(), Arc::as_ptr(view)) {
+        if std::ptr::eq(self.profile_pictures[at].as_ptr(), Arc::as_ptr(view)) {
             return;
         }
-        self.profile_pictures = Arc::downgrade(view);
-        if self.client.state().preview {
+        let seen = Arc::downgrade(view);
+        if state.preview {
+            self.profile_pictures[at] = seen;
             return;
         }
         let profile = &view.profile;
+        let worn = profile.decoration.as_deref();
+        let tag = profile.tag.as_ref().and_then(|tag| tag.badge.as_deref());
         let wanted = profile
             .avatar
             .as_deref()
             .into_iter()
             .chain(profile.banner.as_deref())
+            .chain(worn.filter(|_| self.prefs.decorations()))
+            .chain(tag.filter(|_| self.prefs.server_tags()))
             .chain(profile.server_icon.as_deref())
             .chain(profile.badges.iter().map(|b| b.icon.as_str()))
             .chain(profile.servers.iter().filter_map(|s| s.icon.as_deref()))
             .chain(profile.friends.iter().filter_map(|f| f.avatar.as_deref()))
             .chain(crate::profile_look::pictures(profile));
         let urls = self.missing(wanted);
+        self.profile_pictures[at] = seen;
         self.load(urls);
     }
 

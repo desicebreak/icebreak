@@ -13,6 +13,10 @@ use crate::icons;
 /// A small control answering a press: a knob, a chevron, a pill.
 pub const CONTROL: Spring = Spring::new(0.22, 0.0);
 
+/// A sound's level on a meter: quick enough to follow a voice, and without
+/// the steps it's measured in.
+pub const LEVEL: Spring = Spring::new(0.12, 0.0);
+
 /// How far a button gives while it's held, and an icon alone.
 pub const PRESSED: f32 = 0.97;
 pub const PRESSED_ICON: f32 = 0.9;

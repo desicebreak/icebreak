@@ -21,13 +21,12 @@ pub(super) fn speak(w: &Window, message: &ChatMessage) -> Option<Row> {
     Some(row_of(Act::Speak, "speak", label, None))
 }
 
-/// Report the message, in a group of its own.
+/// Report the message, in red beside Delete Message.
 pub(super) fn report(w: &Window, message: &ChatMessage) -> Option<Row> {
     (message.flags & (EPHEMERAL | LOADING) == 0
         && icebreak_app_conversation::can_report(w.client.state(), message))
     .then(|| Row {
         danger: true,
-        separated: true,
         ..row_of(Act::Report, "report", tr("Report Message"), None)
     })
 }

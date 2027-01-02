@@ -219,6 +219,21 @@ pub(super) fn join_servers(
         }
         return None;
     }
+    if let Command::Server(ServerCommand::CreateEvent { server, event }) = command {
+        let (discord, events) = (discord.cloned().map_err(str::to_owned), events.clone());
+        tokio::spawn(async move {
+            let result = async {
+                let guild = discord::parse_server(&server).ok_or(NOT_DISCORD)?;
+                discord?.create_event(guild, &event).await.map_err(|error| {
+                    tracing::warn!(error = format!("{error:#}"), "could not create an event");
+                    format!("Couldn't create the event: {error}")
+                })
+            }
+            .await;
+            let _ = events.send(Event::Server(ServerEvent::EventCreated { server, result }));
+        });
+        return None;
+    }
     if let Command::Server(ServerCommand::SetEventInterest {
         preview,
         interested,

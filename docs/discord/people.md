@@ -419,8 +419,9 @@ Discord's does: Enter opens or starts the DM with them and sends what it
 holds there, without touching the DM's own composer. The box shows only for
 someone Icebreak can message, never for this account;
 right-clicking a DM and choosing "Profile" opens the full one. A one-to-one
-DM shows its other person's profile in a panel on the right, with the bio in
-full and the mutual servers and friends. Mutual servers show their icon and
+DM shows its other person's profile in a panel on the right, with more of the
+bio, what they did lately, and their games and wishlist ([the
+window's side](../client/people.md)). Mutual servers show their icon and
 the person's nickname there; clicking one opens a card beside it with the
 server's banner, member count (from READY's `member_count`), channel count
 and "Go to server". Mutual friends show their avatar and status dot;
@@ -450,7 +451,11 @@ the client writes them, "Nov 5, 2026", whatever date format is chosen. Profiles 
 five minutes, at most 32 of them. This account's own profile shares its
 friends and servers with nobody, so, as in Discord's client, its card shows
 no mutual line, its full profile no mutual tabs, and it has no Friends
-Since. Presence and activity come from the member list, since the profile
+Since. A profile with `private` true hides its bio, pronouns, badges, connections and
+Nitro dates from those who aren't friends (`private` sits at the top of `GET
+/users/{id}/profile`'s answer, false when left out). Icebreak shows it as
+"Private Profile", with a note that adding them shows more.
+Presence and activity come from the member list, since the profile
 doesn't carry them; one's own says the custom status the account has set,
 or none, whatever its presence, as Discord's client does, since the list's
 can be from before it changed. Their
@@ -662,8 +667,9 @@ live and the feed's otherwise. Cards say:
 | The week's top artist | trophy | `31 tracks this week` |
 
 Times step by the minute, on a timer that runs while there are cards, where
-Discord's client ticks seconds. Other content types and the feed's badges (new
-player, streak, marathon and so on) don't show. Three cards show until the
+Discord's client ticks seconds. A game played several days running says so after the time,
+`5x Streak`, from its `STREAK_DAYS` trait's `streak_count_days`. Other content
+types and the feed's other badges (new player, marathon and so on) don't show. Three cards show until the
 header opens the rest, whose pictures aren't asked for until then, and the eye
 in the header hides them all, as Discord's "Hide Activity Cards" does. Icebreak
 remembers that in `layout.toml`, and clicking the header brings them back.
@@ -678,7 +684,8 @@ minutes, and not with the cards hidden once it has a feed. It sends the
 `CONTENT_INVENTORY_INBOX_STALE`. A failure retries after 1, 2, 4 and 8 minutes
 and then leaves the panel empty. A wait that ends while it can't ask leaves the
 feed due, for the next time it can. The answer's shape comes from Discord's
-client, as docs.discord.food doesn't cover this endpoint.
+client, as docs.discord.food doesn't cover this endpoint; it describes the entries and
+their traits under the Content Inventory Entry component.
 
 ## The full profile's tabs
 
@@ -729,8 +736,11 @@ by name once it lists more than eight, a right click on a row opens that
 person's menu, and on the card the mutual faces and server icons name
 themselves when pointed at.
 
-Board and Wishlist come only for the full profile, and only when their tab
-opens, read-only: a small card and the DM's panel ask for neither. A
+Board, Wishlist and recent activity come only for the full profile, each when
+its tab opens, and for the DM's panel, which shows the first of each and asks
+once per person as their profile comes (`helpers.rs`'s `ask_for_tabs`),
+all read-only: a small card asks for none. The panel doesn't ask for a
+private wishlist, and a full profile opened from it starts with its answers. A
 wishlist that failed is asked for again when its tab next opens, and a
 profile that arrives after a tab opened asks then. The client fetches a
 wishlist when the window opens, and hides the tab if it's empty; Icebreak
@@ -748,9 +758,9 @@ type left out. Their headings are the client's:
 | `current_games` | Games in Rotation | Its games |
 | `want_to_play_games` | Want to Play | Its games |
 | `played_games` | Games I Like | Its games |
-| `application` | The application's name, from `GET /applications/public` | A line that it only shows in Discord |
-| `personal` | Personal | The same line |
-| `clips_gallery` | Clips Gallery | The same line |
+| `application` | The application's name, from `GET /applications/public` | Its [game card](#game-cards), or without one the line that it only shows in Discord |
+| `personal` | Personal | That line |
+| `clips_gallery` | Clips Gallery | That line |
 
 The widgets lay out their games as the client's do. Favorite Game and Games
 in Rotation show each game's cover with its name, what was said about it and
@@ -789,6 +799,23 @@ A collectible's kind and `asset` are in `sku.tenant_metadata.collectibles.item`,
 else the item's `collectibles_item` or `bundle_items`. The client's card shows
 only lines 1, 7 and 14; Icebreak also shows others it can name, by the store
 picture if they have one.
+
+### Game cards
+
+An `application` widget names only its `application_id`. What it shows is put
+together (`icebreak_discord_proto::game_card`), as the client does, from two
+answers asked for with the board's names: the app's layouts, `GET
+/applications/{id}/widget-configs`, of which the published one is used, and
+what the app keeps of the person, `GET
+/users/{id}/application-identities?with_profiles=true`. A layout's
+`widget_top` has a title, up to three subtitles and a picture; its
+`widget_bottom` has six stats, a goal with its progress, or four things with
+pictures. Each field's `value` is words as they are (`custom_string`), one of
+the layout's pictures (`application_asset`, at
+`/app-assets/{application}/{asset_id}.webp`) or the name of one of the
+person's own values (`data`, in `dynamic` or `primary`), which has to be of the
+kind the field presents (`text`, `number`, `duration` in milliseconds,
+`image`) or its `fallback` shows. A value the app doesn't give is a dash.
 
 ## Avatar decorations and nameplates
 
@@ -956,8 +983,9 @@ draws it on a message's author, a member list's rows, a one-to-one DM's row
 and the profile card's name. The window draws the font and colours together:
 on the rows of the member list and Friends (not an offline member's, nor one
 whose role name is a gradient), on the editor's preview and tile, and in the
-Display Name Style window, while Settings shows name styles. Authors, DM rows
-and other people's profile cards are drawn plain, and no effect is drawn
+Display Name Style window, while Settings shows name styles. A message's
+author and a DM's row keep the font and show the colours only while the
+pointer is on them (`icebreak_rune_kit::person_name`). No effect is drawn
 outside the editor.
 
 - **Fonts**, by `font_id`: 11 is the usual font, then Sakura 3, Jellybean 4,

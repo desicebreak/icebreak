@@ -5,7 +5,7 @@
 use super::*;
 use icebreak_app_state::state::server_settings::extras::{
     ServerExtraInput, TEMPLATE_DESCRIPTION_LIMIT, TEMPLATE_NAME_LIMIT, WEBHOOK_NAME_LIMIT,
-    WEBHOOK_NAMES,
+    WEBHOOK_NAMES, WebhookDraft,
 };
 use icebreak_protocol::chat::{ServerSettingsExtraAction, ServerSettingsExtraOutcome};
 
@@ -34,6 +34,7 @@ impl ServerSettingsExtrasActions for Application {
             .into_iter()
             .next()
             .map(|(id, _)| id);
+        let may_roles = self.may(&server, Permission::ManageRoles);
         let Some(settings) = self.state.server_settings.as_mut() else {
             return vec![];
         };
@@ -68,8 +69,58 @@ impl ServerSettingsExtrasActions for Application {
                 }
                 return vec![];
             }
+            (Some(Page::Integrations(page)), ServerExtraInput::EditWebhook(id)) => {
+                page.editing = id.and_then(|id| {
+                    let hook = page.webhook(&id)?;
+                    Some(WebhookDraft {
+                        name: hook.name.clone(),
+                        channel: hook.channel_id.clone().unwrap_or_default(),
+                        picture: None,
+                        id,
+                    })
+                });
+                return vec![];
+            }
+            (Some(Page::Integrations(page)), ServerExtraInput::WebhookRename(text)) => {
+                if let Some(draft) = &mut page.editing {
+                    draft.name = text.chars().take(WEBHOOK_NAME_LIMIT).collect();
+                }
+                return vec![];
+            }
+            (Some(Page::Integrations(page)), ServerExtraInput::WebhookMove(channel)) => {
+                if let Some(draft) = &mut page.editing {
+                    draft.channel = channel;
+                }
+                return vec![];
+            }
+            (Some(Page::Integrations(page)), ServerExtraInput::SaveWebhook) => {
+                let ready = page.edited() && !page.busy;
+                let Some(draft) = page.editing.as_ref().filter(|_| ready) else {
+                    return vec![];
+                };
+                page.busy = true;
+                ServerSettingsExtraAction::ModifyWebhook {
+                    id: draft.id.clone(),
+                    name: draft.name.trim().to_owned(),
+                    channel_id: draft.channel.clone(),
+                    picture: draft.picture.clone(),
+                }
+            }
+            (Some(Page::Integrations(page)), ServerExtraInput::RemoveIntegration) => {
+                page.removing = page.managed().is_some() && !page.busy;
+                return vec![];
+            }
+            (Some(Page::Integrations(page)), ServerExtraInput::ConfirmDelete) if page.removing => {
+                page.removing = false;
+                let Some(id) = page.managing.clone().filter(|_| !page.busy) else {
+                    return vec![];
+                };
+                page.busy = true;
+                ServerSettingsExtraAction::DeleteIntegration { id }
+            }
             (Some(Page::Integrations(page)), ServerExtraInput::Cancel) => {
                 page.confirm = None;
+                page.removing = false;
                 return vec![];
             }
             (Some(Page::Integrations(page)), ServerExtraInput::ConfirmDelete) => {
@@ -78,6 +129,12 @@ impl ServerSettingsExtrasActions for Application {
                 };
                 page.busy = true;
                 ServerSettingsExtraAction::DeleteWebhook { id }
+            }
+            (Some(Page::Integrations(page)), input) => {
+                match super::manage::input(page, input, may_roles) {
+                    Some(action) => action,
+                    None => return vec![],
+                }
             }
             (Some(Page::Template(page)), ServerExtraInput::TemplateName(text)) => {
                 page.new_name = text.chars().take(TEMPLATE_NAME_LIMIT).collect();
@@ -156,16 +213,56 @@ impl ServerSettingsExtrasActions for Application {
             return;
         };
         match &mut settings.page {
+            Some(Page::AutoMod(_)) => managing::automod_done(settings, result),
             Some(Page::Integrations(page)) => {
-                page.busy = false;
+                // Commands are read beside whatever else goes on.
+                if !matches!(result, Ok(ServerSettingsExtraOutcome::Commands { .. })) {
+                    page.busy = false;
+                }
+                let managed = page.managed().map(|app| app.account.clone());
                 match result {
+                    Ok(ServerSettingsExtraOutcome::Commands { app, result })
+                        if managed.as_ref() == Some(&app) =>
+                    {
+                        page.commands = Some(result);
+                    }
+                    Ok(ServerSettingsExtraOutcome::CommandSet {
+                        app,
+                        command,
+                        overwrites,
+                    }) if managed.as_ref() == Some(&app) => {
+                        if let Some(Ok(rules)) = &mut page.commands {
+                            rules.overwrites.insert(command, overwrites);
+                        }
+                    }
+                    Ok(ServerSettingsExtraOutcome::Integrations(list)) => {
+                        page.integrations = Some(list);
+                    }
                     Ok(ServerSettingsExtraOutcome::WebhookCreated(webhook)) => {
                         if let Some(hooks) = page.webhooks.as_mut() {
                             hooks.push(webhook);
                         }
                         page.new_name.clear();
                     }
+                    Ok(ServerSettingsExtraOutcome::WebhookChanged(webhook)) => {
+                        page.editing = None;
+                        if let Some(known) = page
+                            .webhooks
+                            .iter_mut()
+                            .flatten()
+                            .find(|known| known.id == webhook.id)
+                        {
+                            *known = webhook;
+                        }
+                    }
+                    Ok(ServerSettingsExtraOutcome::IntegrationDeleted(id)) => {
+                        page.managing = None;
+                        if let Some(apps) = page.integrations.as_mut() {
+                            apps.retain(|app| app.id != id);
+                        }
+                    }
                     Ok(ServerSettingsExtraOutcome::WebhookDeleted(id)) => {
+                        page.editing = None;
                         if let Some(hooks) = page.webhooks.as_mut() {
                             hooks.retain(|w| w.id != id);
                         }

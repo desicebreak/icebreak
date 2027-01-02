@@ -22,6 +22,9 @@ pub struct Widget {
     pub games: Vec<WidgetGame>,
     /// It's a game list, rather than something else shown only in Discord.
     pub lists_games: bool,
+    /// What its application shows, once [`show_applications`] has it.
+    #[serde(skip)]
+    pub card: Option<Box<icebreak_model::chat::GameCard>>,
 }
 
 /// A game on a widget.
@@ -103,6 +106,7 @@ fn widget(value: &Value) -> Option<Widget> {
         application: data["application_id"].as_str().map(str::to_owned),
         games,
         lists_games,
+        card: None,
     })
 }
 
@@ -147,21 +151,40 @@ pub fn name_games(widgets: &mut [Widget], games: &[Game]) {
     }
 }
 
-/// Heads application widgets with the names in an answer from `GET
+/// Fills application widgets in with what their apps show of the person, from
+/// each app's layouts and the person's `identities`; see
+/// [`crate::game_card`].
+pub fn show_applications(widgets: &mut [Widget], layouts: &[(String, Value)], identities: &Value) {
+    for widget in widgets {
+        let found = layouts
+            .iter()
+            .find(|(id, _)| widget.application.as_ref() == Some(id));
+        if let Some((id, configs)) = found {
+            widget.card = crate::game_card::card(id, configs, identities).map(Box::new);
+        }
+    }
+}
+
+/// Heads application widgets with the names and icons in an answer from `GET
 /// /applications/public`.
 pub fn name_applications(widgets: &mut [Widget], applications: &Value) {
     for widget in widgets {
         let Some(id) = widget.application.as_deref() else {
             continue;
         };
-        let name = applications
+        let found = applications
             .as_array()
             .into_iter()
             .flatten()
-            .find(|application| application["id"].as_str() == Some(id))
-            .and_then(|application| application["name"].as_str());
-        if let Some(name) = name {
+            .find(|application| application["id"].as_str() == Some(id));
+        let Some(found) = found else {
+            continue;
+        };
+        if let Some(name) = found["name"].as_str() {
             widget.title = name.to_owned();
+        }
+        if let (Some(card), Some(hash)) = (&mut widget.card, found["icon"].as_str()) {
+            card.icon = Some(ready::application_icon(id, hash));
         }
     }
 }

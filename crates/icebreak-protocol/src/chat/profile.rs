@@ -35,6 +35,15 @@ pub struct PickedPicture {
     pub preview: Arc<Picture>,
 }
 
+/// The preview is drawn from the same file.
+impl PartialEq for PickedPicture {
+    fn eq(&self, other: &Self) -> bool {
+        self.mime == other.mime && self.data == other.data
+    }
+}
+
+impl Eq for PickedPicture {}
+
 /// What changes in this account's profile: each field that does, a
 /// picture to `None` to go by [`OwnProfile::fallback`] again, as an empty
 /// text does.

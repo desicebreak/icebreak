@@ -316,6 +316,15 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
+    /// The newest entry of a server's audit log for an action done to a
+    /// target, or none; it takes View Audit Log.
+    pub async fn latest_audit(&self, guild: &str, action: u16, target: &str) -> Result<Value> {
+        let target = encode(target);
+        let path =
+            format!("/guilds/{guild}/audit-logs?limit=1&action_type={action}&target_id={target}");
+        self.json(self.request(Method::GET, &path)).await
+    }
+
     /// Members of a server as Members in its settings searches them, a
     /// chunk at a time: `body` is Discord's `members-search` query. Discord
     /// answers 202 while it indexes the server, with how many seconds to

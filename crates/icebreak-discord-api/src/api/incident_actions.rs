@@ -258,6 +258,14 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
+    /// Makes a scheduled event in a server, `body` as
+    /// [`scheduled_event::create_body`] gives it.
+    pub async fn create_scheduled_event(&self, guild: &str, body: &Value) -> Result<Value> {
+        let path = format!("/guilds/{guild}/scheduled-events");
+        self.json(with_json(self.request(Method::POST, &path), body))
+            .await
+    }
+
     /// This account's scheduled-event subscriptions in a server.
     pub async fn own_scheduled_events(&self, guild: &str) -> Result<Value> {
         let path = format!("/users/@me/scheduled-events?guild_ids={guild}");
@@ -457,6 +465,14 @@ impl Api {
             &json!({ "name": name }),
         ))
         .await
+    }
+
+    /// Renames a webhook or moves it to another channel
+    /// (`PATCH /webhooks/{id}`). Discord answers with the webhook.
+    pub async fn modify_webhook(&self, webhook: &str, body: &Value) -> Result<Value> {
+        let path = format!("/webhooks/{webhook}");
+        self.json(with_json(self.request(Method::PATCH, &path), body))
+            .await
     }
 
     /// Deletes a webhook (`DELETE /webhooks/{id}`).

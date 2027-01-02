@@ -1,23 +1,17 @@
-//! Safety Setup and Bans, with Discord's words and colours: each choice of
-//! Safety Setup goes to Discord as it's made; Bans lists the server's bans a
-//! page at a time, found by username or id, a ban's dialog lifting it.
+//! Safety Setup, with Discord's words and colours: each choice goes to
+//! Discord as it's made.
 
-use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings, SettingsAction,
-    SettingsChoice,
+    Action, SafetyChoice, SafetyPage, ServerSettings, SettingsAction, SettingsChoice,
 };
-use icebreak_model::chat::Permission;
-use icebreak_protocol::chat::RoleMember;
-use icebreak_text::i18n::{self, later, tr};
-use rune::{El, col, el, row, text};
+use icebreak_text::i18n::{later, tr};
+use rune::{El, col, row, text};
 
-use super::over;
-use icebreak_rune_kit::{form, form::Choice};
+use super::Drop;
+use icebreak_rune_kit::{form, form::Choice, icons, sheet};
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
-    widgets::{Kind, avatar, small_button},
     window::Window,
 };
 
@@ -107,80 +101,78 @@ fn choices(levels: &[Level], offered: impl Fn(u8) -> bool, ready: bool) -> Vec<C
                     } else {
                         SafetyChoice::ContentFilter(*value)
                     };
-                    form::act(SettingsChoice::Safety(choice), |value| {
-                        Action::Settings(SettingsAction::ChooseServerSetting(value))
-                    })
+                    safe(choice)
                 }),
             }
         })
         .collect()
 }
 
-/// Safety Setup: the verification level, the content filter and whether
-/// moderators need two-factor authentication, each saved as it's chosen.
+/// The least a column of Safety Setup is, and the room between two.
+const NARROWEST: f32 = 420.0;
+const BETWEEN: f32 = 20.0;
+
+/// Safety Setup: the verification level, the content filter, the switches
+/// and Activity Alerts, each saved as it's chosen, in as many columns as
+/// there's room for.
 pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
-    let look = &w.look;
-    let community = page.community();
-    let rule = w.client.app.mfa_rule(&core.server);
     let ready = !core.saving && page.choosing.is_none();
-    let verification = page.verification();
-    let filter = page.content_filter();
-    let moderators = tr(MODERATORS);
-    let only_owner = i18n::fill(
-        tr("{} Only the server owner can change this setting if they have 2FA enabled."),
-        &[&moderators],
-    );
-    let (mfa_text, mfa_note) = match (community, rule) {
-        (false, MfaRule::OwnerWithoutMfa) => (
-            only_owner,
-            tr("In order to change this setting, you must have 2FA enabled on your account."),
-        ),
-        (true, MfaRule::May) => (moderators.to_owned(), ""),
-        (true, MfaRule::OwnerWithoutMfa) => (
-            i18n::fill(
-                tr("{} To change this setting, first enable 2FA on your account."),
-                &[&moderators],
-            ),
-            "",
-        ),
-        (_, _) => (only_owner, ""),
+    let parts = [
+        levels(w, page, ready),
+        filters(w, page, ready),
+        switches(w, core, page, ready),
+        alerts(w, core, page, ready),
+    ];
+    let room = sheet::wide_room(w);
+    let columns = if w.compact() {
+        1
+    } else {
+        ((room + BETWEEN) / (NARROWEST + BETWEEN)) as usize
     };
-    let lock = page.mfa_lock(rule);
-    let on = page.requires_mfa();
-    let mut mfa = form::group([form::switch(
-        look,
-        "server-settings/require-mfa",
-        tr("Require 2FA for moderator actions"),
-        Some(lock.map_or(mfa_text.as_str(), |lock| tr(lock))),
-        on,
-        (ready && lock.is_none()).then(|| {
-            form::act(
-                SettingsChoice::Safety(SafetyChoice::RequireMfa(!on)),
-                |value| Action::Settings(SettingsAction::ChooseServerSetting(value)),
-            )
-        }),
-    )]);
-    // The switch says why it's locked itself.
-    if lock.is_none() && !mfa_note.is_empty() {
-        mfa = mfa.child(
-            text(mfa_note)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .w_full()
-                .wrap()
-                .padding(10.0)
-                .radius(6.0)
-                .fill(look.raised),
-        );
+    // Which column each part is in, so that the columns are near even.
+    let places: [usize; 4] = match columns {
+        0 | 1 => [0, 0, 0, 0],
+        2 => [0, 1, 0, 1],
+        3 => [0, 1, 2, 1],
+        _ => [0, 1, 2, 3],
+    };
+    let count = places.iter().max().map_or(1, |last| last + 1);
+    let mut sorted: Vec<Vec<El>> = (0..count).map(|_| Vec::new()).collect();
+    for (part, place) in parts.into_iter().zip(places) {
+        sorted[place].push(part);
     }
-    col()
-        .w_full()
-        .gap(20.0)
-        .child(form::group([
+    row().w_full().gap(BETWEEN).items_start().children(
+        sorted
+            .into_iter()
+            .map(|parts| col().grow(1.0).w(0.0).gap(BETWEEN).children(parts)),
+    )
+}
+
+/// A part of the page, on its own card where there's a column of them.
+fn part(w: &Window, children: impl IntoIterator<Item = El>) -> El {
+    let part = col().w_full().gap(10.0).children(children);
+    if w.compact() {
+        return part;
+    }
+    part.padding(20.0).radius(10.0).border(1.0, w.look.line)
+}
+
+fn safe(choice: SafetyChoice) -> form::Press {
+    form::act(SettingsChoice::Safety(choice), |value| {
+        Action::Settings(SettingsAction::ChooseServerSetting(value))
+    })
+}
+
+fn levels(w: &Window, page: &SafetyPage, ready: bool) -> El {
+    let look = &w.look;
+    let shown = page.verification();
+    part(
+        w,
+        [
             form::heading(look, tr("Verification level")),
             form::note(
                 look,
-                if community {
+                if page.community() {
                     tr(
                         "Members of the server must meet the following criteria before they can send messages. If a member has an assigned role and server onboarding is not enabled, this does not apply.",
                     )
@@ -194,10 +186,18 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
                 look,
                 "server-settings/verification",
                 choices(&LEVELS, |value| page.offers_verification(value), ready),
-                LEVELS.iter().position(|level| level.0 == verification),
+                LEVELS.iter().position(|level| level.0 == shown),
             ),
-        ]))
-        .child(form::group([
+        ],
+    )
+}
+
+fn filters(w: &Window, page: &SafetyPage, ready: bool) -> El {
+    let look = &w.look;
+    let shown = page.content_filter();
+    part(
+        w,
+        [
             form::heading(look, tr("Sensitive content filters")),
             form::note(
                 look,
@@ -209,181 +209,168 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
                 look,
                 "server-settings/content-filter",
                 choices(&FILTERS, |value| page.offers_filter(value), ready),
-                FILTERS.iter().position(|level| level.0 == filter),
+                FILTERS.iter().position(|level| level.0 == shown),
             ),
-        ]))
-        .child(mfa)
-}
-
-/// Bans: the search, the bans on the page, and the pager.
-pub fn bans(w: &Window, page: &BansPage) -> El {
-    let look = &w.look;
-    let search = form::field(
-        look,
-        &w.server_settings_ui.ban_query.edit,
-        "server-settings/bans-search",
-        tr("Search Bans by User Id or Username"),
-        tr("Search Bans by User Id or Username"),
-        |w| &mut w.server_settings_ui.ban_query.edit,
+        ],
     )
-    .grow(1.0)
-    .on_submit(|w: &mut Window, _| {
-        w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Search)));
-    });
-    let mut searching = row().w_full().gap(8.0).items_center().child(search);
-    if !page.fetching {
-        searching = searching.child(small_button(
-            look,
-            "server-settings/bans-search-go",
-            tr("Search"),
-            Kind::Primary,
-            |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Search))),
-        ));
-    }
-    let mut parts = col()
-        .w_full()
-        .gap(14.0)
-        .child(form::note(
-            look,
-            tr(
-                "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup.",
-            ),
-        ))
-        .child(searching);
-    let shown = page.on_page();
-    if shown.is_empty() && page.fetching {
-        return parts.child(form::note(look, tr("Loading...")));
-    }
-    if shown.is_empty() {
-        return parts.child(empty(
-            look,
-            tr("No Bans"),
-            tr("You haven't banned anybody...\nbut if and when you must, do not hesitate!"),
-        ));
-    }
-    let mut list = col().key("server-settings/bans").w_full().gap(2.0);
-    for ban in shown {
-        list = list.child(ban_row(w, &ban.user));
-    }
-    parts = parts.child(list);
-    let pages = page.pages();
-    if pages > 1 {
-        parts = parts.child(form::pager(
-            look,
-            "server-settings/bans-pager",
-            page.page,
-            pages,
-            |to| Action::Settings(SettingsAction::Bans(BanInput::Page(to))),
-        ));
-    }
-    parts
 }
 
-/// A ban: who; a click opens its dialog.
-fn ban_row(w: &Window, user: &RoleMember) -> El {
+/// A switch, and under it why it can't move, if it can't.
+fn switch(
+    w: &Window,
+    key: &str,
+    (label, meaning): (&str, &str),
+    on: bool,
+    lock: Option<&'static str>,
+    press: Option<SafetyChoice>,
+) -> El {
     let look = &w.look;
-    let mut names = col().grow(1.0).min_w(0.0).gap(2.0).child(
-        text(user.name.clone())
-            .font(type_::NAME)
-            .color(look.text)
-            .truncate(),
-    );
-    if let Some(username) = &user.username {
-        names = names.child(
-            text(username.clone())
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        );
-    }
-    let id = user.id.clone();
-    row()
-        .key(format!("server-settings/ban/{}", user.id))
-        .role("button")
-        .label(user.name.as_str())
-        .focusable(true)
+    let press = press.filter(|_| lock.is_none()).map(safe);
+    let switch = form::switch(look, key, label, Some(meaning), on, press);
+    col()
         .w_full()
-        .h(56.0)
-        .px(8.0)
-        .gap(12.0)
-        .items_center()
-        .radius(6.0)
-        .hover(look.hover)
-        .on_press(move |w: &mut Window| {
-            w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Open(
-                id.clone(),
-            ))));
-        })
-        .child(avatar(
-            w,
-            Some(user.avatar.as_str()).filter(|url| !url.is_empty()),
-            &user.name,
-            40.0,
-            None,
-            look.chat,
-        ))
-        .child(names)
-}
-
-/// The ban shown: whom, why, why it couldn't be lifted, and Revoke Ban and
-/// Done for someone who may lift it.
-pub fn ban_dialog(w: &Window, core: &ServerSettings, page: &BansPage) -> El {
-    let look = &w.look;
-    let Some(ban) = page.open_ban() else {
-        return el();
-    };
-    let user = &ban.user;
-    // Discord's title is the username alone.
-    let name = user.username.as_deref().unwrap_or(&user.name);
-    let mut body = col()
-        .key("server-settings/ban-dialog")
-        .w(w.card_width(440.0))
-        .max_w_full()
-        .padding(20.0)
-        .gap(12.0)
-        .radius(12.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line)
-        .child(text(name.to_owned()).font(type_::TITLE).color(look.text))
-        .child(
-            col()
-                .gap(4.0)
-                .child(text(tr("Ban Reason")).font(type_::ROW).color(look.text))
+        .gap(6.0)
+        .child(switch)
+        .children(lock.map(|lock| {
+            row()
+                .w_full()
+                .gap(8.0)
+                .px(10.0)
+                .py(8.0)
+                .items_center()
+                .radius(6.0)
+                .fill(look.raised)
+                .child(icons::draw(&icons::LOCK, 14.0, look.secondary))
                 .child(
-                    text(
-                        ban.reason
-                            .clone()
-                            .unwrap_or_else(|| tr("No reason provided").to_owned()),
-                    )
-                    .font(type_::SMALL)
-                    .color(look.muted)
-                    .w_full()
-                    .wrap(),
+                    text(tr(lock))
+                        .font(type_::SMALL)
+                        .color(look.secondary)
+                        .grow(1.0)
+                        .w(0.0)
+                        .wrap(),
+                )
+        }))
+}
+
+/// Show Members in Channel List, the moderators' 2FA and who may prune.
+fn switches(w: &Window, core: &ServerSettings, page: &SafetyPage, ready: bool) -> El {
+    let look = &w.look;
+    let rule = w.client.app.mfa_rule(&core.server);
+    let (members, mfa, prune) = (
+        page.shows_members(),
+        page.requires_mfa(),
+        page.prune_admins(),
+    );
+    let line = || icebreak_rune_kit::widgets::line(look);
+    part(
+        w,
+        [
+            switch(
+                w,
+                "server-settings/show-members",
+                (
+                    tr("Show Members in Channel List"),
+                    tr(
+                        "Enabling this will show the members page in the channel list, allowing you to see quickly who's recently joined your server and find any users flagged for unusual activity.",
+                    ),
                 ),
+                members,
+                page.members_lock(),
+                ready.then_some(SafetyChoice::ShowMembers(!members)),
+            ),
+            line(),
+            switch(
+                w,
+                "server-settings/require-mfa",
+                (tr("Require 2FA for moderator actions"), tr(MODERATORS)),
+                mfa,
+                page.mfa_lock(rule),
+                ready.then_some(SafetyChoice::RequireMfa(!mfa)),
+            ),
+            line(),
+            switch(
+                w,
+                "server-settings/prune-admins",
+                (
+                    tr("Restrict member prune to admins"),
+                    tr(
+                        "Only administrators and the server owner can prune inactive members when this setting is enabled.",
+                    ),
+                ),
+                prune,
+                page.prune_lock(rule),
+                ready.then_some(SafetyChoice::PruneAdmins(!prune)),
+            ),
+        ],
+    )
+}
+
+/// Activity Alerts and the channel they go to.
+fn alerts(w: &Window, core: &ServerSettings, page: &SafetyPage, ready: bool) -> El {
+    let look = &w.look;
+    let on = page.alerts();
+    let channels = w.client.app.settings_channels(&core.server, false);
+    let ids: Vec<u64> = channels
+        .iter()
+        .filter_map(|(id, _)| id.parse().ok())
+        .collect();
+    let chosen = page.alerts_channel();
+    let place = chosen.and_then(|chosen| ids.iter().position(|id| *id == chosen));
+    let mut labels: Vec<String> = channels
+        .iter()
+        .map(|(_, name)| format!("#{name}"))
+        .collect();
+    let mut actions: Vec<form::Press> = ids
+        .iter()
+        .map(|id| safe(SafetyChoice::AlertsChannel(*id)))
+        .collect();
+    // What the closed list says while none of them is chosen; choosing it
+    // changes nothing.
+    if place.is_none() {
+        labels.insert(
+            0,
+            tr(if chosen.is_some() {
+                "A channel you can't see"
+            } else {
+                "Select..."
+            })
+            .to_owned(),
         );
-    if let Some(error) = &page.open_error {
-        body = body.child(form::error(look, error));
+        actions.insert(0, safe(SafetyChoice::Alerts(on)));
     }
-    let mut buttons = row().w_full().gap(8.0).child(el().grow(1.0));
-    if w.client.app.may(&core.server, Permission::Ban) && !page.unbanning {
-        buttons = buttons.child(small_button(
-            look,
-            "server-settings/ban-dialog/revoke",
-            tr("Revoke Ban"),
-            Kind::Plain,
-            |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Unban))),
-        ));
-    } else if page.unbanning {
-        buttons = buttons.child(text(tr("Revoking...")).font(type_::SMALL).color(look.muted));
-    }
-    buttons = buttons.child(small_button(
-        look,
-        "server-settings/ban-dialog/done",
-        tr("Done"),
-        Kind::Primary,
-        |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Close))),
-    ));
-    over(look, body.child(buttons))
+    part(
+        w,
+        [
+            switch(
+                w,
+                "server-settings/alerts",
+                (
+                    tr("Activity Alerts"),
+                    tr(
+                        "Receive notifications for DM or join activity that exceeds usual numbers for your server. Each notification will contain information about the activity, including time period and approximate number of joins or DMs.",
+                    ),
+                ),
+                on,
+                page.alerts_lock(),
+                ready.then_some(SafetyChoice::Alerts(!on)),
+            ),
+            form::heading(look, tr("Safety Notifications Channel")),
+            form::dropdown(
+                w,
+                Drop::AlertsChannel,
+                labels,
+                place.unwrap_or(0),
+                actions,
+                ready,
+            ),
+            form::note(
+                look,
+                tr(
+                    "Anyone with access to this text channel will be able to see the notifications.",
+                ),
+            ),
+        ],
+    )
 }
 
 /// An empty list's title and words, in the middle.

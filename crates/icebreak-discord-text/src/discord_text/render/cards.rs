@@ -133,6 +133,7 @@ pub(in super::super) fn chat_profile(
                 title: widget.title,
                 application: widget.application,
                 lists_games: widget.lists_games,
+                card: widget.card,
                 games: widget
                     .games
                     .into_iter()

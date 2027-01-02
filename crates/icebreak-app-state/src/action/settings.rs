@@ -24,9 +24,15 @@ pub enum SettingsAction {
         path: PathBuf,
     },
     RemoveServerPicture(icebreak_protocol::chat::ServerPicture),
+    /// Something done on Server Tag in a server's settings.
+    Tag(TagInput),
+    /// Write Boost Perks' custom invite link.
+    WriteVanity(String),
     UndoServerSettings,
     SaveServerSettings,
     CloseServerSettings,
+    /// Something done on Server Profile beside its texts and icon.
+    ServerProfile(ProfileInput),
     /// Something done on Roles in a server's settings.
     Roles(RoleInput),
     /// Something done on Emoji in a server's settings.
@@ -37,6 +43,10 @@ pub enum SettingsAction {
     Soundboard(SoundInput),
     /// Something done on Integrations or Server Template in a server's settings.
     ServerExtra(ServerExtraInput),
+    /// Something done on Access, AutoMod or Community in a server's settings.
+    Access(AccessInput),
+    AutoMod(AutoModInput),
+    Community(CommunityInput),
     /// Something done on Members in a server's settings.
     Members(MemberInput),
     /// Something done in Delete Server's or Transfer Ownership's dialog.

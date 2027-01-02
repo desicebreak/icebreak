@@ -14,7 +14,7 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
-use icebreak_text::i18n::tr;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{count_pill, line, rows_to_come};
@@ -27,6 +27,7 @@ use icebreak_rune_plugins_ui::look::{Part, Sized};
 
 pub(crate) mod category;
 pub mod direct;
+mod suggested;
 mod voice_people;
 
 pub const WIDTH: f32 = 304.0;
@@ -65,6 +66,8 @@ pub fn view(w: &Window) -> El {
                 .iter()
                 .find(|server| server.id == *id)
                 .map_or("", |server| server.name.as_str());
+            let menu = w.areas.menus.menu.as_ref();
+            let menu_open = menu.is_some_and(|menu| menu.under == Some("server/menu-toggle"));
             let server = id.clone();
             let named = id.clone();
             header
@@ -97,7 +100,15 @@ pub fn view(w: &Window) -> El {
                                 .min_w(0.)
                                 .truncate(),
                         )
-                        .child(icons::draw(&icons::CHEVRON_DOWN, 14., look.secondary)),
+                        .child(icons::draw(
+                            if menu_open {
+                                &icons::CHEVRON_UP
+                            } else {
+                                &icons::CHEVRON_DOWN
+                            },
+                            14.,
+                            look.secondary,
+                        )),
                 )
                 .children(super::sidebar_top::invite_button(w, id))
                 .on_secondary_press(move |w: &mut Window, at, tx| {
@@ -113,14 +124,21 @@ pub fn view(w: &Window) -> El {
         .key("sidebar/rows")
         .w_full()
         .px(if dms { 9. } else { 8. })
-        .growth(GrowthSpec::default())
-        // A new conversation comes in at the top, and shows there.
-        .scroll_anchor_off_top()
+        .growth(GrowthSpec::default());
+    // A conversation that gets a message moves to the DM list's top, and the
+    // rows move for it however far down the list is, as Discord's do.
+    let rows = if dms {
+        rows.no_scroll_anchor()
+    } else {
+        rows.scroll_anchor_off_top()
+    };
+    let rows = rows
         .virtual_rows(
             count,
             row_h,
             |w: &Window, index| match w.lists.rows.get(index) {
                 Some(Row::Room(room)) => room.id.as_str().into(),
+                Some(Row::Suggested(room)) => format!("suggested/{}", room.id).into(),
                 Some(Row::Person(room, id)) => format!("person/{}/{id}", room.id).into(),
                 Some(Row::Heading(heading)) => format!("heading/{heading}").into(),
                 Some(Row::Category(_, id)) => format!("category/{id}").into(),
@@ -134,6 +152,7 @@ pub fn view(w: &Window) -> El {
                     super::arrange::arm(w, category::heading(w, heading, id, row_h + 6.0), index)
                 }
                 Some(Row::Room(room)) => room_row(w, room, index),
+                Some(Row::Suggested(room)) => suggested::view(w, room, row_h),
                 Some(Row::Person(room, id)) => voice_people::row_of(w, room, id, &people_index),
                 Some(Row::Empty(_)) if w.client.state().discord_opening() => {
                     rows_to_come(&w.look, 10, 32.0, row_h)
@@ -231,8 +250,11 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     };
     let mentions = room.mentions + post_mentions;
     let unread = (room.unread > 0 || posts > 0) && !room.muted;
-    let ink = if open || unread {
+    let lit = direct::lit(w, room, open);
+    let ink = if open || unread || lit {
         look.text
+    } else if room.direct {
+        look.muted
     } else if room.muted || room.locked || room.join_locked {
         look.faint
     } else {
@@ -268,12 +290,13 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         .on_secondary_press(move |w: &mut Window, at, tx| {
             w.felt(tx);
             w.open_place_menu(&menu_id, (at.x, at.y), false);
-        })
-        .child(lead)
-        .child(direct::caption(w, room, ink, unread));
+        });
     if open {
         item = item.fill(look.active).hover(look.active);
     }
+    item = direct::plated(w, room, item, row_h - 2.0, open)
+        .child(lead)
+        .child(direct::caption(w, room, ink, unread, lit));
     // Discord's DM list marks an unread conversation with the same pill at its
     // edge; its count is on the rail.
     let dm_list = room.direct && state.navigation == Navigation::DirectMessages;
@@ -338,9 +361,9 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     }
     if posts > 0 {
         item = item.child(
-            text(posts.to_string())
+            text(i18n::fill(tr("{} New"), &[&posts]))
                 .key("row/posts")
-                .font(type_::NAME)
+                .font(rune::TextStyle::new(12., 600.))
                 .color(ink),
         );
     }

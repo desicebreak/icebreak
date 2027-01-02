@@ -1,13 +1,12 @@
-//! The Discord gate's meter while Voice shows: the mic test's notches and
-//! its playback, and the gate's sensitivity over the microphone's level.
-//! The meter is read as the page is drawn, twenty times a second while it
-//! runs, and gone once Voice is left.
+//! The Discord gate's meter while Voice shows: for the mic test, with its
+//! notches and its playback, and for the gate's sensitivity
+//! (`sensitivity.rs`). The meter is read thirty times a second while it
+//! runs, and gone once Voice is left; Rune moves what's drawn in between.
 
 use std::time::Duration;
 
 use icebreak_app_state::Action;
-use icebreak_audio::noise::DEFAULT_SENSITIVITY;
-use icebreak_discord_voice::discord_audio::{AVAILABLE, GateMeter};
+pub(super) use icebreak_discord_voice::discord_audio::{AVAILABLE, GateMeter};
 use icebreak_model::voice::{Command, Phase};
 use icebreak_text::i18n::tr;
 use rune::{El, Tx, WakeKey, col, el, row, text};
@@ -15,12 +14,13 @@ use rune::{El, Tx, WakeKey, col, el, row, text};
 use super::super::{Section, catalog::Key, form};
 use icebreak_rune_kit::{
     look::type_,
+    motion,
     widgets::{Kind, small_button},
     window::Window,
 };
 
-/// How often the meter is drawn anew while it shows.
-const METER_EVERY: Duration = Duration::from_millis(50);
+/// How often the meter is read while it shows.
+const METER_EVERY: Duration = Duration::from_millis(33);
 const METER: WakeKey = WakeKey::new(0x0073_6574_6761_7465);
 
 fn voice_ready(w: &Window) -> bool {
@@ -30,32 +30,30 @@ fn voice_ready(w: &Window) -> bool {
     )
 }
 
-const NOTCH_COUNT: usize = 48;
+/// The notches, each as wide as the room between two.
+const NOTCHES: usize = 48;
+const NOTCH: f32 = 4.0;
+
+/// How fast the level drawn falls, in dB a second: slower than a voice does
+/// between two words, so it's read rather than flickers.
+const FALLS: f32 = 45.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct MeterSnapshot {
-    notches: u8,
-    bar: u8,
+    /// In tenths of a dB.
+    level: i32,
     flags: u8,
 }
 
 impl MeterSnapshot {
-    fn of(gate: &GateMeter, testing: bool) -> Self {
-        let db = gate.level().max(-100.0);
-        let notch_level = ((db + 100.0) / 100.0).clamp(0.0, 1.0);
-        let notches = (0..NOTCH_COUNT)
-            .filter(|&at| (at as f32 + 0.5) / NOTCH_COUNT as f32 <= notch_level)
-            .count() as u8;
-        let bar_level = ((db + 80.0) / 80.0).clamp(0.0, 1.0);
-        let bar = (bar_level * 200.0).round() as u8;
+    fn of(gate: &GateMeter, level: f32, testing: bool) -> Self {
         let flags = u8::from(testing)
             | (u8::from(gate.sending()) << 1)
             | (u8::from(gate.failed()) << 2)
             | (u8::from(testing && gate.playback_failed()) << 3)
             | (u8::from(testing && gate.no_input()) << 4);
         Self {
-            notches,
-            bar,
+            level: (level * 10.0).round() as i32,
             flags,
         }
     }
@@ -63,6 +61,14 @@ impl MeterSnapshot {
 
 thread_local! {
     static LAST_METER: std::cell::Cell<Option<MeterSnapshot>> = const { std::cell::Cell::new(None) };
+}
+
+/// The level to draw, `heard` now and `shown` `seconds` ago: it rises at
+/// once and falls gently.
+fn eased(heard: f32, shown: f32, seconds: f32) -> f32 {
+    heard
+        .max(shown - FALLS * seconds.clamp(0.0, 1.0))
+        .max(-100.0)
 }
 
 /// Each frame: the meter runs while Voice shows and wants it, the mic test
@@ -74,6 +80,7 @@ pub(in crate::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         LAST_METER.with(|cell| cell.set(None));
         end_test(w);
         let ui = &mut w.areas.settings;
+        (ui.meter.level, ui.meter.typing) = (-100.0, false);
         let gone = ui.gate.take().is_some() | ui.camera.take().is_some();
         ui.camera_frame = None;
         ui.camera_note.clear();
@@ -81,24 +88,33 @@ pub(in crate::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     }
     call_changed(w);
     meter_gate(w);
+    super::sensitivity::sync(w);
     let mut changed = super::video::take_frame(w);
-    if let Some(gate) = w.areas.settings.gate.as_ref() {
+    let ui = &mut w.areas.settings;
+    if let Some(gate) = ui.gate.as_ref() {
         tx.wake_after_key(METER, METER_EVERY);
-        let snapshot = MeterSnapshot::of(gate, w.areas.settings.mic_test.testing);
+        let now = tx.clock();
+        let meter = &mut ui.meter;
+        meter.level = eased(gate.level(), meter.level, (now - meter.at) as f32);
+        meter.at = now;
+        let snapshot = MeterSnapshot::of(gate, meter.level, ui.mic_test.testing);
         let moved = LAST_METER.with(|cell| cell.replace(Some(snapshot)) != Some(snapshot));
         changed |= moved;
-    } else if LAST_METER.with(|cell| cell.replace(None).is_some()) {
+    } else {
+        ui.meter.level = -100.0;
+    }
+    if ui.gate.is_none() && LAST_METER.with(|cell| cell.replace(None).is_some()) {
         changed = true;
     }
     changed
 }
 
-/// The meter runs wherever Discord voice has sound, and for the gate's
-/// slider while voice activity sends a processed microphone.
+/// The meter runs for the mic test, and for the gate's slider while voice
+/// activity sends a processed microphone.
 fn meter_gate(w: &mut Window) {
     let voice = &w.prefs.voice;
     let slider = super::linked(w) && !voice.push_to_talk() && voice.voice_modules.processed();
-    let wanted = AVAILABLE || slider || w.areas.settings.mic_test.testing;
+    let wanted = slider || w.areas.settings.mic_test.testing;
     let testing = w.areas.settings.mic_test.testing;
     match (wanted, w.areas.settings.gate.is_some()) {
         // Only the test asks for the microphone; the meter alone waits for
@@ -179,34 +195,42 @@ fn call_changed(w: &mut Window) {
     }
 }
 
-/// The meter's level, -100 dB with none.
-fn level(w: &Window) -> f32 {
-    w.areas
-        .settings
-        .gate
-        .as_ref()
-        .map_or(-100.0, |gate| gate.level().max(-100.0))
+/// The microphone's level as it's drawn, -100 dB with none.
+pub(super) fn level(w: &Window) -> f32 {
+    w.areas.settings.meter.level
 }
 
-/// Notches across the row, lit up to the microphone's level.
+/// Notches across the row, lit up to the microphone's level while the test
+/// runs.
 fn notches(w: &Window) -> El {
-    const COUNT: usize = 48;
     let look = &w.look;
-    let shown = ((level(w) + 100.0) / 100.0).clamp(0.0, 1.0);
-    let mut out = row()
-        .key("settings/mic-test/meter")
-        .w_full()
+    let wide = NOTCH * (2 * NOTCHES - 1) as f32;
+    let shown = if w.areas.settings.mic_test.testing {
+        ((level(w) + 100.0) / 100.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let row_of = |ink| {
+        row()
+            .w(wide)
+            .h_full()
+            .gap(NOTCH)
+            .children((0..NOTCHES).map(|_| el().w(NOTCH).h_full().radius(2.0).fill(ink)))
+    };
+    el().key("settings/mic-test/meter")
+        .w(wide)
+        .max_w_full()
         .h(24.0)
-        .gap(4.0);
-    for at in 0..COUNT {
-        let on = (at as f32 + 0.5) / COUNT as f32 <= shown;
-        out = out.child(el().w(4.0).h_full().radius(2.0).fill(if on {
-            look.accent
-        } else {
-            look.hover
-        }));
-    }
-    out
+        .clip_rounded(0.0)
+        .child(el().absolute(0.0, 0.0).h_full().child(row_of(look.hover)))
+        .child(
+            el().key("settings/mic-test/level")
+                .absolute(0.0, 0.0)
+                .h_full()
+                .animated_width(shown * wide, motion::LEVEL)
+                .clip_rounded(0.0)
+                .child(row_of(look.accent)),
+        )
 }
 
 /// Discord's mic test: its button over the notches; while it plays back,
@@ -280,90 +304,15 @@ pub(super) fn mic_test(w: &Window) -> El {
     )
 }
 
-/// The Discord gate's sensitivity, over the microphone's level as the gate
-/// hears it. It rests, saying why, while the microphone goes out raw.
-pub(super) fn sensitivity(w: &Window) -> El {
-    let look = &w.look;
-    let voice = &w.prefs.voice;
-    let id = "settings/sensitivity";
-    if !voice.voice_modules.processed() {
-        return form::setting_below(
-            w,
-            id,
-            Key::InputSensitivity,
-            None,
-            Some(form::note(
-                w,
-                tr(
-                    "Off while your microphone goes out raw or in stereo: voice activity sends all the time.",
-                ),
-            )),
-        );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_level_rises_at_once_and_falls_gently() {
+        assert_eq!(eased(-20.0, -60.0, 0.03), -20.0);
+        assert_eq!(eased(-90.0, -20.0, 0.1), -24.5);
+        assert_eq!(eased(-22.0, -20.0, 0.1), -22.0);
+        assert_eq!(eased(-120.0, -99.0, 9.0), -100.0);
     }
-    let decibels = voice
-        .input_sensitivity
-        .unwrap_or(DEFAULT_SENSITIVITY as i32)
-        .clamp(-80, 0);
-    let gate = w.areas.settings.gate.as_ref();
-    let sending = gate.is_some_and(GateMeter::sending);
-    let at = |db: f32| ((db + 80.0) / 80.0).clamp(0.0, 1.0);
-    let shown = at(level(w));
-    let threshold = at(decibels as f32);
-    let ink = if shown > at(-6.0) {
-        look.danger
-    } else if shown > at(-18.0) {
-        look.accent
-    } else {
-        icebreak_rune_kit::widgets::presence_color(look, icebreak_model::chat::Presence::Online)
-    };
-    let bar = row()
-        .key("settings/sensitivity/meter")
-        .w_full()
-        .h(8.0)
-        .radius(4.0)
-        .fill(look.hover)
-        .child(el().grow(shown.max(0.001)).h_full().radius(4.0).fill(ink))
-        .child(el().grow((1.0 - shown).max(0.001)).h_full());
-    let mark = row()
-        .w_full()
-        .h(4.0)
-        .child(el().grow(threshold.max(0.001)).h_full())
-        .child(el().w(3.0).h_full().fill(look.text))
-        .child(el().grow((1.0 - threshold).max(0.001)).h_full());
-    let trouble = if !AVAILABLE {
-        Some(tr(
-            "Discord voice and its level aren't available on this system yet.",
-        ))
-    } else if gate.is_some_and(GateMeter::failed) {
-        Some(tr(
-            "Icebreak can't read this microphone. Check that it's connected, or choose another.",
-        ))
-    } else {
-        None
-    };
-    let end = row()
-        .gap(10.0)
-        .items_center()
-        .child(
-            text(if sending {
-                tr("Sending")
-            } else {
-                tr("Not sending")
-            })
-            .key("settings/sensitivity/sending")
-            .font(type_::SMALL)
-            .color(if sending { ink } else { look.muted }),
-        )
-        .child(form::stepper(
-            w,
-            id,
-            format!("{decibels} dB"),
-            move |w| w.prefs.set_sensitivity(decibels - 2),
-            move |w| w.prefs.set_sensitivity(decibels + 2),
-        ));
-    let mut below = col().w_full().gap(2.0).child(bar).child(mark);
-    if let Some(trouble) = trouble {
-        below = below.child(form::note(w, trouble));
-    }
-    form::setting_below(w, id, Key::InputSensitivity, Some(end), Some(below))
 }

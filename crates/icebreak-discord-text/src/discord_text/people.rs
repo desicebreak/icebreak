@@ -6,12 +6,16 @@
 use std::time::Duration;
 
 use icebreak_discord_api::api::MembersSearch;
+use icebreak_discord_proto::search::DISCORD_EPOCH;
 use icebreak_discord_proto::server_settings::{FoundMember, Invite, parse_members_search};
 use serde_json::{Map, Value, json};
 
 use super::{commands::NOT_DISCORD, *};
+
+mod members_page;
+
 use icebreak_protocol::chat::{
-    InvitesAction, JoinMethod, ListedMember, MembersQuery, RoleMember, ServerInvite,
+    InvitesAction, JoinMethod, ListedMember, MemberSignal, MembersQuery, RoleMember, ServerInvite,
 };
 
 /// How many times Members asks again while Discord indexes the server, as
@@ -25,6 +29,8 @@ const QUARANTINED: u64 = 128 | 256 | 1024;
 /// Unusual DMs count for two days after Discord last saw them.
 const UNUSUAL_DMS_MS: u64 = 2 * 86_400_000;
 
+const DAY_MS: u64 = 86_400_000;
+
 /// Searches members or acts on invites, or gives back any other command.
 pub(super) fn command(
     command: Command,
@@ -34,7 +40,7 @@ pub(super) fn command(
     let (server, work) = match command {
         Command::Server(ServerCommand::Members { server, query }) => (server, Ok(query)),
         Command::Server(ServerCommand::Invites { server, action }) => (server, Err(action)),
-        other => return Some(other),
+        other => return members_page::command(other, discord, events),
     };
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
         let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
@@ -137,6 +143,7 @@ pub(super) async fn list(discord: &Discord, guild: &str) -> Result<Vec<ServerInv
 }
 
 fn invite(invite: Invite) -> ServerInvite {
+    let voice = invite.voice;
     ServerInvite {
         code: invite.code,
         // Invites name the inviter by username, as Discord's list does.
@@ -148,13 +155,15 @@ fn invite(invite: Invite) -> ServerInvite {
         }),
         channel: invite
             .channel
-            .map(|(_, name)| format!("#{name}"))
+            .map(|(_, name)| if voice { name } else { format!("#{name}") })
             .unwrap_or_default(),
         uses: invite.uses,
         max_uses: invite.max_uses,
         expires: invite.expires,
         roles: invite.roles,
         bypass: invite.bypass,
+        created: invite.created,
+        temporary: invite.temporary,
     }
 }
 
@@ -167,7 +176,7 @@ pub(super) async fn members(
     query: &MembersQuery,
     events: &UnboundedSender<Event>,
 ) -> Result<(Vec<ListedMember>, Option<u64>), String> {
-    let body = search_body(query);
+    let body = search_body(query, icebreak_text::clock::now_ms());
     for attempt in 0..=INDEXING_RETRIES {
         let found = discord
             .members_search(guild, &body)
@@ -201,9 +210,10 @@ pub(super) async fn members(
     Err("Discord is still indexing the server's members. Try again in a while.".to_owned())
 }
 
-/// Discord's `members-search` body for `query`: names and ids typed,
-/// split at commas, in its `and_query`, as Discord's client sends them.
-pub(super) fn search_body(query: &MembersQuery) -> Value {
+/// Discord's `members-search` body for `query` at `now`: names and ids
+/// typed, split at commas, and the filters in its `and_query`, but for the
+/// signals, any of which matches, in its `or_query`.
+pub(super) fn search_body(query: &MembersQuery, now: u64) -> Value {
     let mut and = Map::new();
     let text = query.text.trim();
     // Discord's client ignores a single character.
@@ -222,7 +232,64 @@ pub(super) fn search_body(query: &MembersQuery) -> Value {
             and.insert("user_id".into(), json!({ "or_query": ids }));
         }
     }
-    let mut body = json!({"or_query": {}, "and_query": and, "limit": query.chunk()});
+    let filter = &query.filter;
+    let since = |days: u16| now.saturating_sub(u64::from(days) * DAY_MS);
+    if let Some(days) = filter.joined_days {
+        and.insert(
+            "guild_joined_at".into(),
+            json!({ "range": { "gte": since(days) } }),
+        );
+    }
+    if let Some(days) = filter.created_days {
+        // The first id Discord gives an account made then.
+        let first = since(days).saturating_sub(DISCORD_EPOCH) << 22;
+        let ids = and.entry("user_id").or_insert_with(|| json!({}));
+        ids["range"] = json!({ "gte": first.to_string() });
+    }
+    if !filter.sources.is_empty() {
+        and.insert(
+            "join_source_type".into(),
+            json!({ "or_query": filter.sources }),
+        );
+    }
+    if !filter.roles.is_empty() {
+        and.insert("role_ids".into(), json!({ "or_query": filter.roles }));
+    }
+    if !filter.invites.is_empty() {
+        and.insert(
+            "source_invite_code".into(),
+            json!({ "or_query": filter.invites }),
+        );
+    }
+    if filter.rejoined {
+        and.insert("did_rejoin".into(), json!(true));
+    }
+    if filter.pending {
+        and.insert("is_pending".into(), json!(true));
+    }
+    let mut or = Map::new();
+    if !filter.signals.is_empty() {
+        let signals: Map<String, Value> = filter
+            .signals
+            .iter()
+            .map(|signal| match signal {
+                MemberSignal::UnusualDms => (
+                    "unusual_dm_activity_until".to_owned(),
+                    json!({ "range": { "gte": now.saturating_sub(UNUSUAL_DMS_MS) } }),
+                ),
+                MemberSignal::TimedOut => (
+                    "communication_disabled_until".to_owned(),
+                    json!({ "range": { "gte": now } }),
+                ),
+                MemberSignal::Spammer => ("unusual_account_activity".to_owned(), json!(true)),
+                MemberSignal::Quarantined => {
+                    ("automod_quarantined_username".to_owned(), json!(true))
+                }
+            })
+            .collect();
+        or.insert("safety_signals".into(), Value::Object(signals));
+    }
+    let mut body = json!({"or_query": or, "and_query": and, "limit": query.chunk()});
     if query.sort != 0 {
         body["sort"] = json!(query.sort);
     }
@@ -284,20 +351,24 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            search_body(&query("")),
+            search_body(&query(""), 0),
             json!({"or_query": {}, "and_query": {}, "limit": 250})
         );
         assert_eq!(
-            search_body(&query(" a ")),
-            search_body(&query("")),
+            search_body(&query(" a "), 0),
+            search_body(&query(""), 0),
             "one character"
         );
-        let body = search_body(&MembersQuery {
-            text: "mal, 1400000000000000901,".into(),
-            sort: 2,
-            after: Some((1_700_000_000_000, "5".into())),
-            limit: 500,
-        });
+        let body = search_body(
+            &MembersQuery {
+                text: "mal, 1400000000000000901,".into(),
+                sort: 2,
+                after: Some((1_700_000_000_000, "5".into())),
+                limit: 500,
+                ..Default::default()
+            },
+            0,
+        );
         assert_eq!(
             body,
             json!({
@@ -309,6 +380,50 @@ mod tests {
                 "limit": 500,
                 "sort": 2,
                 "after": {"guild_joined_at": 1_700_000_000_000u64, "user_id": "5"},
+            })
+        );
+    }
+
+    #[test]
+    fn filters_narrow_a_search_as_discord_documents_them() {
+        let now = DISCORD_EPOCH + 40 * DAY_MS;
+        let body = search_body(
+            &MembersQuery {
+                text: "1400000000000000901".into(),
+                filter: Box::new(icebreak_protocol::chat::MembersFilter {
+                    joined_days: Some(7),
+                    created_days: Some(30),
+                    sources: vec![5, 6],
+                    roles: vec!["77".into()],
+                    signals: vec![MemberSignal::TimedOut, MemberSignal::Spammer],
+                    invites: vec!["carol1".into()],
+                    rejoined: true,
+                    pending: true,
+                }),
+                ..Default::default()
+            },
+            now,
+        );
+        assert_eq!(
+            body,
+            json!({
+                "or_query": {"safety_signals": {
+                    "communication_disabled_until": {"range": {"gte": now}},
+                    "unusual_account_activity": true,
+                }},
+                "and_query": {
+                    "user_id": {
+                        "or_query": ["1400000000000000901"],
+                        "range": {"gte": ((10 * DAY_MS) << 22).to_string()},
+                    },
+                    "guild_joined_at": {"range": {"gte": now - 7 * DAY_MS}},
+                    "join_source_type": {"or_query": [5, 6]},
+                    "role_ids": {"or_query": ["77"]},
+                    "source_invite_code": {"or_query": ["carol1"]},
+                    "did_rejoin": true,
+                    "is_pending": true,
+                },
+                "limit": 250,
             })
         );
     }

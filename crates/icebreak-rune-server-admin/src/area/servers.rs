@@ -34,6 +34,8 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
         Action::Place(PlaceAction::CloseServerPrivacy)
     } else if state.folder_dialog.is_some() {
         Action::Place(PlaceAction::CloseFolderSettings)
+    } else if state.new_event.is_some() {
+        Action::Place(PlaceAction::CloseNewEvent)
     } else {
         return false;
     };
@@ -97,6 +99,15 @@ pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
         }
         Some(_) => {}
         None => w.areas.servers.folder_open = false,
+    }
+    match &w.client.state().new_event {
+        Some(dialog) if w.areas.servers.event.is_none() => {
+            let blank = server_dialogs::blank_event(dialog, icebreak_text::clock::now_ms());
+            w.areas.servers.event = Some(blank);
+            changed = true;
+        }
+        Some(_) => {}
+        None => w.areas.servers.event = None,
     }
     changed |= w.sync_sign_in();
     changed | w.sync_group_edit()
@@ -216,5 +227,8 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     }
     if let Some(dialog) = &state.folder_dialog {
         out.push(server_dialogs::folder_modal(w, dialog));
+    }
+    if let Some(dialog) = &state.new_event {
+        out.push(server_dialogs::event_modal(w, dialog));
     }
 }

@@ -39,6 +39,8 @@ pub struct Entry {
     pub hours: Option<u32>,
     /// How many tracks of a top artist were heard.
     pub tracks: Option<u32>,
+    /// How many days running it was played, from two up.
+    pub streak: Option<u32>,
 }
 
 impl Entry {

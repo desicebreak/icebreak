@@ -401,3 +401,57 @@ async fn leaves_and_joins_a_server() {
             .any(|channel| channel.id == general)
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
+async fn creates_a_scheduled_event_in_a_channel_and_elsewhere() {
+    use icebreak_model::chat::{EventPlace, NewEvent};
+    let Fixture {
+        _fake,
+        discord,
+        server,
+        guild,
+        lounge,
+        ..
+    } = Fixture::start("creates_a_scheduled_event_in_a_channel_and_elsewhere").await;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let start = u64::try_from(now.as_millis()).unwrap() + 3_600_000;
+    let mut event = NewEvent {
+        name: "Game night".into(),
+        description: "Bring snacks".into(),
+        place: EventPlace::Channel {
+            room: format!("discord:{guild}:{lounge}"),
+            stage: false,
+        },
+        start_ms: start,
+        end_ms: None,
+    };
+    let refused = discord.create_event(&guild, &event).await;
+    assert!(refused.is_err(), "she may not create events yet");
+
+    let alice = discord.snapshots().borrow().user_id.clone().unwrap();
+    let owner = format!(r#"{{"owner": "{}"}}"#, alice);
+    post_control(server, "/_control/guild", &owner);
+    discord.create_event(&guild, &event).await.unwrap();
+    event.name = "Picnic".into();
+    event.place = EventPlace::Elsewhere("The park".into());
+    event.end_ms = Some(start + 3_600_000);
+    discord.create_event(&guild, &event).await.unwrap();
+
+    // The gateway lists both.
+    let snapshot = snapshot_where(&discord, |snapshot| {
+        let server = snapshot.servers.iter().find(|server| server.id == guild);
+        server.is_some_and(|server| server.events.len() == 3)
+    })
+    .await;
+    let server = snapshot.servers.iter().find(|server| server.id == guild);
+    let events = &server.unwrap().events;
+    let named = |name: &str| events.iter().find(|event| event.name == name).unwrap();
+    let (night, picnic) = (named("Game night"), named("Picnic"));
+    assert_eq!(picnic.location.as_deref(), Some("The park"));
+    let preview = discord.scheduled_event(&guild, &night.id).await.unwrap();
+    assert_eq!(preview.channel.as_deref(), Some(lounge.as_str()));
+    assert_eq!(preview.description.as_deref(), Some("Bring snacks"));
+}

@@ -5,6 +5,7 @@ import { joinSound } from "../base/settings.ts";
 import { snowflake } from "../base/ids.ts";
 import { profileEffects, wireUser } from "../base/looks.ts";
 import { empty, json, notFound } from "../base/http.ts";
+import { fullProfile } from "./profile_tabs.ts";
 import { badgeReads, IRONCLAD_ICON, setBadgeReads, wireProfile } from "../chat/profiles.ts";
 import { messages, privates, wirePrivate, type Private } from "../chat/messages.ts";
 import { voice } from "../voice/voice_state.ts";
@@ -174,7 +175,7 @@ export async function soundboardProfilesRoutes(req: Request, path: string, origi
     const id = m[1] === "@me" ? ALICE : m[1]!;
     const user = userById.get(id) ?? (id === statusBot.id ? statusBot : undefined);
     if (!user) return notFound("Unknown User", 10013);
-    return json(wireProfile(user, url.searchParams.get("guild_id"), origin));
+    return json(fullProfile(user.id, wireProfile(user, url.searchParams.get("guild_id"), origin)));
   }
 
   // The levels of someone's badges, as the client asks for them to fill a

@@ -1,5 +1,5 @@
-//! A message's report: fetching Discord's menu for it, and filing what the
-//! person walked through. See "Reporting a message" in
+//! A message's or a server's report: fetching Discord's menu for it, and
+//! filing what the person walked through. See "Reporting a message" in
 //! docs/discord/messages.md.
 
 use icebreak_model::report::{ReportMenu, ReportSubmission};
@@ -16,9 +16,9 @@ pub(super) fn command(
     let events = events.clone();
     let discord = discord.cloned().map_err(str::to_owned);
     match command {
-        Command::Room(RoomCommand::ReportMenu { request, .. }) => {
+        Command::Room(RoomCommand::ReportMenu { request, room }) => {
             tokio::spawn(async move {
-                let result = menu(discord).await;
+                let result = menu(discord, kind(&room)).await;
                 let _ = events.send(Event::Room(RoomEvent::ReportMenu { request, result }));
             });
         }
@@ -37,8 +37,17 @@ pub(super) fn command(
     None
 }
 
-async fn menu(discord: Result<Discord, String>) -> Result<Arc<ReportMenu>, String> {
-    let answer = discord?.message_report_menu().await.map_err(|error| {
+/// What Discord calls what `place` names: a server's id, or a message's room.
+fn kind(place: &str) -> &'static str {
+    if discord::parse_server(place).is_some() {
+        "guild"
+    } else {
+        "message"
+    }
+}
+
+async fn menu(discord: Result<Discord, String>, kind: &str) -> Result<Arc<ReportMenu>, String> {
+    let answer = discord?.report_menu(kind).await.map_err(|error| {
         tracing::warn!(error = format!("{error:#}"), "no report menu");
         format!("Couldn't load the report menu: {error}")
     })?;
@@ -50,27 +59,33 @@ async fn submit(
     room: &str,
     report: &ReportSubmission,
 ) -> Result<(), String> {
-    let body = body(room, report).ok_or("That message can't be reported.")?;
-    discord?.report_message(&body).await.map_err(|error| {
+    let body = body(room, report).ok_or("That can't be reported.")?;
+    discord?.report(kind(room), &body).await.map_err(|error| {
         tracing::warn!(error = format!("{error:#}"), "report refused");
         format!("Couldn't send the report: {error}")
     })
 }
 
-/// The report as Discord takes it, naming the message by its channel and id.
-fn body(room: &str, report: &ReportSubmission) -> Option<Value> {
-    let (_, channel) = discord::parse_room(room)?;
-    let message = icebreak_model::ids::item_order(&report.item)?;
-    Some(json!({
+/// The report as Discord takes it, naming the message by its channel and
+/// id, or the server by its own.
+fn body(place: &str, report: &ReportSubmission) -> Option<Value> {
+    let mut body = json!({
         "version": report.version,
         "variant": report.variant,
         "name": report.name,
         "language": report.language,
         "breadcrumbs": report.breadcrumbs,
         "elements": report.elements,
-        "channel_id": channel,
-        "message_id": message.to_string(),
-    }))
+    });
+    if let Some(guild) = discord::parse_server(place) {
+        body["guild_id"] = guild.into();
+    } else {
+        let (_, channel) = discord::parse_room(place)?;
+        let message = icebreak_model::ids::item_order(&report.item)?;
+        body["channel_id"] = channel.into();
+        body["message_id"] = message.to_string().into();
+    }
+    Some(body)
 }
 
 #[cfg(test)]
@@ -96,5 +111,8 @@ mod tests {
                    "channel_id": "2", "message_id": "42"})
         );
         assert!(super::body("!room:example.org", &report).is_none());
+        let server = super::body("discord:1", &report).unwrap();
+        assert_eq!(server["guild_id"], "1");
+        assert!(server.get("channel_id").is_none() && server.get("message_id").is_none());
     }
 }

@@ -119,6 +119,7 @@ fn pick(kind: &str, path: PathBuf) -> Action {
         "role-icon" => server(ServerPicture::RoleIcon),
         "emoji" => server(ServerPicture::Emoji),
         "sticker" => server(ServerPicture::Sticker),
+        "webhook" => server(ServerPicture::Webhook),
         "banner" => Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Banner,
             path,

@@ -1,7 +1,8 @@
-//! The full profile: the card down its left, and on the right the tabs,
-//! Board, Activity, Wishlist and what's shared, each with Discord's words
-//! while it's empty and rows the shape of what's coming while Discord
-//! hasn't said.
+//! The full profile, as large as the window lets it be: the card down its
+//! left, and on the right the tabs, Board, Activity and Wishlist, over what's
+//! shared, which fills the room they leave. A phone's has a tab for each
+//! thing shared instead. An empty tab has Discord's words, and rows the shape
+//! of what's coming while Discord hasn't said.
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
@@ -12,8 +13,9 @@ use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::{
     profile,
-    profile_shared::{friends_page, servers_page, shared_glance},
+    profile_shared::{friends_page, servers_page, shared_glance, shared_sections},
     profile_tabs::{activity_cards, board_cards, note, recent, wishlist_cards},
+    profile_theme::Ground,
     spread::deal,
 };
 use icebreak_rune_kit::{
@@ -28,13 +30,11 @@ use icebreak_rune_kit::{
     widgets::{Kind, line, small_button},
 };
 
-/// The full profile's size with room to spare, and the window left around it
-/// without.
-const MOST: (f32, f32) = (1080.0, 860.0);
+/// The most the full profile takes of a very large window, and the window
+/// left around it in any other.
+const MOST: (f32, f32) = (1600.0, 1200.0);
 const AROUND: f32 = 48.0;
-/// The least it is tall, however little it has to say, its padding, and the
-/// tabs over a page.
-const LEAST: f32 = 440.0;
+/// Its padding, and the tabs over a page.
 const PADDING: f32 = 16.0;
 const HEADS: f32 = 45.0;
 /// The least an activity's or a board's card is wide beside another.
@@ -46,23 +46,48 @@ fn size(w: &Window) -> (f32, f32, f32) {
     let bar = w.areas.titlebar.height.get();
     let width = (layout.width - 2.0 * AROUND).min(MOST.0).max(0.0);
     let height = (layout.height - bar - 2.0 * AROUND).min(MOST.1).max(0.0);
-    (width, height, (width * 0.3).clamp(280.0, 340.0))
+    // Wide enough for the lines of a code block in a bio.
+    (width, height, (width * 0.38).clamp(280.0, 480.0))
+}
+
+/// How wide the card down its left is.
+pub(super) fn card_width(w: &Window) -> f32 {
+    size(w).2
+}
+
+/// How wide a tab's page is.
+fn room(w: &Window) -> f32 {
+    if w.compact() {
+        w.mobile.layout().width - 24.0
+    } else {
+        let (width, _, card) = size(w);
+        width - card - 2.0 * PADDING - 24.0 - 14.0
+    }
+}
+
+/// How wide each of `columns` is.
+fn column(w: &Window, columns: usize) -> f32 {
+    (room(w) + 8.0) / columns as f32 - 8.0
 }
 
 /// How many columns, each `least` points wide or more, a tab's page has room
 /// for: a wide window fills its width rather than list down one side of it.
 pub(super) fn columns(w: &Window, least: f32, most: usize) -> usize {
-    let room = if w.compact() {
-        w.mobile.layout().width - 24.0
-    } else {
-        let (width, _, card) = size(w);
-        width - card - 2.0 * 16.0 - 24.0 - 14.0
-    };
-    (((room + 8.0) / (least + 8.0)) as usize).clamp(1, most)
+    (((room(w) + 8.0) / (least + 8.0)) as usize).clamp(1, most)
+}
+
+/// The tabs on top: all of them on a phone, and elsewhere those with a page
+/// of their own, since what's shared is on each page.
+fn heads_of(w: &Window, view: &ProfileView) -> Vec<Tab> {
+    let mut all = tabs(w.client.state(), view);
+    if !w.compact() {
+        all.retain(|tab| !matches!(tab, Tab::Friends | Tab::Servers));
+    }
+    all
 }
 
 fn shown(w: &Window, view: &ProfileView) -> Tab {
-    let all = tabs(w.client.state(), view);
+    let all = heads_of(w, view);
     w.areas
         .profile
         .full
@@ -130,15 +155,15 @@ pub fn escape(w: &mut Window) -> bool {
 
 /// The full profile on a phone: Close over one column that scrolls, the
 /// person's card above the tabs.
-fn compact(w: &Window, person: El, heads: El, page: El) -> El {
+fn compact(w: &Window, ground: &Ground, person: El, heads: El, page: El) -> El {
     let look = &w.look;
     let card = col()
         .key("profile-full/card")
         .w_full()
-        .fill(look.sidebar)
         .radius(12.0)
         .clip_rounded(12.0)
         .child(person);
+    let card = ground.under(card);
     let head = row()
         .w_full()
         .px(12.0)
@@ -181,10 +206,11 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     let look = &w.look;
     let (width, height, card) = size(w);
     let person = profile::parts(w, view);
+    let ground = Ground::of(look, &view.profile);
     let tab = shown(w, view);
     let known = mutuals_known(view);
     let mut heads = row().w_full().gap(16.0).flex_wrap();
-    for entry in tabs(w.client.state(), view) {
+    for entry in heads_of(w, view) {
         let label = tab_label(entry, &view.profile, known);
         let on = entry == tab;
         heads = heads.child(
@@ -211,30 +237,29 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         );
     }
     if w.compact() {
-        out.push(compact(w, person, heads, page(w, view, tab)));
+        out.push(compact(w, &ground, person, heads, page(w, view, tab)));
         return;
     }
     let side = col()
         .key("profile-full/card")
         .w(card)
         .min_h(0.0)
-        .fill(look.sidebar)
         .radius(12.0)
         .clip_rounded(12.0)
         .child(
             col()
                 .w_full()
-                .max_h(height - 2.0 * PADDING)
+                .h(height - 2.0 * PADDING)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
                 .child(person),
         );
+    let side = ground.under(side);
     let right = col()
         .w_full()
         .grow(1.0)
         .min_w(0.0)
-        .min_h(LEAST.min(height) - 2.0 * PADDING)
         .gap(12.0)
         .child(
             row()
@@ -257,11 +282,11 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
             col()
                 .key("profile-full/page")
                 .w_full()
-                .max_h(height - 2.0 * PADDING - HEADS)
+                .h(height - 2.0 * PADDING - HEADS)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
-                .child(page(w, view, tab)),
+                .child(wide_page(w, view, tab)),
         );
     out.push(modal_within(
         w,
@@ -406,12 +431,37 @@ fn wishlist_page(w: &Window, view: &ProfileView) -> El {
     list.child(wishlist_cards(w, items))
 }
 
+/// A tab's page with room to fill: what it shows, for a Board what they're
+/// doing now, and what's shared. A press on the card's mutual friends or
+/// servers brings those first.
+fn wide_page(w: &Window, view: &ProfileView, tab: Tab) -> El {
+    let mut parts = vec![page(w, view, tab)];
+    if tab == Tab::Board {
+        let activities = activity_cards(w, &w.look, &view.profile, false);
+        if !activities.is_empty() {
+            let cards = deal(activities, columns(w, CARD, 3));
+            parts.push(col().w_full().pr(14.0).child(cards));
+        }
+    }
+    let shared = shared_sections(w, view);
+    let first = matches!(w.areas.profile.full.tab, Some(Tab::Friends | Tab::Servers));
+    let at = if first { 0 } else { parts.len() };
+    parts.splice(at..at, shared);
+    col().w_full().gap(16.0).pb(6.0).children(parts)
+}
+
 /// A tab's page: rows the shape of what's coming while Discord hasn't
 /// said, its words while there's nothing, else what it shows.
 fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
     let look = &w.look;
     let profile = &view.profile;
-    let activities = activity_cards(w, profile, false);
+    let activities = activity_cards(w, &w.look, profile, false);
+    // Elsewhere the page lists all that's shared.
+    let glance = if w.compact() {
+        shared_glance(w, profile)
+    } else {
+        Vec::new()
+    };
     let blank = match tab {
         Tab::Activity => activities.is_empty() && profile.recent.is_empty(),
         Tab::Friends => profile.friends.is_empty(),
@@ -428,7 +478,7 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
             col()
                 .w_full()
                 .child(empty_tab(w, view, tab))
-                .children(shared_glance(w, profile))
+                .children(glance)
         } else if known {
             empty_tab(w, view, tab)
         } else {
@@ -438,15 +488,14 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
     let list = col().w_full().gap(8.0).pr(14.0).pb(6.0);
     match tab {
         Tab::Activity => {
-            let across = columns(w, CARD, 2);
+            let across = columns(w, CARD, 3);
             let mut list = list;
             if !activities.is_empty() {
                 list = list.child(deal(activities, across));
             }
-            let mut lately = recent(w, profile).into_iter();
+            let mut lately = recent(w, &w.look, profile).into_iter();
             list = list.children(lately.next());
-            list.child(deal(lately.collect(), across))
-                .children(shared_glance(w, profile))
+            list.child(deal(lately.collect(), across)).children(glance)
         }
         Tab::Board => {
             if profile.board_asked && !profile.board_named {
@@ -455,15 +504,16 @@ fn page(w: &Window, view: &ProfileView, tab: Tab) -> El {
             if profile.widgets.is_empty() {
                 return note(look, tr("Nothing on the board yet."));
             }
+            let across = columns(w, CARD, 3).min(profile.widgets.len());
             let cards = board_cards(
                 w,
                 profile,
                 &w.areas.profile.full.expanded,
                 "profile-full",
-                false,
+                Some(column(w, across)),
                 toggle,
             );
-            list.child(deal(cards, columns(w, CARD, 2)))
+            list.child(deal(cards, across))
         }
         Tab::Wishlist => wishlist_page(w, view),
         Tab::Friends => friends_page(w, profile),

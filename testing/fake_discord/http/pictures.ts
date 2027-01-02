@@ -2,7 +2,7 @@
 import { faulty } from "./cdn_faults.ts";
 import { collectibleAnimations, fixtures, setCollectibleAnimations } from "../base/config.ts";
 import { collectiblePicture, COLLECTIBLES_PATH, effectPicture, profileEffects } from "../base/looks.ts";
-import { picture, png } from "../base/images.ts";
+import { badgePack, picture, png, tagBadge } from "../base/images.ts";
 import { notFound, serveFile } from "../base/http.ts";
 import { uploadedPictures } from "../chat/members.ts";
 import { envFavorites, gifSelects } from "../app/gifs.ts";
@@ -31,6 +31,14 @@ export async function pictureRoutes(req: Request, path: string, origin: string, 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="156" height="100" viewBox="0 0 156 100"><rect width="156" height="100" rx="16" fill="#7a8a99"/></svg>`;
     return new Response(svg, { headers: { "content-type": "image/svg+xml" } });
   }
+  // A badge pack's picture, as Discord lays five badges out on one: three over
+  // two, here a disc in a colour of its own for each.
+  if (req.method === "GET" && /^\/assets\/content\/[0-9a-f]{64}\.png$/.test(path)) {
+    return new Response(badgePack(path), { headers: { "content-type": "image/png" } });
+  }
+  // A saved tag's badge: its two colours.
+  const badge = req.method === "GET" ? path.match(/^\/clan-badges\/\d+\/tag\d+c([0-9a-f]{6})([0-9a-f]{6})\.png$/i) : null;
+  if (badge) return new Response(tagBadge(badge[1]!, badge[2]!), { headers: { "content-type": "image/png" } });
   // Activities' pictures: games' icons and assets, and Spotify's covers.
   const effectLayer = req.method === "GET" ? path.match(/^\/assets\/profile_effects\/(\d+)\/(\w+)\.png$/) : null;
   if (effectLayer && profileEffects.has(effectLayer[1]!)) {
@@ -56,8 +64,8 @@ export async function pictureRoutes(req: Request, path: string, origin: string, 
     if (collectible[2] === "animated") setCollectibleAnimations(collectibleAnimations + 1);
     return new Response(collectiblePicture(collectible[1]!, collectible[2] === "animated"), { headers: { "content-type": "image/png" } });
   }
-  if (req.method === "GET" && /^\/(app-icons\/\d+\/[a-z0-9]+\.png|app-assets\/\d+\/[a-z0-9]+\.png|spotify\/[A-Za-z0-9]+)$/.test(path)) {
-    return new Response(picture(path), { headers: { "content-type": "image/png" } });
+  if (req.method === "GET" && /^\/(app-icons\/\d+\/[a-z0-9]+\.png|app-assets\/\d+\/[a-z0-9]+\.(png|webp)|spotify\/[A-Za-z0-9]+)$/.test(path)) {
+    return new Response(picture(path, url.searchParams.get("size") === "512" ? 512 : 128), { headers: { "content-type": "image/png" } });
   }
   if (req.method === "GET" && /^\/(icons\/\d+|avatars\/\d+|banners\/\d+|splashes\/\d+|role-icons\/\d+|clan-badges\/\d+|badge-icons|embed\/avatars|guilds\/\d+\/users\/\d+\/(avatars|banners))\/[^/]+\.png$/.test(path)) {
     const uploaded = uploadedPictures.get(path.slice(path.lastIndexOf("/") + 1, -".png".length));

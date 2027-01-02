@@ -1,13 +1,13 @@
 use super::*;
 
 impl Discord {
-    /// The menu for reporting a message, as Discord sends it.
-    pub async fn message_report_menu(&self) -> Result<Value> {
-        self.api.message_report_menu().await
+    /// The menu for reporting a `message` or a `guild`, as Discord sends it.
+    pub async fn report_menu(&self, kind: &str) -> Result<Value> {
+        self.api.report_menu(kind).await
     }
 
-    /// Files the report of a message.
-    pub async fn report_message(&self, body: &Value) -> Result<()> {
-        self.api.report_message(body).await
+    /// Files the report of a `message` or a `guild`.
+    pub async fn report(&self, kind: &str, body: &Value) -> Result<()> {
+        self.api.report(kind, body).await
     }
 }

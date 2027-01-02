@@ -31,16 +31,28 @@ impl ActionsSettings for Application {
                 self.remove_server_picture(kind);
                 vec![]
             }
+            SettingsAction::Tag(input) => {
+                self.tag_input(input);
+                vec![]
+            }
+            SettingsAction::WriteVanity(text) => {
+                self.write_vanity(text);
+                vec![]
+            }
             SettingsAction::UndoServerSettings => {
                 self.undo_server_settings();
                 vec![]
             }
             SettingsAction::SaveServerSettings => self.save_server_settings(),
+            SettingsAction::ServerProfile(input) => self.profile_input(input),
             SettingsAction::Roles(input) => self.role_input(input),
             SettingsAction::Emoji(input) => self.emoji_input(input),
             SettingsAction::Stickers(input) => self.sticker_input(input),
             SettingsAction::Soundboard(input) => self.soundboard_input(input),
             SettingsAction::ServerExtra(input) => self.server_extra_input(input),
+            SettingsAction::Access(input) => self.access_input(input),
+            SettingsAction::AutoMod(input) => self.automod_input(input),
+            SettingsAction::Community(input) => self.community_input(input),
             SettingsAction::Members(input) => self.member_input(input),
             SettingsAction::Ownership(input) => self.ownership_input(input),
             SettingsAction::Invites(input) => self.invite_input(input),

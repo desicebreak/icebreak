@@ -1,20 +1,21 @@
 //! Discord's in-app reports, version 3: the menu of questions a report
 //! walks, and the report submitted from it; see
-//! <https://docs.discord.food/resources/reports>.
+//! <https://docs.discord.food/topics/reports>.
 
 use super::*;
 
 impl Api {
-    /// The menu for reporting a message, its newest variant.
-    pub async fn message_report_menu(&self) -> Result<Value> {
-        self.json(self.request(Method::GET, "/reporting/menu/message"))
+    /// The menu for reporting a `kind` (`message` or `guild`), its newest
+    /// variant.
+    pub async fn report_menu(&self, kind: &str) -> Result<Value> {
+        self.json(self.request(Method::GET, &format!("/reporting/menu/{kind}")))
             .await
     }
 
-    /// Files the report of a message, `body` as its menu was walked.
-    pub async fn report_message(&self, body: &Value) -> Result<()> {
+    /// Files the report of a `kind`, `body` as its menu was walked.
+    pub async fn report(&self, kind: &str, body: &Value) -> Result<()> {
         self.json(with_json(
-            self.request(Method::POST, "/reporting/message"),
+            self.request(Method::POST, &format!("/reporting/{kind}")),
             body,
         ))
         .await

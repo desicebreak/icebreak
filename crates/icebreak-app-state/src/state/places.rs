@@ -8,19 +8,22 @@ use icebreak_model::chat::{ChannelKind, ChannelSettings};
 pub use icebreak_model::chat::ListedCategory;
 
 /// The server menu's choices its header's dropdown lists, in its order.
-pub const HEADER: [MenuChoice; 12] = [
+pub const HEADER: [MenuChoice; 15] = [
     MenuChoice::ServerBoost,
     MenuChoice::Invite,
     MenuChoice::ServerSettings,
     MenuChoice::CreateChannel,
     MenuChoice::CreateCategory,
+    MenuChoice::CreateEvent,
+    MenuChoice::AppDirectory,
     MenuChoice::ServerNotifications,
     MenuChoice::ServerPrivacy,
     MenuChoice::EditServerProfile,
     MenuChoice::ShowAllChannels,
     MenuChoice::HideMuted,
+    MenuChoice::ReportServer,
     MenuChoice::LeaveServer,
-    MenuChoice::CopyId,
+    MenuChoice::CopyServerInfo,
 ];
 
 /// A Discord server's privacy settings dialog: DMs, message requests,
@@ -31,6 +34,19 @@ pub struct ServerPrivacyDialog {
     pub server: String,
     pub name: String,
     pub privacy: ServerPrivacy,
+    pub saving: bool,
+    pub error: Option<String>,
+}
+
+/// The dialog that makes a server's scheduled event: the window keeps what's
+/// typed and picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewEventDialog {
+    pub server: String,
+    pub name: String,
+    /// The channels it can happen in: each one's room id, its name, and
+    /// whether it's a stage.
+    pub channels: Vec<(String, String, bool)>,
     pub saving: bool,
     pub error: Option<String>,
 }

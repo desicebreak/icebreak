@@ -83,6 +83,12 @@ pub enum ServerCommand {
         guild: String,
         event: String,
     },
+    /// Make a scheduled event in a server; [`ServerEvent::EventCreated`]
+    /// follows.
+    CreateEvent {
+        server: String,
+        event: Box<icebreak_model::chat::NewEvent>,
+    },
     /// Mark this account interested in the scheduled event `preview`
     /// shows, or no longer interested in it.
     /// [`ServerEvent::EventInterestSet`] follows.
@@ -181,6 +187,12 @@ pub enum ServerCommand {
         server: String,
         section: SettingsSection,
     },
+    /// Find games by name among those Discord knows, for Server Profile;
+    /// [`ServerEvent::ServerGamesFound`] follows, unless more is typed.
+    FindServerGames {
+        server: String,
+        query: String,
+    },
     /// Read the picture at `path` for a server, as Discord takes it, with a
     /// preview; [`ServerEvent::ServerPicture`] follows.
     ServerPicture {
@@ -216,6 +228,12 @@ pub enum ServerCommand {
     Members {
         server: String,
         query: MembersQuery,
+    },
+    /// What Members does to several members at once;
+    /// [`ServerEvent::MembersDone`] follows.
+    MembersAction {
+        server: String,
+        action: MembersAction,
     },
     /// What Invites asks of Discord; [`ServerEvent::InvitesLoaded`],
     /// [`ServerEvent::InviteRevoked`] or [`ServerEvent::ServerPaused`] follows.

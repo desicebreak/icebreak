@@ -169,6 +169,17 @@ impl Discord {
             .context("This event is not in that server.")
     }
 
+    /// Makes a scheduled event in a server. The gateway lists it.
+    pub async fn create_event(
+        &self,
+        guild: &str,
+        event: &icebreak_model::chat::NewEvent,
+    ) -> Result<()> {
+        let body = scheduled_event::create_body(event).context("That isn't a Discord channel.")?;
+        self.api.create_scheduled_event(guild, &body).await?;
+        Ok(())
+    }
+
     /// Marks this account interested in a server's scheduled event, or
     /// no longer interested in it.
     pub async fn set_event_interest(

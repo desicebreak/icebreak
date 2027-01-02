@@ -3,8 +3,8 @@
 use super::*;
 use icebreak_discord_proto::ready::permission;
 use icebreak_protocol::chat::{
-    GuildSettings, InvitesAction, JoinMethod, ListedMember, MembersQuery, RoleMember, ServerInvite,
-    ServerSettingsPage, SettingsSection,
+    GuildSettings, InvitesAction, JoinMethod, ListedMember, MembersAction, MembersFilter,
+    MembersOutcome, MembersQuery, RoleMember, ServerInvite, ServerSettingsPage, SettingsSection,
 };
 
 const SERVER: &str = "discord:10";
@@ -88,6 +88,7 @@ fn listing(app: &mut Application, listed: Vec<ListedMember>, total: Option<u64>)
         result: Ok(ServerSettingsPage::Members {
             members: listed,
             total,
+            settings: None,
         }),
     }));
 }
@@ -113,89 +114,266 @@ fn members_shows_for_moderators_and_invites_for_manage_server() {
     assert!(app.state.server_settings.as_ref().unwrap().immediate());
 }
 
+/// Discord's answer to `query`.
+fn found(
+    app: &mut Application,
+    query: MembersQuery,
+    result: Result<(Vec<ListedMember>, Option<u64>), String>,
+) -> Vec<Effect> {
+    app.apply(Event::Server(ServerEvent::MembersFound {
+        server: SERVER.into(),
+        query,
+        result,
+    }))
+}
+
+fn input(app: &mut Application, input: MemberInput) -> Vec<Effect> {
+    app.dispatch(Action::Settings(SettingsAction::Members(input)))
+}
+
+/// Members `first` to `first + count`, each joined before the last.
+fn joined(first: u64, count: u64) -> Vec<ListedMember> {
+    (first..first + count)
+        .map(|n| member(1000 + n, 1_000_000 - n))
+        .collect()
+}
+
 #[test]
-fn members_pages_through_discords_chunks_and_drops_late_answers() {
+fn members_fetch_the_next_chunk_before_the_end_comes_into_view() {
     let mut app = discord_server();
-    // A full chunk, oldest last, of more.
-    let chunk: Vec<_> = (0..MEMBERS_CHUNK as u64)
-        .map(|n| member(1000 + n, 10_000 - n))
-        .collect();
-    listing(&mut app, chunk, Some(300));
+    let chunk = MEMBERS_CHUNK as u64;
+    listing(&mut app, joined(0, chunk), Some(600));
     let page = members(&app);
-    assert_eq!(
-        (page.count(), page.pages(), page.on_page().len()),
-        (300, 25, 12)
-    );
+    assert_eq!((page.count(), page.members.len()), (600, MEMBERS_CHUNK));
     assert!(page.more && !page.searched());
 
-    // Pages within the chunk ask for nothing; past it, for what follows
-    // its last member.
-    // Each answer also loads the page's avatars.
+    // Far from the end it asks for nothing; near it, once, for what
+    // follows its last member.
+    assert_eq!(searched(&input(&mut app, MemberInput::View(0..20))), None);
+    let next = input(&mut app, MemberInput::View(90..110));
+    let query = searched(&next).cloned().expect("the next chunk");
+    assert_eq!(query.after, Some((1_000_000 - 249, "1249".into())));
     assert_eq!(
-        searched(&app.dispatch(Action::Settings(SettingsAction::Members(
-            MemberInput::Page(3)
-        )))),
-        None
-    );
-    let next = app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::Page(20),
-    )));
-    let query = searched(&next).cloned().unwrap();
-    assert_eq!(
-        query.after,
-        Some((10_000 - (MEMBERS_CHUNK as u64 - 1), "1249".into()))
-    );
-    assert_eq!(
-        searched(&app.dispatch(Action::Settings(SettingsAction::Members(
-            MemberInput::Page(21)
-        )))),
+        searched(&input(&mut app, MemberInput::View(95..115))),
         None,
         "one chunk at a time"
     );
-    app.apply(Event::Server(ServerEvent::MembersFound {
-        server: SERVER.into(),
-        query,
-        result: Ok(((0..50).map(|n| member(2000 + n, 5_000 - n)).collect(), None)),
-    }));
+    // A member sent twice stays where they were.
+    let mut second = joined(chunk, chunk - 1);
+    second.insert(0, member(1000, 1_000_000));
+    found(&mut app, query, Ok((second, Some(600))));
     let page = members(&app);
-    assert_eq!((page.members.len(), page.page, page.more), (300, 21, false));
+    assert_eq!(page.members.len(), 499);
+    assert_eq!(page.members[249].person.id, "1249");
+    assert_eq!(page.members[250].person.id, "1250");
 
-    // After a member's change, the search starts over on the same page and
-    // fetches past the first chunk again to fill it.
+    // A failure shows, and asks again only when told to.
+    let next = input(&mut app, MemberInput::View(480..499));
+    let query = searched(&next).cloned().unwrap();
+    found(&mut app, query.clone(), Err("no".into()));
+    assert!(members(&app).failed.is_some());
+    assert_eq!(
+        searched(&input(&mut app, MemberInput::View(481..499))),
+        None
+    );
+    let again = input(&mut app, MemberInput::Retry);
+    assert_eq!(searched(&again), Some(&query));
+    found(&mut app, query, Ok((joined(499, 101), Some(600))));
+    let page = members(&app);
+    assert_eq!((page.members.len(), page.more), (600, false));
+
+    // Only the members around those in view have their pictures ready.
+    input(&mut app, MemberInput::View(300..320));
+    assert_eq!(members(&app).around().len(), 68);
+
+    // After a member's change, those listed are asked for again, and the
+    // list stays where it was.
     let again = app.members_again();
     let query = searched(&again).cloned().unwrap();
-    assert_eq!(query.after, None);
-    let first = (0..MEMBERS_CHUNK as u64).map(|n| member(1000 + n, 10_000 - n));
-    let next = app.apply(Event::Server(ServerEvent::MembersFound {
-        server: SERVER.into(),
-        query,
-        result: Ok((first.collect(), Some(300))),
-    }));
-    assert_eq!(members(&app).page, 21);
-    let query = searched(&next).cloned().expect("the next chunk");
-    assert!(query.after.is_some());
-    app.apply(Event::Server(ServerEvent::MembersFound {
-        server: SERVER.into(),
-        query,
-        result: Ok(((0..50).map(|n| member(2000 + n, 5_000 - n)).collect(), None)),
-    }));
-    assert_eq!(members(&app).on_page().len(), 12);
+    assert_eq!((query.after.as_ref(), query.chunk()), (None, 750));
+    found(&mut app, query, Ok((joined(1, 599), Some(599))));
+    let page = members(&app);
+    assert_eq!((page.members.len(), page.view.clone()), (599, 300..320));
+}
 
-    // A hundred a page fetch 500 at a time, as Discord's client does.
-    app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::PageSize(100),
-    )));
-    let search = app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::Search("member".into()),
-    )));
-    assert_eq!(searched(&search).map(MembersQuery::chunk), Some(500));
-    app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::Search(String::new()),
-    )));
-    app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::PageSize(12),
-    )));
+#[test]
+fn a_change_deep_in_a_long_list_keeps_what_was_fetched_past_it() {
+    let mut app = discord_server();
+    let chunk = MEMBERS_CHUNK as u64;
+    listing(&mut app, joined(0, chunk), Some(5000));
+    for at in 1..6 {
+        let end = members(&app).members.len();
+        let next = input(&mut app, MemberInput::View(end - 10..end));
+        let query = searched(&next).cloned().unwrap();
+        found(&mut app, query, Ok((joined(at * chunk, chunk), Some(5000))));
+    }
+    assert_eq!(members(&app).members.len(), 1500);
+    let after = members(&app).after.clone();
+    let again = app.members_again();
+    let query = searched(&again).cloned().unwrap();
+    assert_eq!(query.chunk(), 1000, "as many as Discord sends at once");
+    // The first member left: the thousand now reach one further.
+    found(&mut app, query, Ok((joined(1, 1000), Some(4999))));
+    let page = members(&app);
+    assert_eq!((page.members.len(), page.more), (1499, true));
+    assert_eq!(page.after, after, "the next chunk follows the last");
+    assert!(
+        page.members
+            .windows(2)
+            .all(|pair| pair[0].joined > pair[1].joined)
+    );
+}
 
+#[test]
+fn filters_search_afresh_and_ticks_go_with_the_list() {
+    let mut app = discord_server();
+    listing(&mut app, joined(0, 3), Some(3));
+    input(&mut app, MemberInput::Select("1001".into()));
+    input(&mut app, MemberInput::Select("nobody".into()));
+    assert_eq!(members(&app).selected.len(), 1);
+    input(&mut app, MemberInput::SelectAll);
+    assert!(members(&app).all_selected());
+    input(&mut app, MemberInput::SelectAll);
+    assert!(members(&app).selected.is_empty());
+    input(&mut app, MemberInput::SelectAll);
+
+    let filter = MembersFilter {
+        roles: vec!["30".into()],
+        ..Default::default()
+    };
+    let asked = input(&mut app, MemberInput::Filter(filter.clone()));
+    let query = searched(&asked).cloned().unwrap();
+    assert_eq!((&*query.filter, query.after.as_ref()), (&filter, None));
+    let page = members(&app);
+    assert!(page.searched() && page.members.is_empty() && page.selected.is_empty());
+    assert_eq!(
+        searched(&input(&mut app, MemberInput::Filter(filter))),
+        None
+    );
+}
+
+/// What Members had Discord do to several members.
+fn did(effects: &[Effect]) -> Option<&MembersAction> {
+    match effects {
+        [Effect::Backend(Command::Server(ServerCommand::MembersAction { server, action }))]
+            if server == SERVER =>
+        {
+            Some(action)
+        }
+        _ => None,
+    }
+}
+
+fn done(app: &mut Application, action: MembersAction, result: Result<MembersOutcome, String>) {
+    app.apply(Event::Server(ServerEvent::MembersDone {
+        server: SERVER.into(),
+        action,
+        result,
+    }));
+}
+
+#[test]
+fn prune_counts_before_it_may_go_and_drops_late_counts() {
+    let mut app = discord_server_granting(permission::MANAGE_GUILD | permission::KICK_MEMBERS);
+    listing(&mut app, joined(0, 3), Some(3));
+    let count = input(&mut app, MemberInput::AskPrune);
+    let first = did(&count).cloned();
+    let Some(first @ MembersAction::PruneCount(query)) = first.as_ref() else {
+        panic!("a count");
+    };
+    assert_eq!((query.days, query.roles.len()), (7, 0));
+    // Not before it's known how many go.
+    assert!(input(&mut app, MemberInput::Confirm(String::new())).is_empty());
+    let count = input(&mut app, MemberInput::PruneDays(30));
+    let second = did(&count).cloned().unwrap();
+    done(&mut app, first.clone(), Ok(MembersOutcome::Pruned(Some(9))));
+    assert!(input(&mut app, MemberInput::Confirm(String::new())).is_empty());
+    done(&mut app, second, Ok(MembersOutcome::Pruned(Some(2))));
+    let prune = input(&mut app, MemberInput::Confirm(String::new()));
+    let prune = did(&prune).cloned().unwrap();
+    assert!(matches!(&prune, MembersAction::Prune(query) if query.days == 30));
+    done(&mut app, prune.clone(), Err("no".into()));
+    assert!(members(&app).dialog.as_ref().unwrap().error.is_some());
+    done(&mut app, prune, Ok(MembersOutcome::Pruned(None)));
+    assert!(members(&app).dialog.is_none() && members(&app).fetching());
+
+    // Without both permissions there's no Prune.
+    let mut app = discord_server_granting(permission::MANAGE_GUILD);
+    listing(&mut app, joined(0, 3), Some(3));
+    assert!(input(&mut app, MemberInput::AskPrune).is_empty());
+}
+
+#[test]
+fn ticked_members_are_banned_together_but_for_those_who_outrank() {
+    let mut app = discord_server_granting(permission::MANAGE_GUILD | permission::BAN_MEMBERS);
+    let mut boss = member(600, 2);
+    boss.roles = vec!["40".into()];
+    listing(&mut app, vec![member(500, 1), boss], None);
+    input(&mut app, MemberInput::SelectAll);
+    input(&mut app, MemberInput::AskBan);
+    input(&mut app, MemberInput::BanHistory(1));
+    let ban = input(&mut app, MemberInput::Confirm("raid".into()));
+    let ban = did(&ban).cloned().unwrap();
+    assert_eq!(
+        ban,
+        MembersAction::Ban {
+            users: vec!["500".into()],
+            delete_seconds: 3600,
+            reason: "raid".into(),
+        }
+    );
+    done(&mut app, ban, Ok(MembersOutcome::Done));
+    let left: Vec<&str> = members(&app)
+        .members
+        .iter()
+        .map(|member| member.person.id.as_str())
+        .collect();
+    assert_eq!(left, ["600"]);
+
+    // It takes Manage Server too, as Discord's endpoint does.
+    let mut app = discord_server_granting(permission::BAN_MEMBERS);
+    listing(&mut app, vec![member(500, 1)], None);
+    input(&mut app, MemberInput::SelectAll);
+    input(&mut app, MemberInput::AskBan);
+    assert!(members(&app).dialog.is_none());
+}
+
+#[test]
+fn members_shows_in_the_channel_list_by_a_switch_communities_lack() {
+    let mut app = discord_server_granting(permission::MANAGE_GUILD);
+    listing(&mut app, joined(0, 1), None);
+    assert_eq!(members(&app).in_channels(), None, "unknown");
+    let now = |features: &[&str]| GuildSettings {
+        features: features.iter().map(|one| (*one).to_owned()).collect(),
+        ..Default::default()
+    };
+    app.apply(Event::Server(ServerEvent::ServerSettingsChanged {
+        server: SERVER.into(),
+        settings: Box::new(now(&[])),
+    }));
+    assert_eq!(members(&app).in_channels(), Some(false));
+    let on = input(&mut app, MemberInput::ShowInChannels);
+    assert_eq!(did(&on), Some(&MembersAction::ShowInChannels(true)));
+    assert!(input(&mut app, MemberInput::ShowInChannels).is_empty());
+    done(
+        &mut app,
+        MembersAction::ShowInChannels(true),
+        Ok(MembersOutcome::Settings(Box::new(now(&[
+            "ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY",
+        ])))),
+    );
+    assert_eq!(members(&app).in_channels(), Some(true));
+    app.apply(Event::Server(ServerEvent::ServerSettingsChanged {
+        server: SERVER.into(),
+        settings: Box::new(now(&["COMMUNITY"])),
+    }));
+    assert_eq!(members(&app).in_channels(), None);
+}
+
+#[test]
+fn a_search_starts_over_and_sorts_as_asked() {
+    let mut app = discord_server();
+    listing(&mut app, joined(0, 3), Some(3));
     // A search starts over; an answer to what was asked before is dropped.
     let search = app.dispatch(Action::Settings(SettingsAction::Members(
         MemberInput::Search(" bob ".into()),
@@ -236,18 +414,6 @@ fn members_pages_through_discords_chunks_and_drops_late_answers() {
         result: Ok((vec![member(9, 3), member(8, 2)], None)),
     }));
     assert_eq!(members(&app).members[0].person.id, "8");
-
-    // A bigger page keeps the first member shown in view.
-    assert_eq!(
-        searched(&app.dispatch(Action::Settings(SettingsAction::Members(
-            MemberInput::PageSize(7)
-        )))),
-        None
-    );
-    app.dispatch(Action::Settings(SettingsAction::Members(
-        MemberInput::PageSize(25),
-    )));
-    assert_eq!(members(&app).page_size, 25);
 }
 
 #[test]
@@ -296,6 +462,7 @@ fn invite(code: &str, inviter: &str, expires: Option<u64>) -> ServerInvite {
         expires,
         roles: vec![],
         bypass: false,
+        ..Default::default()
     }
 }
 

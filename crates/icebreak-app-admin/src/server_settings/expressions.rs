@@ -29,7 +29,7 @@ pub trait ServerSettingsExpressionsActions {
         upload: bool,
         result: Result<(), String>,
         emojis: Option<Vec<ServerEmoji>>,
-    );
+    ) -> Vec<Effect>;
     /// Something done on Stickers.
     fn sticker_input(&mut self, input: StickerInput) -> Vec<Effect>;
     fn stickers_changed(
@@ -78,6 +78,10 @@ impl ServerSettingsExpressionsQueries for Application {
 
 impl ServerSettingsExpressionsActions for Application {
     fn emoji_input(&mut self, input: EmojiInput) -> Vec<Effect> {
+        let input = match input {
+            EmojiInput::Drop(paths) => return self.drop_emojis(paths),
+            input => input,
+        };
         let Some(server) = self.settings_server() else {
             return vec![];
         };
@@ -117,13 +121,20 @@ impl ServerSettingsExpressionsActions for Application {
                 EmojiAction::Rename { id, name }
             }
             EmojiInput::Delete(id) => {
-                if !may(owners(page, &id)) {
-                    return vec![];
+                if may(owners(page, &id)) {
+                    page.confirm = Some(id);
                 }
+                return vec![];
+            }
+            EmojiInput::ConfirmDelete => {
+                let Some(id) = page.confirm.take().filter(|id| may(owners(page, id))) else {
+                    return vec![];
+                };
                 // Gone at once, as in Discord's client.
                 page.emojis.retain(|emoji| emoji.id != id);
                 EmojiAction::Delete(id)
             }
+            EmojiInput::Drop(_) => return vec![],
             EmojiInput::Name(name) => {
                 if let Some(upload) = page.upload.as_mut().filter(|upload| !upload.saving) {
                     // Discord's field makes spaces `_` as they're typed.
@@ -132,6 +143,9 @@ impl ServerSettingsExpressionsActions for Application {
                 return vec![];
             }
             EmojiInput::Cancel => {
+                if page.confirm.take().is_some() {
+                    return vec![];
+                }
                 if page.upload.as_ref().is_some_and(|upload| !upload.saving) {
                     page.upload = None;
                 }
@@ -178,19 +192,22 @@ impl ServerSettingsExpressionsActions for Application {
         upload: bool,
         result: Result<(), String>,
         emojis: Option<Vec<ServerEmoji>>,
-    ) {
+    ) -> Vec<Effect> {
         if self.settings_server().as_deref() != Some(&server) {
-            return;
+            return vec![];
         }
         let seen = self.state.directory_of(&server).emoji_list(&server);
         let mut error = None;
         let Some(page) = self.emoji_page() else {
-            return;
+            return vec![];
         };
         if emojis.is_some() {
             page.seen = seen;
         }
         page.answered(emojis);
+        if upload && !page.dropped.is_empty() {
+            return self.dropped_emoji_done(result);
+        }
         match (upload, result) {
             (true, Ok(())) => page.upload = None,
             (true, Err(why)) => {
@@ -204,9 +221,14 @@ impl ServerSettingsExpressionsActions for Application {
         if let Some(settings) = &mut self.state.server_settings {
             settings.error = error;
         }
+        vec![]
     }
 
     fn sticker_input(&mut self, input: StickerInput) -> Vec<Effect> {
+        let input = match input {
+            StickerInput::Drop(path) => return self.drop_sticker(path),
+            input => input,
+        };
         let Some(server) = self.settings_server() else {
             return vec![];
         };
@@ -246,6 +268,7 @@ impl ServerSettingsExpressionsActions for Application {
                 }
                 return vec![];
             }
+            StickerInput::Drop(_) => return vec![],
             StickerInput::Name(text) => {
                 page.write(|form| &mut form.name, text, STICKER_NAME_LIMIT);
                 return vec![];
@@ -263,7 +286,7 @@ impl ServerSettingsExpressionsActions for Application {
                 return vec![];
             }
             StickerInput::Cancel => {
-                if !saving {
+                if page.confirm.take().is_none() && !saving {
                     page.draft = None;
                 }
                 return vec![];
@@ -292,9 +315,17 @@ impl ServerSettingsExpressionsActions for Application {
                 }
             }
             StickerInput::Delete(id) => {
-                if !owner(page, &id).is_some_and(|owner| rules.may_change(owner.as_deref())) {
-                    return vec![];
+                if owner(page, &id).is_some_and(|owner| rules.may_change(owner.as_deref())) {
+                    page.confirm = Some(id);
                 }
+                return vec![];
+            }
+            StickerInput::ConfirmDelete => {
+                let Some(id) = page.confirm.take().filter(|id| {
+                    owner(page, id).is_some_and(|owner| rules.may_change(owner.as_deref()))
+                }) else {
+                    return vec![];
+                };
                 page.stickers.retain(|sticker| sticker.id != id);
                 StickerAction::Delete(id)
             }

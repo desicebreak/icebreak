@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// A line with items under it.
+fn listed(words: Words, items: Vec<String>) -> AuditLine {
+    AuditLine {
+        words,
+        items,
+        ..AuditLine::default()
+    }
+}
+
 impl Render<'_> {
     /// The lines one change gives, in Discord's words for its target.
     pub fn change(
@@ -22,8 +31,8 @@ impl Render<'_> {
                         continue;
                     }
                     let items = permission_names(bits, false);
-                    lines.push(AuditLine {
-                        words: Words::new(vec![
+                    lines.push(listed(
+                        Words::new(vec![
                             b(what),
                             t(format!(
                                 " {}",
@@ -31,7 +40,7 @@ impl Render<'_> {
                             )),
                         ]),
                         items,
-                    });
+                    ));
                 }
                 return;
             }
@@ -44,8 +53,8 @@ impl Render<'_> {
                         continue;
                     }
                     let items = permission_names(bits, true);
-                    lines.push(AuditLine {
-                        words: Words::new(vec![
+                    lines.push(listed(
+                        Words::new(vec![
                             b(what),
                             t(format!(
                                 " {} for ",
@@ -54,7 +63,7 @@ impl Render<'_> {
                             b(subtarget.clone()),
                         ]),
                         items,
-                    });
+                    ));
                 }
                 return;
             }
@@ -96,14 +105,14 @@ impl Render<'_> {
                     .map(|(_, added, _)| added.to_string());
                 let items: Vec<String> = removed.chain(added).collect();
                 if !items.is_empty() {
-                    lines.push(AuditLine {
-                        words: Words::new(vec![t(if target == Target::Thread {
+                    lines.push(listed(
+                        Words::new(vec![t(if target == Target::Thread {
                             "Updated thread properties"
                         } else {
                             "Changed channel settings"
                         })]),
                         items,
-                    });
+                    ));
                 }
                 return;
             }
@@ -115,8 +124,8 @@ impl Render<'_> {
                     .filter_map(|role| role["name"].as_str().map(str::to_owned))
                     .collect();
                 let what = if key == "$add" { "Added" } else { "Removed" };
-                lines.push(AuditLine {
-                    words: Words::new(vec![
+                lines.push(listed(
+                    Words::new(vec![
                         b(what),
                         t(format!(
                             " {}",
@@ -124,7 +133,7 @@ impl Render<'_> {
                         )),
                     ]),
                     items,
-                });
+                ));
                 return;
             }
             (Target::Invite, "role_ids") => {
@@ -134,13 +143,13 @@ impl Render<'_> {
                     .flatten()
                     .filter_map(|id| self.known.role(id.as_str()?))
                     .collect();
-                lines.push(AuditLine {
-                    words: Words::new(vec![
+                lines.push(listed(
+                    Words::new(vec![
                         t("With "),
                         b(plural(items.len() as u64, "a role", "some roles")),
                     ]),
                     items,
-                });
+                ));
                 return;
             }
             (Target::Channel, "available_tags") => {
@@ -160,7 +169,10 @@ impl Render<'_> {
         let old_text = self.value(key, old);
         let new_text = self.value(key, new);
         if let Some(spans) = self.template(target, key, change, old_text, new_text) {
-            lines.push(line(spans));
+            lines.push(AuditLine {
+                sides: self.sides(key, change),
+                ..line(spans)
+            });
         }
     }
 

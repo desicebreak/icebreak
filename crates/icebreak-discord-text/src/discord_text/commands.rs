@@ -147,6 +147,9 @@ pub fn command(
     let Some(command) = super::server_settings::command(command, discord, events) else {
         return;
     };
+    let Some(command) = super::server_settings::games::command(command, discord, events) else {
+        return;
+    };
     let Some(command) = super::roles::command(command, discord, &channels.searches, events) else {
         return;
     };

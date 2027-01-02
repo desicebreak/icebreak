@@ -78,6 +78,12 @@ impl SessionActions for Application {
             Command::Room(RoomCommand::Report { request, .. }) => {
                 self.report_sent(*request, Err(STOPPED.into()));
             }
+            Command::Server(ServerCommand::CreateEvent { .. }) => {
+                if let Some(dialog) = &mut self.state.new_event {
+                    dialog.saving = false;
+                    dialog.error = Some(STOPPED.into());
+                }
+            }
             // The backend's start sends the preference again.
             Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
             Command::Room(RoomCommand::Send { room, .. })

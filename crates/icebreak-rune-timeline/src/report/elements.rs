@@ -1,8 +1,9 @@
 //! What a page of the report menu holds, element by element.
 
+use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, PersonAsk, PlaceAction, ReportAction, ReportDialog, ReportFlow, ReportSending,
-    SettingsAction,
+    Action, MenuChoice, PersonAsk, PlaceAction, ReportAction, ReportDialog, ReportFlow,
+    ReportSending, SettingsAction,
 };
 use icebreak_model::{
     chat::Muting,
@@ -11,7 +12,7 @@ use icebreak_model::{
 use icebreak_rune_kit::{
     icons,
     look::type_,
-    widgets::{Kind, button_with},
+    widgets::{Kind, button_with, server_icon},
     window::Window,
 };
 use icebreak_text::i18n::{self, tr};
@@ -144,6 +145,23 @@ pub(super) fn view(
             }
             trail
         }
+        // The server's icon and name, or the message.
+        ReportElementKind::GuildPreview | ReportElementKind::MessagePreview
+            if dialog.about_server() =>
+        {
+            let icon = icon_of(w, &dialog.room);
+            row()
+                .key("report/preview")
+                .w_full()
+                .padding(12.0)
+                .gap(12.0)
+                .items_center()
+                .radius(8.0)
+                .fill(look.field)
+                .child(server_icon(w, icon, &dialog.author, 40.0))
+                .child(words(&dialog.author, type_::NAME, look.text).grow(1.0))
+        }
+        ReportElementKind::GuildPreview => return None,
         ReportElementKind::MessagePreview => col()
             .key("report/preview")
             .w_full()
@@ -168,6 +186,7 @@ pub(super) fn view(
         // What may be done next, once the report is in.
         ReportElementKind::BlockUsers
         | ReportElementKind::MuteUsers
+        | ReportElementKind::LeaveGuild
         | ReportElementKind::DeleteMessage => {
             if flow.sending != ReportSending::Sent {
                 return None;
@@ -291,8 +310,14 @@ fn dropdown(
     block
 }
 
-/// Block or mute the author, or delete the message, as Icebreak does each
-/// elsewhere; none when it can't be done here.
+/// The address of a listed server's icon.
+fn icon_of<'a>(w: &'a Window, server: &str) -> Option<&'a str> {
+    let mut servers = w.client.state().servers.iter();
+    servers.find(|known| known.id == server)?.icon.as_deref()
+}
+
+/// Block or mute the author, delete the message or leave the server, as
+/// Icebreak does each elsewhere; none when it can't be done here.
 fn after(w: &Window, dialog: &ReportDialog, kind: &ReportElementKind) -> Option<El> {
     let look = &w.look;
     let state = w.client.state();
@@ -351,6 +376,27 @@ fn after(w: &Window, dialog: &ReportDialog, kind: &ReportElementKind) -> Option<
                 Box::new(move |w| {
                     close(w);
                     w.dispatch(Action::RequestDelete(item.clone()));
+                }),
+            )
+        }
+        ReportElementKind::LeaveGuild => {
+            if !dialog.about_server()
+                || !w
+                    .client
+                    .app
+                    .menu_choices(&dialog.room)
+                    .contains(&MenuChoice::LeaveServer)
+            {
+                return None;
+            }
+            let server = dialog.room.clone();
+            button(
+                "report/leave",
+                tr("Leave Server"),
+                true,
+                Box::new(move |w| {
+                    close(w);
+                    w.dispatch(Action::Place(PlaceAction::AskLeaveServer(server.clone())));
                 }),
             )
         }

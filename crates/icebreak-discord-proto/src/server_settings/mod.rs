@@ -7,31 +7,12 @@ use serde_json::Value;
 use crate::ready;
 
 mod managed;
+mod profile;
+mod tag;
 
 pub use managed::*;
-
-/// A server's profile, as Server Profile shows it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ServerProfile {
-    pub name: String,
-    pub description: String,
-    /// The address of its icon, when it has one.
-    pub icon: Option<String>,
-}
-
-/// A server's profile from `GET /guilds/{id}/profile`.
-pub fn parse_profile(guild: &str, profile: &Value) -> ServerProfile {
-    ServerProfile {
-        name: profile["name"].as_str().unwrap_or_default().to_owned(),
-        description: profile["description"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
-        icon: profile["icon_hash"]
-            .as_str()
-            .map(|hash| ready::server_icon(guild, hash)),
-    }
-}
+pub use profile::*;
+pub use tag::*;
 
 /// What a server's Engagement and Boost Perks pages show, from `GET
 /// /guilds/{id}` or a GUILD_UPDATE.
@@ -64,6 +45,8 @@ pub struct GuildSettings {
     pub verification_level: u8,
     pub explicit_content_filter: u8,
     pub mfa_level: u8,
+    /// The channel Discord's safety alerts go to, by id.
+    pub alerts_channel: Option<String>,
     /// When its paused invites and DMs resume, in Unix seconds, from its
     /// `incidents_data`.
     pub invites_paused_until: Option<u64>,
@@ -71,6 +54,16 @@ pub struct GuildSettings {
     /// The emoji slots its boosts add to each kind's 50, from its
     /// `premium_features`, when Discord sends them.
     pub extra_emoji_slots: Option<u16>,
+    /// The same for its 5 stickers and 8 sounds.
+    pub extra_sticker_slots: Option<u16>,
+    pub extra_sound_slots: Option<u16>,
+    /// Its widget, when Discord sends it: whether it's on, and the channel
+    /// its invite leads to, by id.
+    pub widget: Option<(bool, Option<String>)>,
+    /// Where its widget is for anyone, without the `.json` or `.png`.
+    pub widget_address: String,
+    /// Its vanity invite's code, when it has one.
+    pub vanity: Option<String>,
 }
 
 impl GuildSettings {
@@ -88,6 +81,11 @@ pub fn parse_guild(guild: &Value) -> GuildSettings {
         found => found,
     };
     let text = |key: &str| field(key).as_str().map(str::to_owned);
+    let extra = |key: &str| {
+        field("premium_features")[key]
+            .as_u64()
+            .map(|slots| u16::try_from(slots).unwrap_or(u16::MAX))
+    };
     GuildSettings {
         system_channel: text("system_channel_id"),
         system_flags: field("system_channel_flags").as_u64().unwrap_or_default(),
@@ -113,11 +111,17 @@ pub fn parse_guild(guild: &Value) -> GuildSettings {
             .as_u64()
             .unwrap_or_default() as u8,
         mfa_level: field("mfa_level").as_u64().unwrap_or_default() as u8,
+        alerts_channel: text("safety_alerts_channel_id"),
         invites_paused_until: parse_incidents(field("incidents_data")).0,
         dms_paused_until: parse_incidents(field("incidents_data")).1,
-        extra_emoji_slots: field("premium_features")["additional_emoji_slots"]
-            .as_u64()
-            .map(|slots| u16::try_from(slots).unwrap_or(u16::MAX)),
+        extra_emoji_slots: extra("additional_emoji_slots"),
+        extra_sticker_slots: extra("additional_sticker_slots"),
+        extra_sound_slots: extra("additional_sound_slots"),
+        vanity: text("vanity_url_code").filter(|code| !code.is_empty()),
+        widget: field("widget_enabled")
+            .as_bool()
+            .map(|enabled| (enabled, text("widget_channel_id"))),
+        widget_address: widget_address(id),
     }
 }
 
@@ -138,8 +142,10 @@ pub fn parse_incidents(incidents: &Value) -> (Option<u64>, Option<u64>) {
 pub struct Invite {
     pub code: String,
     pub inviter: Option<BannedUser>,
-    /// The channel it leads to, by id and name.
+    /// The channel it leads to, by id and name, and whether it's a voice
+    /// or stage channel.
     pub channel: Option<(String, String)>,
+    pub voice: bool,
     pub uses: u64,
     /// Its limit, 0 for none.
     pub max_uses: u64,
@@ -149,6 +155,10 @@ pub struct Invite {
     pub roles: Vec<String>,
     /// It skips join applications: Discord's `IS_APPLICATION_BYPASS` flag.
     pub bypass: bool,
+    /// When it was made, in Unix seconds.
+    pub created: u64,
+    /// Those it brings leave again once they go offline without a role.
+    pub temporary: bool,
 }
 
 /// An invite from `GET /guilds/{id}/invites`.
@@ -166,6 +176,7 @@ pub fn parse_invite(invite: &Value) -> Option<Invite> {
             let name = invite["channel"]["name"].as_str().unwrap_or_default();
             (id.to_owned(), name.to_owned())
         }),
+        voice: matches!(invite["channel"]["type"].as_u64(), Some(2 | 13)),
         uses: invite["uses"].as_u64().unwrap_or_default(),
         max_uses: invite["max_uses"].as_u64().unwrap_or_default(),
         expires: (max_age > 0).then_some(created + max_age),
@@ -178,6 +189,8 @@ pub fn parse_invite(invite: &Value) -> Option<Invite> {
             .map(str::to_owned)
             .collect(),
         bypass: invite["flags"].as_u64().unwrap_or_default() & INVITE_BYPASS != 0,
+        created,
+        temporary: invite["temporary"].as_bool().unwrap_or_default(),
     })
 }
 

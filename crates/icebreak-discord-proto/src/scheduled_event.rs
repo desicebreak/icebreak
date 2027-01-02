@@ -6,6 +6,7 @@
 //! `/guilds/{guild}/scheduled-events/{event}/users/@me`; see
 //! https://docs.discord.food/resources/guild-scheduled-event.
 
+use icebreak_model::chat::{EventPlace, NewEvent};
 use serde_json::Value;
 
 /// An event that hasn't started yet, and one going on now.
@@ -13,6 +14,41 @@ const SCHEDULED: u64 = 1;
 const ACTIVE: u64 = 2;
 /// The response of a subscription the Interested button makes.
 pub const INTERESTED: u64 = 1;
+
+/// A server-only event, the one privacy level there is.
+const GUILD_ONLY: u64 = 2;
+
+/// The body of `POST /guilds/{guild}/scheduled-events` that makes `event`;
+/// none for a channel that isn't a Discord server's.
+pub fn create_body(event: &NewEvent) -> Option<Value> {
+    let time = |ms: u64| {
+        let at = chrono::DateTime::from_timestamp_millis(i64::try_from(ms).ok()?)?;
+        Some(at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+    };
+    let mut body = serde_json::json!({
+        "name": event.name.trim(),
+        "privacy_level": GUILD_ONLY,
+        "scheduled_start_time": time(event.start_ms)?,
+    });
+    let about = event.description.trim();
+    if !about.is_empty() {
+        body["description"] = about.into();
+    }
+    if let Some(end) = event.end_ms {
+        body["scheduled_end_time"] = time(end)?.into();
+    }
+    match &event.place {
+        EventPlace::Channel { room, stage } => {
+            body["channel_id"] = crate::ids::parse_room(room)?.1.into();
+            body["entity_type"] = if *stage { 1 } else { 2 }.into();
+        }
+        EventPlace::Elsewhere(place) => {
+            body["entity_type"] = 3.into();
+            body["entity_metadata"] = serde_json::json!({"location": place.trim()});
+        }
+    }
+    Some(body)
+}
 
 /// What a scheduled event shows from its link, from
 /// `GET /guilds/{guild}/scheduled-events/{event}` with its user count.
@@ -122,6 +158,39 @@ mod tests {
         assert_eq!(preview.creator.as_deref(), Some("Dziurwa"));
         assert_eq!(preview.interested_count, Some(7));
         assert!(preview.interested && !preview.active && !preview.over);
+    }
+
+    #[test]
+    fn a_new_event_says_where_it_is_as_discord_takes_it() {
+        let mut event = NewEvent {
+            name: " Game night ".into(),
+            description: String::new(),
+            place: EventPlace::Channel {
+                room: "discord:1:2".into(),
+                stage: false,
+            },
+            start_ms: 1_800_000_000_000,
+            end_ms: None,
+        };
+        assert_eq!(
+            create_body(&event),
+            Some(json!({
+                "name": "Game night", "privacy_level": 2, "channel_id": "2", "entity_type": 2,
+                "scheduled_start_time": "2027-01-15T08:00:00.000Z",
+            }))
+        );
+        event.place = EventPlace::Elsewhere("The park".into());
+        event.description = "Bring snacks".into();
+        event.end_ms = Some(1_800_003_600_000);
+        assert_eq!(
+            create_body(&event),
+            Some(json!({
+                "name": "Game night", "privacy_level": 2, "description": "Bring snacks",
+                "entity_type": 3, "entity_metadata": {"location": "The park"},
+                "scheduled_start_time": "2027-01-15T08:00:00.000Z",
+                "scheduled_end_time": "2027-01-15T09:00:00.000Z",
+            }))
+        );
     }
 
     #[test]

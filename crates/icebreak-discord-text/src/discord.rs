@@ -42,6 +42,8 @@ pub use icebreak_model::ids::item_order;
 mod index;
 mod links;
 pub use icebreak_discord_proto::ready::allowed as permissions;
+mod new_posts;
+mod picture_sizes;
 mod pictures;
 mod prefetch;
 mod rooms;
@@ -110,6 +112,8 @@ const COLLECTIBLE_SIZE: (u32, u32) = (448, 160);
 const FRAME_SIZE: (u32, u32) = (460, 1600);
 /// The most a profile badge's icon is decoded at: twice the 20px it shows at.
 const BADGE_SIZE: u32 = 40;
+/// A badge pack's picture whole, as Server Tag cuts its five badges out of it.
+const BADGE_PACK_SIZE: (u32, u32) = (600, 440);
 /// A sticker on the picker's tile.
 const STICKER_SIZE: (u32, u32) = (
     icebreak_discord_proto::stickers::TILE_SIZE,

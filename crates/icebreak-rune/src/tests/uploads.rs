@@ -161,3 +161,57 @@ fn file_attachment_card_shows_save_and_spoiler_hides_it_until_revealed() {
     }
     assert!(rt.find("viewer/save").is_some());
 }
+
+#[test]
+fn a_staged_file_is_described_and_renamed_in_its_card() {
+    let mut rt = attachable();
+    let open = rt.state.client.state().selected.clone();
+    for room in &mut rt.state.client.app.state.rooms {
+        if Some(&room.id) == open.as_ref() {
+            Arc::make_mut(room).capabilities =
+                icebreak_model::network::Network::Discord.capabilities();
+        }
+    }
+    let paths: Vec<_> = ["one.txt", "two.txt"]
+        .map(|name| temp_file(name, b"words"))
+        .into();
+    rt.drop_files(paths.clone(), Some((560.0, 400.0)));
+    press(&mut rt, "upload/channel/description/1");
+    type_in(&mut rt, "A list");
+    press(&mut rt, "upload/channel/rename/0");
+    press(&mut rt, "upload/channel/name/0");
+    rt.key(KeyEvent {
+        key: Key::End,
+        mods: Mods::default(),
+    });
+    type_in(&mut rt, "x");
+    rt.key(KeyEvent {
+        key: Key::Enter,
+        mods: Mods::default(),
+    });
+    for _ in 0..3 {
+        rt.frame(1.0 / 60.0);
+    }
+    let staged = rt.state.client.state().staged();
+    assert_eq!(staged[0].name, "one.txtx");
+    assert_eq!(staged[1].description, "A list");
+    assert!(rt.find("upload/channel/name/0").is_none(), "Enter ends it");
+
+    // The text goes with its file as the one before it leaves.
+    press(&mut rt, "upload/channel/remove/0");
+    let staged = rt.state.client.state().staged();
+    assert_eq!(staged[0].description, "A list");
+    for path in paths {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn type_in(rt: &mut Runtime<Window>, words: &str) {
+    for letter in words.chars() {
+        rt.key(KeyEvent {
+            key: Key::Text(letter.to_string()),
+            mods: Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+    }
+}

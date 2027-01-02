@@ -33,10 +33,15 @@ pub fn sections(w: &Window, key: &str, title: &str, nav: El, right: El, detail: 
 /// `list`, the sections, scrolling under `key`: Back from a section's page
 /// finds it where it was left.
 pub fn section_list(key: &'static str, list: El) -> El {
+    section_list_short(key, list).grow(1.0)
+}
+
+/// [`section_list`] as tall as its rows, for a card no taller than it needs.
+pub fn section_list_short(key: &'static str, list: El) -> El {
     col()
         .key(key)
         .w_full()
-        .grow(1.0)
+        .shrink()
         .min_h(0.0)
         .scroll(ScrollSpec {
             stick_bottom: false,

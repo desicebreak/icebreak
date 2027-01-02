@@ -27,6 +27,10 @@ struct Card {
     avatar: Option<String>,
     picture: Option<String>,
     game: String,
+    /// The colour of their name here, while the list has them.
+    color: Option<u32>,
+    /// How many days running they played it.
+    streak: Option<u32>,
     since: String,
     glyph: &'static rune::Icon,
     live: bool,
@@ -80,9 +84,8 @@ fn cards(
         .filter_map(|entry| {
             let person = people.iter().find(|person| person.id == entry.author)?;
             let live = entry.live_at(now_ms);
-            let member = live
-                .then(|| members.iter().find(|member| *member.id == *entry.author))
-                .flatten();
+            let listed = members.iter().find(|member| *member.id == *entry.author);
+            let member = listed.filter(|_| live);
             // Discord's client leaves out what someone offline "is" doing.
             if member.is_some_and(|member| member.presence == Some(Presence::Offline)) {
                 return None;
@@ -125,6 +128,8 @@ fn cards(
                     Kind::Watched => &icons::TV,
                     Kind::TopGame | Kind::TopArtist => &icons::TROPHY,
                 },
+                color: listed.and_then(|member| member.color),
+                streak: entry.streak,
                 live,
                 game: entry.title.to_string(),
                 since,
@@ -334,7 +339,12 @@ fn card_row(w: &Window, card: &Card) -> El {
         .child(
             text(&card.name)
                 .font(type_::SMALL)
-                .color(look.secondary)
+                .color(match card.color {
+                    Some(color) if w.prefs.flag("name_colours", true) => {
+                        look.name(color, look.raised)
+                    }
+                    _ => look.secondary,
+                })
                 .truncate()
                 .shrink(),
         );
@@ -354,7 +364,24 @@ fn card_row(w: &Window, card: &Card) -> El {
                 .gap(4.)
                 .items_center()
                 .child(icons::draw(card.glyph, 14., tone))
-                .child(text(&card.since).font(type_::SMALL).color(tone).truncate()),
+                .child(text(&card.since).font(type_::SMALL).color(tone).truncate())
+                .children(card.streak.map(|days| {
+                    row()
+                        .key("activity/streak")
+                        .pl(6.)
+                        .gap(3.)
+                        .items_center()
+                        .min_w(0.)
+                        .shrink()
+                        .help(fill(tr("Played {} days in a row"), &[&days]))
+                        .child(icons::draw(&icons::BOLT, 12., look.secondary))
+                        .child(
+                            text(fill(tr("{}x Streak"), &[&days]))
+                                .font(type_::SMALL)
+                                .color(look.secondary)
+                                .truncate(),
+                        )
+                })),
         );
     let art = w.icon(card.picture.as_deref(), 48., 8.).unwrap_or_else(|| {
         row()

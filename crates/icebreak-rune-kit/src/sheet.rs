@@ -158,6 +158,18 @@ fn card_width(w: &Window) -> f32 {
     (w.mobile.layout().width - 2.0 * MARGIN).clamp(0.0, WIDEST)
 }
 
+fn wide_width(w: &Window) -> f32 {
+    (w.mobile.layout().width - 2.0 * MARGIN).max(0.0)
+}
+
+/// The width a [`wide_page`]'s content has.
+pub fn wide_room(w: &Window) -> f32 {
+    if w.compact() {
+        return (w.mobile.layout().width - 32.0).max(0.0);
+    }
+    (wide_width(w) - SIDEBAR - 1.0 - 2.0 * SIDE).max(0.0)
+}
+
 /// How many columns `parts` parts of a page take on a card with `room` points
 /// for them: as many as fit, and no more than there are parts to fill.
 fn columns(room: f32, parts: usize) -> usize {
@@ -273,6 +285,24 @@ pub fn page_beside(w: &Window, key: &str, content: El, beside: f32) -> El {
     framed(w, key, content, COLUMN + BETWEEN + beside + 2.0 * SIDE)
 }
 
+/// [`wide_page`] in a [`short_card`]: as tall as `content`, scrolling only once
+/// the card has no more room.
+pub fn short_page(w: &Window, key: &str, content: El) -> El {
+    if w.compact() {
+        return page(w, key, content);
+    }
+    scrolled(w, key, content, wide_width(w)).shrink()
+}
+
+/// [`page`] as wide as a [`wide_card`] gives it: `content` lays itself out
+/// over [`wide_room`].
+pub fn wide_page(w: &Window, key: &str, content: El) -> El {
+    if w.compact() {
+        return page(w, key, content);
+    }
+    framed(w, key, content, wide_width(w))
+}
+
 /// The open page's part of the card, scrolling under its head: `content`
 /// in one column, centred.
 pub fn page(w: &Window, key: &str, content: El) -> El {
@@ -291,10 +321,13 @@ pub fn section(mut page: El, name: &str) -> El {
 
 /// `content` scrolling under the page's head, centred, `widest` at most.
 fn framed(w: &Window, key: &str, content: El, widest: f32) -> El {
+    scrolled(w, key, content, widest).grow(1.0)
+}
+
+fn scrolled(w: &Window, key: &str, content: El, widest: f32) -> El {
     col()
         .key(key.to_owned())
         .w_full()
-        .grow(1.0)
         .min_h(0.0)
         .scroll(ScrollSpec {
             stick_bottom: false,
@@ -330,12 +363,40 @@ pub fn right(look: &Look) -> El {
 /// The card: `nav` and `right`, a line between, filling the window less its
 /// margin.
 pub fn card(w: &Window, key: &str, nav: El, right: El) -> El {
+    card_of(w, key, nav, right, card_width(w))
+}
+
+/// [`card`] over the whole window less its margin, for pages that lay
+/// themselves out over an ultrawide's width ([`wide_page`]).
+pub fn wide_card(w: &Window, key: &str, nav: El, right: El) -> El {
+    card_of(w, key, nav, right, wide_width(w))
+}
+
+/// [`wide_card`] no taller than its page or its sidebar needs, for a page with
+/// little on it. Its top and its sidebar are where the full card has them, so
+/// that the sidebar's rows stay under the pointer from page to page.
+pub fn short_card(w: &Window, key: &str, nav: El, right: El) -> El {
+    let most = card_height(w);
+    col().h(most).child(
+        framed_card(w, key, nav, right, wide_width(w))
+            .max_h(most)
+            .min_h(0.0),
+    )
+}
+
+fn card_height(w: &Window) -> f32 {
+    (w.mobile.layout().height - 2.0 * MARGIN).max(0.0)
+}
+
+fn card_of(w: &Window, key: &str, nav: El, right: El, width: f32) -> El {
+    framed_card(w, key, nav, right, width).h(card_height(w))
+}
+
+fn framed_card(w: &Window, key: &str, nav: El, right: El, width: f32) -> El {
     let look = &w.look;
-    let layout = w.mobile.layout();
     row()
         .key(key.to_owned())
-        .w(card_width(w))
-        .h((layout.height - 2.0 * MARGIN).max(0.0))
+        .w(width)
         .border(1.0, look.line)
         .radius(12.0)
         .clip_rounded(12.0)

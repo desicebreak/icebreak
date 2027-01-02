@@ -48,8 +48,9 @@ fn step(from: Color, to: Color, part: f32) -> Color {
 }
 
 impl Look {
+    /// `theme`'s colours, its words kept readable ([`crate::contrast`]).
     pub fn of(theme: &Theme) -> Self {
-        Self {
+        let mut look = Self {
             rail: colour(theme.rail),
             sidebar: colour(theme.sidebar),
             chat: colour(theme.chat),
@@ -71,7 +72,9 @@ impl Look {
             on_danger: colour(theme.on_danger),
             avatar: colour(theme.avatar),
             size: Chat::default(),
-        }
+        };
+        crate::contrast::protect(&mut look);
+        look
     }
 
     /// The ground of a word set apart in a message, such as `code` or a

@@ -2,11 +2,13 @@
 //! `GET /guilds/{id}/audit-logs`, a page of entries and the names they
 //! refer to, read into [`AuditLog`]. See "Audit Log" in docs/discord/server-settings.md.
 
-use icebreak_discord_proto::ready;
+use icebreak_discord_proto::{ready, threads};
 use serde_json::Value;
 
 use super::{commands::NOT_DISCORD, *};
-use icebreak_protocol::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
+use icebreak_protocol::chat::{
+    AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser, BanRecord,
+};
 
 /// Fetches a page of the audit log, or gives back any other command.
 pub(super) fn command(
@@ -60,6 +62,36 @@ pub(super) async fn page(
             );
             format!("Discord didn't send the audit log: {error}")
         })
+}
+
+/// Discord's number for a ban.
+const BAN: u16 = 22;
+
+/// Who banned a user and when, by the newest entry for it; none once
+/// Discord no longer keeps it, or if it doesn't say.
+pub(super) async fn ban(discord: &Discord, guild: &str, user: &str) -> Option<BanRecord> {
+    match discord.latest_audit(guild, BAN, user).await {
+        Ok(log) => record(parse(&log), user),
+        Err(error) => {
+            tracing::info!(
+                error = format!("{error:#}"),
+                "could not fetch a ban's audit log entry"
+            );
+            None
+        }
+    }
+}
+
+fn record(log: AuditLog, user: &str) -> Option<BanRecord> {
+    let entry = log
+        .entries
+        .iter()
+        .find(|entry| entry.action == BAN && entry.target.as_deref() == Some(user))?;
+    let by = entry.user.as_ref().and_then(|id| log.users.get(id));
+    Some(BanRecord {
+        by: by.map(|user| user.name.clone()),
+        at: threads::snowflake_ms(entry.id.parse().ok()?) / 1000,
+    })
 }
 
 /// Discord's answer, with only what Audit Log reads.
@@ -151,5 +183,21 @@ mod tests {
         assert_eq!(log.entries[1].reason, None);
         assert_eq!(log.users["2"].name, "old#1234");
         assert_eq!(log.names["7"], "Captain Hook");
+    }
+
+    #[test]
+    fn a_bans_record_is_its_own_entrys() {
+        let log = || {
+            parse(&json!({
+                "audit_log_entries": [
+                    {"id": "1400000000000000901", "action_type": 22, "target_id": "4", "user_id": "1"},
+                ],
+                "users": [{"id": "1", "username": "alice", "discriminator": "0"}],
+            }))
+        };
+        let found = record(log(), "4").unwrap();
+        assert_eq!(found.by.as_deref(), Some("alice"));
+        assert_eq!(found.at, 1_753_856_410);
+        assert_eq!(record(log(), "5"), None, "another's");
     }
 }

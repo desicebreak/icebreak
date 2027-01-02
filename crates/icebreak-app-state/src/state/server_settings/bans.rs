@@ -1,27 +1,38 @@
 //! Bans: the server's bans, as Discord's client lists them. They're
 //! (the behaviour is in the admin area; this file holds the types)
 
-use icebreak_protocol::chat::Ban;
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
+
+use icebreak_protocol::chat::{Ban, BanRecord};
 
 /// How many bans Discord sends at a time; a batch this full may have more
 /// after it.
 pub const BANS_BATCH: usize = 1000;
-/// How many bans a page shows.
-pub const BANS_PER_PAGE: usize = 100;
+/// How near the last ban fetched the list asks for the next batch.
+const NEAR: usize = 200;
 
 /// What's done on Bans.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BanInput {
     /// The search box's text, as it's typed.
     Query(String),
-    /// Search for it, as Enter and Search do.
+    /// Ask Discord for it, as Enter and Search do.
     Search,
-    /// Go to a page, from 0.
-    Page(usize),
-    /// Show a ban, by the user's id, or no longer.
+    /// Those of the bans shown on the screen, by place.
+    Seen(Range<usize>),
+    /// Fetch the next batch, as Load More does.
+    More,
+    /// Show a ban's details beside the list, by the user's id.
+    Choose(String),
+    /// Ask the audit log who made a ban and when, by the user's id.
+    Trace(String),
+    /// Show a ban's dialog, by the user's id, or no longer.
     Open(String),
     Close,
-    /// Lift the shown ban, as Revoke Ban does.
+    /// Lift the ban in the dialog, as Revoke Ban does.
     Unban,
 }
 
@@ -31,18 +42,27 @@ pub struct BansPage {
     /// In Discord's order: the batches, then what searches found and bans
     /// made since.
     pub bans: Vec<Ban>,
+    /// The places in `bans` of those the search box's text matches.
+    pub matches: Vec<u32>,
     /// The last batch was full, so Discord may have more, after this
     /// user's id: the last batch's last, not a search's.
     pub more: bool,
     pub after: Option<String>,
     /// Discord is sending a batch or a search's bans.
     pub fetching: bool,
-    /// The page shown, from 0.
-    pub page: usize,
-    /// What the search box has, and the search shown, once asked for.
+    /// Discord didn't send the last batch: only Load More asks again.
+    pub stopped: bool,
+    /// Those of `matches` on the screen, by place.
+    pub seen: Range<usize>,
+    /// What the search box has, and what Discord was last asked for.
     pub query: String,
     pub search: Option<String>,
-    /// The ban shown, by the user's id.
+    /// The ban whose details show beside the list, by the user's id.
+    pub chosen: Option<String>,
+    /// What the audit log says of the bans asked about, by the user's id:
+    /// none until Discord answers, or when it no longer has it.
+    pub records: HashMap<String, Option<BanRecord>>,
+    /// The ban in the dialog, by the user's id.
     pub open: Option<String>,
     pub unbanning: bool,
     /// Why Discord didn't lift it.
@@ -51,84 +71,81 @@ pub struct BansPage {
 
 impl BansPage {
     pub fn new(bans: Vec<Ban>) -> Self {
-        Self {
+        let mut page = Self {
             more: bans.len() == BANS_BATCH,
             after: bans.last().map(|ban| ban.user.id.clone()),
             bans,
             ..Default::default()
-        }
-    }
-
-    /// The bans the search shows, or all of them.
-    pub fn shown(&self) -> Vec<&Ban> {
-        let Some(search) = &self.search else {
-            return self.bans.iter().collect();
         };
-        let (ids, names) = split(search);
+        page.find();
+        page
+    }
+
+    /// Works out which bans the search box's text matches, after it or
+    /// the bans change.
+    fn find(&mut self) {
+        let (ids, names) = split(&self.query);
         let name = names.first().map(|name| name.to_lowercase());
-        self.bans
-            .iter()
-            .filter(|ban| {
-                let user = &ban.user;
-                ids.contains(&user.id.as_str())
-                    || name.as_ref().is_some_and(|name| {
-                        user.name.to_lowercase().contains(name)
-                            || user
-                                .username
-                                .as_ref()
-                                .is_some_and(|username| username.to_lowercase().contains(name))
-                    })
-            })
-            .collect()
+        let all = ids.is_empty() && name.is_none();
+        let matching = (0..).zip(&self.bans).filter(|(_, ban)| {
+            let user = &ban.user;
+            all || ids.contains(&user.id.as_str())
+                || name.as_ref().is_some_and(|name| {
+                    user.name.to_lowercase().contains(name)
+                        || user
+                            .username
+                            .as_ref()
+                            .is_some_and(|username| username.to_lowercase().contains(name))
+                })
+        });
+        self.matches = matching.map(|(index, _)| index).collect();
     }
 
-    /// Whether Discord may have bans past those fetched, which a page
-    /// past them asks for; a search doesn't.
+    /// The ban at a place of the list.
+    pub fn at(&self, place: usize) -> Option<&Ban> {
+        self.bans.get(*self.matches.get(place)? as usize)
+    }
+
+    /// The bans on the screen.
+    pub fn on_screen(&self) -> impl Iterator<Item = &Ban> {
+        self.seen.clone().filter_map(|place| self.at(place))
+    }
+
+    /// Whether Discord may have bans past those fetched; a search finds
+    /// its own.
     pub fn may_have_more(&self) -> bool {
-        self.more && self.search.is_none()
+        self.more && self.query.trim().is_empty()
     }
 
-    /// How many pages there are: one more than those fetched fill when
-    /// Discord may have more, as in Discord's client.
-    pub fn pages(&self) -> usize {
-        let shown = self.shown().len();
-        shown.div_ceil(BANS_PER_PAGE) + usize::from(self.may_have_more())
+    /// Whether Discord was asked for what the search box has.
+    pub fn asked(&self) -> bool {
+        self.search.as_deref() == Some(self.query.trim())
     }
 
-    /// The bans on the page shown.
-    pub fn on_page(&self) -> Vec<&Ban> {
-        self.shown()
-            .into_iter()
-            .skip(self.page * BANS_PER_PAGE)
-            .take(BANS_PER_PAGE)
-            .collect()
-    }
-
-    /// Goes to a page, giving the user id to fetch the next batch after
-    /// when it reaches past those fetched.
-    pub fn go(&mut self, page: usize) -> Option<String> {
-        if page >= self.pages() {
+    /// Takes which bans are on the screen, giving the user id to fetch the
+    /// next batch after when the last ones are near.
+    pub fn look(&mut self, seen: Range<usize>) -> Option<String> {
+        self.seen = seen;
+        if self.stopped || self.seen.end + NEAR < self.matches.len() {
             return None;
         }
-        self.page = page;
-        let past = (page + 1) * BANS_PER_PAGE > self.shown().len();
-        if past && self.may_have_more() && !self.fetching {
-            self.fetching = true;
-            return self.after.clone();
-        }
-        None
+        self.fetch_more()
     }
 
-    /// Starts the search typed, giving the text to ask Discord with; a
-    /// blank one shows every ban again.
+    /// The user id to fetch the next batch after.
+    pub fn fetch_more(&mut self) -> Option<String> {
+        if self.fetching || !self.may_have_more() {
+            return None;
+        }
+        self.stopped = false;
+        self.fetching = true;
+        self.after.clone()
+    }
+
+    /// Gives the text to ask Discord with, if there is any.
     pub fn search(&mut self) -> Option<String> {
         let query = self.query.trim().to_owned();
-        self.page = 0;
-        if query.is_empty() {
-            self.search = None;
-            return None;
-        }
-        if self.fetching {
+        if query.is_empty() || self.fetching {
             return None;
         }
         self.search = Some(query.clone());
@@ -136,14 +153,11 @@ impl BansPage {
         Some(query)
     }
 
-    /// Takes the search box's text; emptying it shows every ban again, as
-    /// in Discord's client.
+    /// Takes the search box's text, which narrows the bans fetched as it's
+    /// typed.
     pub fn write(&mut self, query: String) {
-        if query.trim().is_empty() && self.search.is_some() {
-            self.search = None;
-            self.page = 0;
-        }
         self.query = query;
+        self.find();
     }
 
     /// Takes a batch, or a search's bans, after those fetched.
@@ -155,33 +169,90 @@ impl BansPage {
                 self.after = Some(last.user.id.clone());
             }
         }
-        for ban in bans {
-            self.add(ban);
-        }
+        let known: HashSet<&str> = self.bans.iter().map(|ban| ban.user.id.as_str()).collect();
+        let new: Vec<Ban> = bans
+            .into_iter()
+            .filter(|ban| !known.contains(ban.user.id.as_str()))
+            .collect();
+        self.bans.extend(new);
+        self.find();
     }
 
-    pub fn add(&mut self, ban: Ban) {
-        if !self.bans.iter().any(|known| known.user.id == ban.user.id) {
-            self.bans.push(ban);
+    /// Discord didn't send what was asked.
+    pub fn refused(&mut self, searched: bool) {
+        self.fetching = false;
+        if searched {
+            self.search = None;
+        } else {
+            self.stopped = true;
         }
     }
 
     /// A ban made or lifted, here or elsewhere.
     pub fn follow(&mut self, ban: Ban, banned: bool) {
         if banned {
-            self.add(ban);
-            return;
+            if !self.bans.iter().any(|known| known.user.id == ban.user.id) {
+                self.bans.push(ban);
+            }
+        } else {
+            self.bans.retain(|known| known.user.id != ban.user.id);
+            // Another ban of theirs has an entry of its own.
+            self.records.remove(&ban.user.id);
+            if self.open.as_ref() == Some(&ban.user.id) {
+                self.close();
+            }
+            if self.chosen.as_ref() == Some(&ban.user.id) {
+                self.chosen = None;
+            }
         }
-        self.bans.retain(|known| known.user.id != ban.user.id);
-        if self.open.as_ref() == Some(&ban.user.id) {
-            self.close();
-        }
-        self.page = self.page.min(self.pages().saturating_sub(1));
+        self.find();
     }
 
+    fn ban(&self, user: &str) -> Option<&Ban> {
+        self.bans.iter().find(|ban| ban.user.id == user)
+    }
+
+    /// Gives the user to ask the audit log about, once for each ban.
+    pub fn trace(&mut self, user: String) -> Option<String> {
+        if self.ban(&user).is_none() || self.records.contains_key(&user) {
+            return None;
+        }
+        self.records.insert(user.clone(), None);
+        Some(user)
+    }
+
+    /// What the audit log said of a ban asked about.
+    pub fn traced(&mut self, user: &str, found: Option<BanRecord>) {
+        if let Some(record) = self.records.get_mut(user) {
+            *record = found;
+        }
+    }
+
+    /// Who made a ban and when, if the audit log said.
+    pub fn record(&self, user: &str) -> Option<&BanRecord> {
+        self.records.get(user)?.as_ref()
+    }
+
+    /// The ban in the dialog.
     pub fn open_ban(&self) -> Option<&Ban> {
-        let open = self.open.as_ref()?;
-        self.bans.iter().find(|ban| ban.user.id == *open)
+        self.ban(self.open.as_ref()?)
+    }
+
+    /// The ban whose details show beside the list: the one chosen, else
+    /// the first.
+    pub fn chosen_ban(&self) -> Option<&Ban> {
+        self.chosen
+            .as_ref()
+            .and_then(|user| self.ban(user))
+            .or_else(|| self.at(0))
+    }
+
+    /// Opens a ban's dialog.
+    pub fn open(&mut self, user: String) {
+        if self.ban(&user).is_some() {
+            self.close();
+            self.open = Some(user);
+        }
     }
 
     pub fn close(&mut self) {

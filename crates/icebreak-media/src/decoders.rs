@@ -9,6 +9,15 @@ pub use pack::pack;
 #[cfg(unix)]
 pub use shelf::shelve_in;
 
+/// The width and height a picture is stored at, from its header alone.
+pub fn picture_size(data: &[u8]) -> Option<(u32, u32)> {
+    image::ImageReader::new(std::io::Cursor::new(data))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()
+}
+
 /// Decode an image with dimension and allocation limits, then shrink it for the timeline.
 #[cfg(any(feature = "matrix", test))]
 pub fn decode_preview(data: &[u8]) -> Option<Picture> {

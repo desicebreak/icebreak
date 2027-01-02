@@ -25,6 +25,9 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         return el();
     };
     let mut rows = rows(w, message);
+    if menu.part {
+        rows.retain(|entry| folds(entry.act) && unfolded(menu, entry.act));
+    }
     let quick = crate::message_quick::view(w, &menu.item, &menu.quick);
     // On a phone the quick reactions end in a button for the others.
     if w.compact() && quick.is_some() {
@@ -76,6 +79,11 @@ pub fn view(w: &Window, menu: &Menu) -> El {
             )
             .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)),
     )
+}
+
+/// Whether what the row folds is open.
+fn unfolded(menu: &Menu, act: Act) -> bool {
+    act == Act::Apps && menu.apps || act == Act::Remind && menu.remind
 }
 
 /// Whether the row ends in a chevron: it opens a picker, or folds rows open.
@@ -130,7 +138,7 @@ fn line(w: &Window, menu: &Menu, entry: Row) -> El {
                     })),
             );
     if folds(act) {
-        let open = act == Act::Apps && menu.apps || act == Act::Remind && menu.remind;
+        let open = unfolded(menu, act);
         line = line.child(icebreak_rune_kit::motion::chevron(
             open,
             16.0,

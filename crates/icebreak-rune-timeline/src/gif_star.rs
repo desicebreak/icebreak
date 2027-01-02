@@ -8,7 +8,7 @@ use icebreak_text::i18n::tr;
 use rune::{El, row};
 
 /// What pressing the star would do, in Discord's words.
-pub(super) fn label(w: &Window, url: &str) -> &'static str {
+pub(crate) fn label(w: &Window, url: &str) -> &'static str {
     if w.client.state().is_favorite_gif(url) {
         tr("Remove from Favorites")
     } else {
@@ -17,14 +17,14 @@ pub(super) fn label(w: &Window, url: &str) -> &'static str {
 }
 
 /// Asks for the favourites, which say whether a GIF is one, unless they came.
-pub(super) fn want(w: &mut Window) {
+pub(crate) fn want(w: &mut Window) {
     if w.client.state().favorite_gifs.is_none() {
         w.dispatch(Action::Picker(PickerAction::LoadFavoriteGifs));
     }
 }
 
 /// Adds the GIF at `index` of `item` to the favourites, or takes it out.
-pub(super) fn toggle(w: &mut Window, item: &str, index: usize) {
+pub(crate) fn toggle(w: &mut Window, item: &str, index: usize) {
     w.dispatch(Action::Picker(PickerAction::FavoriteMessageGif {
         item: item.to_owned(),
         index,
@@ -34,7 +34,7 @@ pub(super) fn toggle(w: &mut Window, item: &str, index: usize) {
 /// `shown`, a file's picture or video, with the star in its corner while the
 /// pointer is on it if it's a GIF. Under a finger the menu a long press opens
 /// has it instead.
-pub(super) fn over(w: &Window, item: &str, index: usize, file: &Attachment, shown: El) -> El {
+pub(crate) fn over(w: &Window, item: &str, index: usize, file: &Attachment, shown: El) -> El {
     let Some(gif) = file.gif.as_ref().filter(|_| !w.fingers()) else {
         return shown;
     };

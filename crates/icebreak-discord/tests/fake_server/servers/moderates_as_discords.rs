@@ -26,6 +26,24 @@ pub(super) async fn moderates_as_discords_client_does() {
         ),
         (3, 1)
     );
+    // Its switches are features of the server's, sent with the others it has,
+    // and Activity Alerts go to a text channel.
+    let members = "ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY";
+    let general = "1400000000000000102";
+    let settings = discord
+        .save_guild_settings(
+            guild,
+            &json!({"features": [members], "safety_alerts_channel_id": general}),
+        )
+        .await
+        .unwrap();
+    assert!(settings.has(members));
+    assert_eq!(settings.alerts_channel.as_deref(), Some(general));
+    let prune = json!({"features": [members, "PRUNE_REQUIRES_ADMIN"]});
+    assert!(
+        discord.save_guild_settings(guild, &prune).await.is_err(),
+        "only the owner restricts pruning"
+    );
     post_control(server, "/_control/guild", r#"{"features": ["COMMUNITY"]}"#);
     assert!(
         discord
@@ -163,6 +181,13 @@ pub(super) async fn moderates_as_discords_client_does() {
         .await
         .unwrap();
     assert!(actions(&bans).iter().all(|action| *action == 22));
+    // A ban's own entry alone, and none once the log has none.
+    let log = discord.latest_audit(guild, 22, trent).await.unwrap();
+    assert_eq!(actions(&log), [22]);
+    assert_eq!(log["audit_log_entries"][0]["target_id"], trent);
+    assert_eq!(log["audit_log_entries"][0]["user_id"], bob);
+    let log = discord.latest_audit(guild, 20, trent).await.unwrap();
+    assert!(actions(&log).is_empty(), "never kicked");
     // Fifty at a time, from before the last.
     post_control(server, "/_control/audit-entries", r#"{"count": 60}"#);
     let first = discord

@@ -2,6 +2,7 @@
 //! drawn between groups), and the colours and order Discord gives them.
 
 use icebreak_app_state::MenuChoice;
+use icebreak_rune_kit::icons;
 pub use icebreak_rune_kit::ui::menu::level_name;
 use icebreak_text::i18n::{self, tr};
 
@@ -94,6 +95,10 @@ pub fn label(choice: MenuChoice) -> &'static str {
         MenuChoice::EditServerProfile => tr("Edit Server Profile"),
         MenuChoice::ServerSettings => tr("Server Settings"),
         MenuChoice::ServerBoost => tr("Server Boost"),
+        MenuChoice::CreateEvent => tr("Create Event"),
+        MenuChoice::AppDirectory => tr("App Directory"),
+        MenuChoice::ReportServer => tr("Report Server"),
+        MenuChoice::CopyServerInfo => tr("Copy Server Info"),
     }
 }
 
@@ -178,6 +183,49 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         C::ServerBoost => 12,
         _ => 0,
     }
+}
+
+/// [`group_of`] for the menu a server's name drops down, whose groups are
+/// Discord's: its boosts; adding to it and its settings; this account's
+/// notifications and privacy; its profile and channel list there; reporting
+/// or leaving it; and what there is to copy.
+pub fn header_group(choice: MenuChoice) -> u8 {
+    use MenuChoice as C;
+    match choice {
+        C::ServerBoost => 0,
+        C::ServerNotifications | C::ServerPrivacy => 2,
+        C::EditServerProfile | C::ShowAllChannels | C::HideMuted => 3,
+        C::ReportServer | C::LeaveServer => 4,
+        C::CopyServerInfo => 5,
+        _ => 1,
+    }
+}
+
+/// The icon of a choice in a server's menus.
+pub fn server_icon(choice: MenuChoice) -> Option<&'static rune::Icon> {
+    use MenuChoice as C;
+    Some(match choice {
+        C::MarkRead => &icons::CHECK_DOUBLE,
+        C::ServerBoost => &icons::GEM,
+        C::Invite => &icons::USER_PLUS,
+        C::ServerSettings => &icons::SETTINGS,
+        C::CreateChannel => &icons::PLUS,
+        C::CreateCategory => &icons::FOLDER_PLUS,
+        C::CreateEvent => &icons::CALENDAR_FILLED,
+        C::AppDirectory => &icons::APPS,
+        C::ServerNotifications | C::UnmuteServer => &icons::BELL,
+        C::MuteServer => &icons::BELL_OFF,
+        C::ServerPrivacy => &icons::SHIELD,
+        C::EditServerProfile => &icons::PENCIL,
+        C::ShowAllChannels => &icons::EYE,
+        C::HideMuted => &icons::EYE_OFF,
+        C::ReportServer => &icons::FLAG,
+        C::LeaveServer => &icons::LOG_OUT,
+        C::CopyServerInfo => &icons::CIRCLE_INFO_FILLED,
+        C::CopyLink => &icons::COPY,
+        C::CopyId => &icons::ID,
+        _ => return None,
+    })
 }
 
 /// A destructive choice, in the danger colours.

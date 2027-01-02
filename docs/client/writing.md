@@ -75,10 +75,21 @@ beside below its head go to the thread instead, and over the New Thread
 form to its first message. A drag
 shows Discord's card, "Upload to #general", and a drop that can't go whole
 says why until Got It. They wait over the text as
-tiles: a picture's preview (made off the window's thread at 240 px and
-let go with its file) or a file's icon, either under the SPOILER cover
-once marked, the name and size, the spoiler button where the room has
-spoilers, and the X.
+cards across the composer's width (`uploads/tray.rs`), as many columns of at
+least 340 points as it has room for; one file alone takes at most 1500, so its
+text stays readable. Each has the picture at its own shape
+(decoded off the window's thread to fit 240 px and let go with its file) or a
+file's icon, either under the Spoiler cover once marked, the name, the type,
+the size across and the size on disk, and its controls: Preview, which opens
+the picture large over the window until a press or Escape (`uploads/shown.rs`),
+Spoiler, Rename and Remove. A card with the row to itself names its controls;
+a narrower one has icons with tooltips, under a finger on a line of their own
+with the alt text. Rename turns the name into a field
+until Enter or Escape; a name left empty is the file's own again. Where the
+network keeps them (Discord), there is the spoiler button and a field for the
+alt text, up to 1024 characters. What is typed goes to the core as it's typed
+(`Action::EditStaged`), so it stays with its conversation's files. Past two
+rows the cards scroll, so the messages above keep their room.
 
 A message of one's own is edited in its row, tinted with
 Discord's edit tint: the text becomes a field of its own there, with the

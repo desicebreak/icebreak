@@ -58,7 +58,8 @@ pub(crate) fn urls(
     .flatten()
 }
 
-fn animated(address: &str) -> Option<String> {
+/// The moving version of a collectible's still.
+pub fn animated(address: &str) -> Option<String> {
     let base = address.strip_suffix("/static")?;
     base.contains("/collectibles-shop/")
         .then(|| format!("{base}/animated"))

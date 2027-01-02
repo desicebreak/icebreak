@@ -195,8 +195,12 @@ fn emoji_change_at_once_and_create_only_changes_its_own() {
         Some(EmojiAction::Rename { id, name }) if id == "6" && name == "myemoji"
     ));
     assert_eq!(emojis(&app).emojis[1].name, "myemoji");
+    app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Delete(
+        "7".into(),
+    ))));
+    assert_eq!(emojis(&app).confirm.as_deref(), Some("7"), "it asks first");
     assert!(matches!(
-        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Delete("7".into()))))),
+        emoji_asked(app.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::ConfirmDelete)))),
         Some(EmojiAction::Delete(id)) if id == "7"
     ));
     assert_eq!(emojis(&app).emojis.len(), 2);
@@ -261,34 +265,76 @@ fn emoji_changed_elsewhere_are_fetched_again() {
 }
 
 #[test]
-fn sticker_cards_fill_by_boost_level() {
+fn sticker_slots_follow_the_boost_level() {
     let page = |count, tier, features: &[&str]| {
         let list = (0..count)
             .map(|n: usize| sticker(&n.to_string(), "1"))
             .collect();
         StickersPage::new(list, settings(tier, features))
     };
-    let shape = |page: &StickersPage| {
-        page.cards()
-            .iter()
-            .map(|card| (card.stickers.len(), card.slots, card.unlocked, card.next))
-            .collect::<Vec<_>>()
-    };
-    let free = page(3, 0, &[]);
-    assert_eq!(
-        shape(&free),
-        [
-            (3, 5, true, true),
-            (0, 10, false, false),
-            (0, 15, false, false),
-            (0, 30, false, false)
-        ]
+    assert_eq!((page(3, 0, &[]).slots(), page(3, 0, &[]).free()), (5, 2));
+    assert!(page(5, 0, &[]).full() && !page(5, 1, &[]).full());
+    assert_eq!(page(0, 2, &[]).slots(), 30);
+    assert_eq!(page(0, 0, &["MORE_STICKERS"]).slots(), 120);
+}
+
+#[test]
+fn dropped_emoji_go_up_one_after_another_named_after_their_files() {
+    let mut app = discord_server_granting(permission::CREATE_GUILD_EXPRESSIONS);
+    open(
+        &mut app,
+        SettingsSection::Emoji,
+        ServerSettingsPage::Emoji {
+            emojis: vec![],
+            settings: settings(0, &[]),
+        },
     );
-    assert!(!free.full());
-    let one = page(7, 1, &[]);
-    assert_eq!(shape(&one)[..2], [(5, 5, true, false), (2, 10, true, true)]);
-    assert!(page(5, 0, &[]).full());
-    let more = page(0, 0, &["MORE_STICKERS"]);
-    assert_eq!((more.level(), more.slots()), (3, 120));
-    assert_eq!(shape(&more)[3], (0, 90, true, false));
+    let drop = |paths: &[&str]| {
+        Action::Settings(SettingsAction::Emoji(EmojiInput::Drop(
+            paths.iter().map(Into::into).collect(),
+        )))
+    };
+    let reads = |effects: &[Effect], file: &str| {
+        effects.iter().any(|effect| {
+            matches!(effect, Effect::Backend(Command::Server(ServerCommand::ServerPicture {
+            kind: ServerPicture::Emoji, path,
+        })) if path.ends_with(file))
+        })
+    };
+    let read = |app: &mut Application, file: &str, result| {
+        app.apply(Event::Server(ServerEvent::ServerPicture {
+            kind: ServerPicture::Emoji,
+            path: file.into(),
+            result,
+        }))
+    };
+    let effects = app.dispatch(drop(&["/a/party.png", "/a/big.png", "/a/wave.png"]));
+    assert!(reads(&effects, "party.png"));
+    let effects = read(&mut app, "/a/party.png", Ok(picked("image/png")));
+    assert!(matches!(
+        emoji_asked(effects),
+        Some(EmojiAction::Upload { name, .. }) if name == "party"
+    ));
+    // The next waits for Discord's answer; one that can't be read is named
+    // and the rest still go.
+    let effects = app.apply(Event::Server(ServerEvent::EmojisChanged {
+        server: SERVER.into(),
+        upload: true,
+        result: Ok(()),
+        emojis: Some(vec![emoji("1", false, "1")]),
+    }));
+    assert!(reads(&effects, "big.png"));
+    let effects = read(&mut app, "/a/big.png", Err("Too big".into()));
+    assert!(reads(&effects, "wave.png"));
+    assert_eq!(emojis(&app).refused, ["big.png: Too big"]);
+    assert!(emojis(&app).upload.is_none(), "no dialog opens");
+    read(&mut app, "/a/wave.png", Ok(picked("image/png")));
+    emojis_now(&mut app, true, vec![emoji("1", false, "1")]);
+    assert!(emojis(&app).dropped.is_empty());
+
+    // One alone opens the dialog, as choosing it does.
+    let effects = app.dispatch(drop(&["/a/one.png"]));
+    assert!(reads(&effects, "one.png"));
+    read(&mut app, "/a/one.png", Ok(picked("image/png")));
+    assert_eq!(emojis(&app).upload.as_ref().unwrap().name, "one");
 }

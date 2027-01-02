@@ -13,7 +13,7 @@ use super::{
     picker::discord_room,
     press,
 };
-use crate::window::Window;
+use crate::{desktop::WindowDesktop, window::Window};
 
 fn frames(rt: &mut Runtime<Window>, count: usize) {
     for _ in 0..count {
@@ -153,6 +153,7 @@ fn favourite_gifs_are_asked_for_before_they_scroll_into_view() {
 #[test]
 fn only_the_gifs_on_screen_are_drawn_moving() {
     let mut rt = discord_room();
+    rt.update(|w, tx| w.on_focus(true, tx));
     press(&mut rt, "composer/emoji-toggle");
     press(&mut rt, "picker/tab/gifs");
     let src = |id: usize| format!("https://example.invalid/{id}.webp");

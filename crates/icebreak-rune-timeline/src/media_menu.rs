@@ -57,7 +57,7 @@ pub fn attach_where_shared(
 }
 
 #[derive(Clone, Copy)]
-enum Act {
+pub(crate) enum Act {
     Favorite,
     CopyImage,
     Save,
@@ -108,7 +108,8 @@ fn rows(w: &Window, menu: &Menu, file: &Attachment) -> Vec<(Act, &'static str, &
     rows
 }
 
-fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
+/// Does `act` to the file `menu` is about, as its row does.
+pub(crate) fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
     w.areas.messages.media = None;
     let Some(file) = file(w, menu) else {
         return;

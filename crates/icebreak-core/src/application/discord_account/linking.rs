@@ -198,6 +198,8 @@ impl DiscordLinking for Application {
         self.state.person_dialog = None;
         self.state.server_privacy = None;
         self.state.folder_dialog = None;
+        self.state.new_event = None;
+        self.state.channel_scores.clear();
         self.state.server_settings = None;
         self.state.channel_settings = None;
         self.state.browse = None;

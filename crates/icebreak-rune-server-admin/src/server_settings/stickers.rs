@@ -1,183 +1,170 @@
-//! Server Settings > Stickers: Discord's four boost cards, each holding its
-//! stickers with Edit and Delete where this account may change one, an
-//! Upload Sticker tile where the next sticker goes, and the sticker form.
+//! Server Settings > Stickers: what may be uploaded, the slots used and
+//! left, and the stickers as tiles over the page's width, each with Edit and
+//! Delete where this account may change it; and the dialogs over them.
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, ExpressionRules, LEVEL_BOOSTS, ServerSettings, SettingsAction, StickerInput,
-    StickersPage,
+    Action, ExpressionRules, ServerSettings, SettingsAction, StickerInput, StickersPage,
 };
 use icebreak_protocol::chat::{ServerPicture, ServerSticker};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
-use super::over;
+use super::{
+    expressions::{tool, uploader},
+    grid, over,
+};
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
     look::{Look, type_},
+    pictures::image,
     widgets::{Kind, button, small_button},
     window::Window,
 };
 
+/// The narrowest a sticker's tile is, and its picture.
+const TILE: f32 = 190.0;
+const PICTURE: f32 = 112.0;
+
+fn send(w: &mut Window, input: StickerInput) {
+    w.dispatch(Action::Settings(SettingsAction::Stickers(input)));
+}
+
 pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
     let look = &w.look;
     let rules = w.client.app.expression_rules(&core.server);
-    let may_upload = (rules.manage || rules.create) && !page.full();
-
-    let mut body = col()
+    let tiles = page
+        .stickers
+        .iter()
+        .map(|sticker| tile(w, sticker, &rules))
+        .collect();
+    col()
         .w_full()
         .gap(20.0)
-        .child(form::note(
-            look,
-            tr(
-                "Stickers can be static (JPG, PNG) or animated (APNG, GIF). Stickers must be exactly 320 x 320 pixels and no larger than 512 KB. We will automatically resize static JPG, PNG and animated GIF stickers for you.",
-            ),
-        ));
-
-    for card in page.cards() {
-        let title = match card.level {
-            0 => tr("Free Slots").to_owned(),
-            level => fill(tr("Level {}"), &[&level]),
-        };
-        let status = if card.unlocked {
-            let free = card.slots.saturating_sub(card.stickers.len());
-            fill(
-                if card.slots == 1 {
-                    tr("{0} of {1} slot available")
+        .child(grid::upload(
+            w,
+            grid::Upload {
+                icon: &icons::STICKER,
+                title: if page.stickers.is_empty() {
+                    tr("No stickers yet")
                 } else {
-                    tr("{0} of {1} slots available")
+                    tr("Add a sticker")
                 },
-                &[&free, &card.slots],
-            )
-        } else {
-            fill(tr("{} Boosts"), &[&LEVEL_BOOSTS[card.level]])
-        };
-        let head = row()
-            .w_full()
-            .gap(8.0)
-            .items_center()
-            .children((!card.unlocked).then(|| icons::draw(&icons::LOCK, 16.0, look.secondary)))
-            .child(text(title).font(type_::NAME).color(look.text).grow(1.0))
-            .child(text(status).font(type_::SMALL).color(look.secondary));
-        let mut group = col()
-            .w_full()
-            .padding(12.0)
-            .gap(8.0)
-            .radius(8.0)
-            .fill(look.raised)
-            .child(head);
-        for sticker in card.stickers {
-            group = group.child(sticker_row(w, look, sticker, &rules));
-        }
-        if card.next && may_upload {
-            group = group.child(row().child(small_button(
-                look,
-                "server-settings/stickers/upload",
-                tr("Upload Sticker"),
-                Kind::Primary,
-                |w| {
-                    w.dispatch(Action::Settings(SettingsAction::Stickers(
-                        StickerInput::Upload,
-                    )));
-                },
-            )));
-        }
-        body = body.child(group);
-    }
-    body
+                rules: tr(
+                    "Drop a picture here, or choose one: PNG, JPG, GIF or APNG under 512 KB. It's made to fit 320 x 320 pixels; an APNG must be that size already.",
+                ),
+                key: "server-settings/stickers/upload",
+                label: tr("Upload Sticker"),
+                refused: page.full().then(|| tr("Every slot is used.").to_owned()),
+                press: |w| send(w, StickerInput::Upload),
+            },
+        ))
+        .child(grid::slots(
+            look,
+            tr("Stickers"),
+            page.stickers.len(),
+            page.slots(),
+        ))
+        .child(grid::tiles(w, TILE, tiles))
 }
 
-fn sticker_row(
-    w: &Window,
-    look: &Look,
-    sticker: &ServerSticker,
-    rules: &ExpressionRules<'_>,
-) -> El {
-    let editable = rules.may_change(sticker.user_id.as_deref());
-    let preview = sticker
+fn tile(w: &Window, sticker: &ServerSticker, rules: &ExpressionRules<'_>) -> El {
+    let look = &w.look;
+    let key = |part: &str| format!("server-settings/sticker/{}{part}", sticker.id);
+    let picture = sticker
         .picture
         .as_deref()
-        .and_then(|url| w.icon(Some(url), 40.0, 6.0))
+        .and_then(|url| w.client.state().pictures.get(url))
+        .and_then(|picture| image(picture))
         .unwrap_or_else(|| {
             row()
-                .size(40.0, 40.0)
-                .radius(6.0)
-                .fill(look.field)
                 .center()
-                .child(rune::icon(&icons::STAR_FILLED, 16.0).color(look.muted))
-        });
-    let uploader = sticker
-        .user
-        .as_ref()
-        .map(|user| user.name.as_str())
-        .unwrap_or_default();
-    let mut r = row()
-        .key(format!("server-settings/sticker/{}", sticker.id))
+                .radius(8.0)
+                .fill(look.field)
+                .child(icons::draw(&icons::STICKER, 28.0, look.secondary))
+        })
+        .size(PICTURE, PICTURE);
+    let about = if sticker.form.description.is_empty() {
+        sticker.form.tags.clone()
+    } else {
+        format!("{} · {}", sticker.form.tags, sticker.form.description)
+    };
+    let mut foot = row()
         .w_full()
-        .padding(8.0)
-        .gap(10.0)
+        .h(30.0)
+        .gap(4.0)
         .items_center()
-        .radius(6.0)
-        .fill(look.chat)
-        .child(preview)
+        .children(sticker.user.as_ref().map(|user| uploader(w, user)))
+        .child(el().grow(1.0));
+    if !sticker.available {
+        foot = foot.child(
+            text(tr("Unavailable").to_owned())
+                .font(type_::SMALL)
+                .color(look.secondary),
+        );
+    }
+    if rules.may_change(sticker.user_id.as_deref()) {
+        let (edit, delete) = (sticker.id.clone(), sticker.id.clone());
+        foot = foot
+            .child(tool(
+                look,
+                key("/edit"),
+                &icons::PENCIL,
+                tr("Edit"),
+                move |w| send(w, StickerInput::Edit(edit.clone())),
+            ))
+            .child(tool(
+                look,
+                key("/delete"),
+                &icons::TRASH,
+                tr("Delete"),
+                move |w| send(w, StickerInput::Delete(delete.clone())),
+            ));
+    }
+    grid::tile(look, key(""))
+        .child(row().w_full().justify_center().child(picture))
         .child(
             col()
-                .grow(1.0)
-                .min_w(0.0)
+                .w_full()
                 .gap(2.0)
                 .child(
                     text(sticker.form.name.clone())
                         .font(type_::NAME)
                         .color(look.text)
+                        .w_full()
                         .truncate(),
                 )
                 .child(
-                    text(if sticker.form.description.is_empty() {
-                        sticker.form.tags.clone()
-                    } else {
-                        format!("{} · {}", sticker.form.tags, sticker.form.description)
-                    })
-                    .font(type_::SMALL)
-                    .color(look.muted)
-                    .truncate(),
+                    text(about)
+                        .font(type_::SMALL)
+                        .color(look.secondary)
+                        .w_full()
+                        .truncate(),
                 ),
         )
-        .child(
-            text(uploader.to_owned())
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        );
-    if editable {
-        let edit_id = sticker.id.clone();
-        let del_id = sticker.id.clone();
-        r = r
-            .child(small_button(
-                look,
-                format!("server-settings/sticker/{}/edit", sticker.id),
-                tr("Edit"),
-                Kind::Plain,
-                move |w| {
-                    w.dispatch(Action::Settings(SettingsAction::Stickers(
-                        StickerInput::Edit(edit_id.clone()),
-                    )));
-                },
-            ))
-            .child(small_button(
-                look,
-                format!("server-settings/sticker/{}/delete", sticker.id),
-                tr("Delete"),
-                Kind::Danger,
-                move |w| {
-                    w.dispatch(Action::Settings(SettingsAction::Stickers(
-                        StickerInput::Delete(del_id.clone()),
-                    )));
-                },
-            ));
-    }
-    r
+        .child(foot)
+}
+
+pub fn confirm_delete_dialog(w: &Window, page: &StickersPage) -> El {
+    let name = page
+        .confirm
+        .as_ref()
+        .and_then(|id| page.stickers.iter().find(|sticker| &sticker.id == id))
+        .map(|sticker| sticker.form.name.as_str())
+        .unwrap_or_default();
+    grid::question(
+        w,
+        "sticker-delete",
+        tr("Delete Sticker"),
+        &fill(
+            tr("Are you sure you want to delete the sticker \"{0}\"?"),
+            &[&name],
+        ),
+        |w| send(w, StickerInput::Cancel),
+        |w| send(w, StickerInput::ConfirmDelete),
+    )
 }
 
 /// A headed field of the sticker form.

@@ -217,6 +217,8 @@ pub struct Discord {
     pub(super) profiles: Arc<Mutex<Vec<Kept>>>,
     /// Servers' profiles fetched lately for server tags' cards, oldest first.
     pub(super) tag_servers: Arc<Mutex<Vec<KeptServer>>>,
+    /// Searches for a game to list on a server's profile.
+    pub(super) game_search: Arc<Mutex<super::game_search::GameSearch>>,
     /// Where the Activity panel's feed last left off.
     pub(super) feed_place: Arc<Mutex<FeedPlace>>,
     /// This account's notes it has read, by user: none is an empty text. The

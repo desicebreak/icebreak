@@ -62,6 +62,9 @@ pub(super) fn refusal(status: StatusCode, body: &Value) -> anyhow::Error {
             anyhow!("They don't take friend requests from people they don't know.")
         }
         (_, Some(ALREADY_FRIENDS)) => anyhow!("You're already friends."),
+        (StatusCode::NOT_FOUND, Some(UNKNOWN_MESSAGE)) => {
+            anyhow!("Discord can't find that message. It may have been deleted.")
+        }
         (_, Some(UNKNOWN_APPLICATION)) => anyhow!("Discord doesn't know that application."),
         (_, Some(UNKNOWN_INVITE | INVALID_INVITE)) => {
             anyhow!("This invite is invalid or has expired.")
@@ -180,6 +183,8 @@ pub(super) const UNKNOWN_USERNAME: u64 = 80004;
 pub(super) const ALREADY_FRIENDS: u64 = 80007;
 
 pub(super) const UNKNOWN_APPLICATION: u64 = 10002;
+/// The message a request names isn't there, or Discord hasn't found it yet.
+pub(crate) const UNKNOWN_MESSAGE: u64 = 10008;
 
 pub(super) const UNKNOWN_INVITE: u64 = 10006;
 
@@ -278,11 +283,15 @@ pub(crate) fn attachments(uploads: &[Upload]) -> Value {
         .iter()
         .enumerate()
         .map(|(index, upload)| {
-            json!({
+            let mut file = json!({
                 "id": index.to_string(),
                 "filename": upload.filename,
                 "uploaded_filename": upload.uploaded_filename,
-            })
+            });
+            if let Some(words) = &upload.description {
+                file["description"] = words.as_str().into();
+            }
+            file
         })
         .collect()
 }
@@ -374,7 +383,8 @@ pub(super) fn encode(segment: &str) -> String {
 }
 
 /// Refuses a file from anywhere but Discord's CDN and media proxy, the GIF
-/// providers and games' pictures, or the test server.
+/// providers and games' pictures, a server's widget image, or the test
+/// server.
 pub(super) fn allowed(url: &str) -> Result<()> {
     let test_file = client::test_server()
         .and_then(|server| url.strip_prefix(server))
@@ -383,6 +393,7 @@ pub(super) fn allowed(url: &str) -> Result<()> {
         && !test_file
         && !icebreak_discord_proto::gifs::provider_media(url)
         && !icebreak_discord_proto::activity::outside_picture(url)
+        && !icebreak_discord_proto::server_settings::is_widget_image(url)
     {
         bail!("not a Discord file");
     }

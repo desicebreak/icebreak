@@ -11,6 +11,10 @@ use rune::TextEdit;
 pub struct Ui {
     /// The desktop row under the pointer and its three quick reactions.
     pub hovered: Option<(String, Arc<[crate::ui::message_quick::Quick]>)>,
+    /// Shift is held: see [`crate::message_shift`].
+    pub shift: bool,
+    /// Something was typed since the pointer last moved over a message.
+    pub typed: bool,
     /// Cached quick reactions for the currently selected room.
     pub quick_cache: Option<(String, Arc<[crate::ui::message_quick::Quick]>)>,
     /// The message menu, while it's open.

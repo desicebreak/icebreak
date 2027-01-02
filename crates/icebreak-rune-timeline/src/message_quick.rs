@@ -115,10 +115,12 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
                     .color(look.text)
             });
         let (item, key) = (item.to_owned(), entry.key.clone());
+        let name = icebreak_model::emoji::shortcode(&key);
         let mut button = row()
             .key(format!("message-menu/quick/{}", place + 1))
             .role("button")
-            .label(entry.key.as_str())
+            .label(&name)
+            .help(name)
             .focusable(true)
             .size(SIDE, SIDE)
             .center()

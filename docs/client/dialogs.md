@@ -95,6 +95,10 @@ Escape closes it.
   picture or saves and why it couldn't, and closes it once saved.
   Closing it (Cancel, Escape or a click outside) with changes unsaved asks
   first, over it, as Discord's does: Discard, or Keep Editing.
+- Create Event, from a server's dropdown or under its Events: where (a voice
+  channel, or somewhere else), a name, start and end, each a day and a time
+  typed, and a description, with the time it makes in words under the fields
+  (see [servers](../discord/servers.md#the-server-header-events-and-private-channels)).
 - Privacy settings, from a server's menu or header: the server's name and
   Discord's four switches (Direct Messages, Message requests, Share my
   activity, Activity joining), each saved as it flips; Message requests is

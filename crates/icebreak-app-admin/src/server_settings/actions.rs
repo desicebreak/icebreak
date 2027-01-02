@@ -38,6 +38,8 @@ pub trait ServerSettingsActions {
     fn ban_input(&mut self, input: BanInput) -> Vec<Effect>;
     fn bans_loaded(&mut self, server: String, searched: bool, result: Result<Vec<Ban>, String>);
     fn unbanned(&mut self, server: String, user: String, result: Result<(), String>);
+    /// What the audit log says of a ban Bans asked about.
+    fn ban_traced(&mut self, server: String, user: String, found: Option<BanRecord>);
     /// A ban made or lifted, for an open Bans.
     fn server_ban(&mut self, server: String, ban: Ban, banned: bool);
 }
@@ -167,6 +169,10 @@ impl ServerSettingsActions for Application {
                 page.toggle(row);
                 None
             }
+            AuditInput::Choose(row) => {
+                page.choose(row);
+                None
+            }
         };
         query
             .map(|query| {
@@ -218,6 +224,12 @@ impl ServerSettingsActions for Application {
     fn toggle_server_setting(&mut self, toggle: SettingsToggle) {
         match (self.editable_page(), toggle) {
             (Some(Page::Engagement(page)), SettingsToggle::SystemMessage(bit)) => page.toggle(bit),
+            (Some(Page::Engagement(page)), SettingsToggle::ActivityFeed) => page.toggle_feed(),
+            (Some(Page::Engagement(page)), SettingsToggle::Widget) => {
+                if let Some(widget) = &mut page.widget {
+                    widget.enabled = !widget.enabled;
+                }
+            }
             (Some(Page::BoostPerks(page)), SettingsToggle::ProgressBar) => {
                 page.progress_bar = !page.progress_bar;
             }
@@ -238,6 +250,12 @@ impl ServerSettingsActions for Application {
                 page.default_notifications = level;
             }
             SettingsChoice::AfkChannel(channel) => page.afk_channel = channel,
+            SettingsChoice::WidgetStyle(style) => page.show_style(style),
+            SettingsChoice::WidgetChannel(channel) => {
+                if let Some(widget) = &mut page.widget {
+                    widget.channel = channel;
+                }
+            }
             // Discord greys the timeout out without a channel.
             SettingsChoice::AfkTimeout(seconds)
                 if AFK_TIMEOUTS.contains(&seconds) && page.afk_channel.is_some() =>
@@ -255,6 +273,7 @@ impl ServerSettingsActions for Application {
         };
         let server = settings.server.clone();
         let may_unban = self.may(&server, Permission::Ban);
+        let may_trace = self.may(&server, Permission::ViewAuditLog);
         let Some(Page::Bans(page)) = self
             .state
             .server_settings
@@ -269,12 +288,16 @@ impl ServerSettingsActions for Application {
                 None
             }
             BanInput::Search => page.search().map(BansAction::Search),
-            BanInput::Page(to) => page.go(to).map(BansAction::More),
+            BanInput::Seen(seen) => page.look(seen).map(BansAction::More),
+            BanInput::More => page.fetch_more().map(BansAction::More),
+            BanInput::Choose(user) => {
+                page.chosen = Some(user);
+                None
+            }
+            BanInput::Trace(user) if may_trace => page.trace(user).map(BansAction::Trace),
+            BanInput::Trace(_) => None,
             BanInput::Open(user) => {
-                if page.bans.iter().any(|ban| ban.user.id == user) {
-                    page.close();
-                    page.open = Some(user);
-                }
+                page.open(user);
                 None
             }
             BanInput::Close => {
@@ -307,7 +330,7 @@ impl ServerSettingsActions for Application {
             Err(error) => error,
         };
         if let Some(page) = self.bans_page(&server) {
-            page.fetching = false;
+            page.refused(searched);
             if let Some(settings) = self.state.server_settings.as_mut() {
                 settings.error = Some(error);
             }
@@ -330,6 +353,12 @@ impl ServerSettingsActions for Application {
                 page.open_error = Some(error);
             }
             Err(_) => {}
+        }
+    }
+
+    fn ban_traced(&mut self, server: String, user: String, found: Option<BanRecord>) {
+        if let Some(page) = self.bans_page(&server) {
+            page.traced(&user, found);
         }
     }
 

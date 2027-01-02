@@ -80,6 +80,7 @@ impl Ask {
                     ServerPicture::RoleIcon => tr("Choose Role Icon"),
                     ServerPicture::Emoji => tr("Upload Emoji"),
                     ServerPicture::Sticker => tr("Upload Sticker"),
+                    ServerPicture::Webhook => tr("Choose Webhook Picture"),
                 };
                 // Discord's stickers are PNG, APNG, JPEG or GIF.
                 let kinds: &[&str] = if kind == ServerPicture::Sticker {

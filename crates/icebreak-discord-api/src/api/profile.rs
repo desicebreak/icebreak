@@ -77,6 +77,20 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
+    /// What the apps someone linked keep of them, which a game's widget
+    /// shows: `{identities: [{application_id, profile: {data}}]}`.
+    pub async fn application_identities(&self, user: &str) -> Result<Value> {
+        let path = format!("/users/{user}/application-identities?with_profiles=true");
+        self.json(self.request(Method::GET, &path)).await
+    }
+
+    /// The layouts an app published for its widget: `[{status, surfaces,
+    /// resolved_assets}]`.
+    pub async fn widget_configs(&self, application: &str) -> Result<Value> {
+        let path = format!("/applications/{application}/widget-configs");
+        self.json(self.request(Method::GET, &path)).await
+    }
+
     /// A wishlist, its owner's or anyone's, as the client fetches it for a
     /// profile: `{id, user_id, wishlist_items: [{sku_id, sku_name, sku, ...}]}`.
     pub async fn wishlist(&self, id: &str) -> Result<Value> {
@@ -223,6 +237,7 @@ impl Api {
         Ok(Upload {
             filename: filename.to_owned(),
             uploaded_filename: uploaded_filename.to_owned(),
+            description: None,
         })
     }
 

@@ -33,17 +33,6 @@ fn roles_read_highest_first_with_what_manages_them() {
 }
 
 #[test]
-fn a_profile_reads_as_server_profile_shows_it() {
-    let profile = parse_profile(
-        "1",
-        &json!({"id": "1", "name": "Crew", "icon_hash": "abc", "description": null}),
-    );
-    assert_eq!(profile.name, "Crew");
-    assert_eq!(profile.description, "");
-    assert!(profile.icon.unwrap().ends_with("/icons/1/abc.png?size=128"));
-}
-
-#[test]
 fn a_guild_reads_from_its_top_or_its_properties() {
     let settings = parse_guild(&json!({"id": "1", "properties": {
         "system_channel_id": "11", "system_channel_flags": 5,
@@ -69,8 +58,11 @@ fn a_guild_reads_from_its_top_or_its_properties() {
             .ends_with("/banners/1/b.png?size=600")
     );
     assert!(settings.progress_bar && settings.has("BANNER"));
+    assert_eq!(settings.widget, None, "a GUILD_UPDATE may leave it out");
     let update = parse_guild(&json!({"id": "1", "premium_tier": 1, "afk_timeout": 60}));
     assert_eq!((update.premium_tier, update.afk_timeout), (1, 60));
+    let guild = parse_guild(&json!({"id": "1", "widget_enabled": true, "widget_channel_id": "11"}));
+    assert_eq!(guild.widget, Some((true, Some("11".into()))));
 }
 
 #[test]

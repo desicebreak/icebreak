@@ -3,8 +3,12 @@
 use super::*;
 
 mod changes;
+mod manages_a_server;
 mod manages_channels_and;
 mod moderates_as_discords;
+mod people_and_integrations;
+mod profile_and_widget;
+mod tags;
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]

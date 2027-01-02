@@ -1,6 +1,8 @@
 //! Emoji and Stickers, as Discord's server settings have them: the
 //! (the behaviour is in the admin area; this file holds the types)
 
+use std::{collections::VecDeque, path::PathBuf};
+
 use icebreak_protocol::chat::{
     GuildSettings, PickedPicture, ServerEmoji, ServerSticker, StickerForm,
 };
@@ -13,10 +15,9 @@ pub const LEVEL_EMOJI_SLOTS: [usize; 4] = [50, 100, 150, 250];
 pub const EMOJI_NAME_LIMIT: usize = 32;
 
 /// Sticker slots up to each boost level, and level 3's with
-/// `MORE_STICKERS`; the boosts each level takes.
+/// `MORE_STICKERS`.
 pub const STICKER_SLOTS: [usize; 4] = [5, 15, 30, 60];
 pub const MORE_STICKER_SLOTS: usize = 120;
-pub const LEVEL_BOOSTS: [u32; 4] = [0, 2, 7, 14];
 pub const STICKER_NAME_LIMIT: usize = 30;
 pub const STICKER_DESCRIPTION_LIMIT: usize = 100;
 /// Discord's API takes up to 200 characters of related emoji.
@@ -33,7 +34,13 @@ pub enum EmojiInput {
         id: String,
         name: String,
     },
+    /// Asks first.
     Delete(String),
+    /// Delete in that question.
+    ConfirmDelete,
+    /// Files dropped on the page: one opens the dialog, several are
+    /// uploaded one after another, each named after its file.
+    Drop(Vec<PathBuf>),
     /// The new emoji's name, as typed.
     Name(String),
     Finish,
@@ -50,8 +57,14 @@ pub enum StickerInput {
     Tags(String),
     Description(String),
     Save,
+    /// Closes the question, else the form.
     Cancel,
+    /// Asks first.
     Delete(String),
+    /// Delete in that question.
+    ConfirmDelete,
+    /// A file dropped on the page, which opens the form with it.
+    Drop(PathBuf),
 }
 
 /// A new emoji, as its dialog has it.
@@ -78,6 +91,12 @@ pub struct EmojiPage {
     pub emojis: Vec<ServerEmoji>,
     pub settings: GuildSettings,
     pub upload: Option<EmojiUpload>,
+    /// The emoji Delete asks about, by id.
+    pub confirm: Option<String>,
+    /// The dropped files still to go, the one going first, and why some
+    /// didn't.
+    pub dropped: VecDeque<PathBuf>,
+    pub refused: Vec<String>,
     /// Requests sent whose answers haven't come: the list waits for the
     /// last, so one answer doesn't undo another's change.
     pub pending: usize,
@@ -92,6 +111,9 @@ impl EmojiPage {
             emojis,
             settings,
             upload: None,
+            confirm: None,
+            dropped: VecDeque::new(),
+            refused: Vec::new(),
             pending: 0,
             seen: None,
         }
@@ -163,23 +185,13 @@ impl StickerDraft {
 /// Stickers, as Discord sent them.
 #[derive(Clone, Debug)]
 pub struct StickersPage {
-    /// In Discord's order, which fills the levels' slots.
+    /// In Discord's order.
     pub stickers: Vec<ServerSticker>,
     pub settings: GuildSettings,
     pub draft: Option<StickerDraft>,
+    /// The sticker Delete asks about, by id.
+    pub confirm: Option<String>,
     pub pending: usize,
-}
-
-/// A boost level's card on Stickers: the stickers in its slots, how many
-/// it has, and whether the server's level unlocks it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StickerCard<'a> {
-    pub level: usize,
-    pub stickers: &'a [ServerSticker],
-    pub slots: usize,
-    pub unlocked: bool,
-    /// The next sticker goes here.
-    pub next: bool,
 }
 
 impl StickersPage {
@@ -188,6 +200,7 @@ impl StickersPage {
             stickers,
             settings,
             draft: None,
+            confirm: None,
             pending: 0,
         }
     }
@@ -211,32 +224,17 @@ impl StickersPage {
     }
 
     pub fn slots(&self) -> usize {
+        let extra = self.settings.extra_sticker_slots.unwrap_or_default();
         self.up_to(self.level())
+            .max(STICKER_SLOTS[0] + usize::from(extra))
+    }
+
+    pub fn free(&self) -> usize {
+        self.slots().saturating_sub(self.stickers.len())
     }
 
     pub fn full(&self) -> bool {
         self.stickers.len() >= self.slots()
-    }
-
-    /// Discord's four cards, Free Slots and Levels 1 to 3, each holding the
-    /// stickers in its slots by their place in the list.
-    pub fn cards(&self) -> Vec<StickerCard<'_>> {
-        let level = self.level();
-        let count = self.stickers.len();
-        (0..4)
-            .map(|card| {
-                let start = if card == 0 { 0 } else { self.up_to(card - 1) };
-                let end = self.up_to(card);
-                let unlocked = card <= level;
-                StickerCard {
-                    level: card,
-                    stickers: &self.stickers[start.min(count)..end.min(count)],
-                    slots: end - start,
-                    unlocked,
-                    next: unlocked && (start..end).contains(&count),
-                }
-            })
-            .collect()
     }
 
     /// A field of the open form, as typed, cut to its field's length.

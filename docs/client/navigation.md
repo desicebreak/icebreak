@@ -84,16 +84,20 @@ from "Find or start a conversation" by default. Turning off "Search DMs
 with the quick switcher" (`dm_search_switcher`) replaces that button with
 a name filter that clears when you leave the DM list.
 
-The newest conversation is first. At its top, the list shows one that comes
-in there; scrolled down, it holds its place instead
-(`scroll_anchor_off_top`), as the member, friends and activity lists do.
+The newest conversation is first. One that gets a message goes to the top,
+and the rows move for it wherever the list is scrolled to, as Discord's do
+(`no_scroll_anchor`); within six rows of its top, the list goes up to show
+it (`direct::came_first`).
 Opening an unread DM from its tile on the rail scrolls the list to its row.
 
 Friends and Message Requests are 38 px rows, 40 px apart. Under Direct
 Messages, each 44 px conversation row shows presence on the avatar and
 activity below the name when available. Group DMs show the member count
-there. A person's avatar decoration, name style and server tag show as
-they do on the friends list, under the same Appearance switches. An unread
+there. A game, music or a stream shows as a green icon and its name. A
+person's avatar decoration, name font and server tag show as they do on the
+friends list, under the same Appearance switches. Names and activity are one
+muted grey at rest; the pointer on a row, or opening it, brings out the
+name's colours and the person's nameplate. An unread
 conversation has a bold name and a pill at the list's edge; its mention
 count is on the rail only.
 
@@ -117,8 +121,11 @@ creation inside that category.
 Channel icons distinguish rules, announcements, media, stage, voice,
 forums and text, including locks and age restrictions. Unread channels
 have a mark on the left edge. Consecutive threads and forum posts connect
-to their parent with a curved branch. The forum row counts unread posts
-and includes their mentions without changing the server badge.
+to their parent with a curved branch. The forum row counts its posts
+with something new, "2 New" at its end: unread ones this account follows, and
+those made since the forum was last read that it neither follows nor has opened
+(`ChatServer::new_posts`, as Discord's web client counts them). It includes their mentions without changing the server
+badge.
 
 Hovering or selecting a channel reveals its available actions, including
 Create invite and Open chat for a voice channel with readable messages.
@@ -163,21 +170,34 @@ A server's top: with a banner, the picture with a
 shade over its top and the name and chevron in white on it, the banner
 asked for only while the server is open; Invite people beside the name for
 those who may invite; under it, while the server shows its Boost progress
-bar, the Boost Goal pill (its boosts of 33, filled in pink; in a narrow
-sidebar its count drops "Boosts", then its chevron, before "Boost Goal" is
-cut); then, drawn as channel rows, the Events row on a
+bar and Appearance's "Show boost goal" is on, the Boost Goal pill (its boosts of
+33, filled in pink; in a sidebar under 218 px its count drops "Boosts" and its
+chevron); then, drawn as channel rows, the Events row on a
 server with events or one where this account may create them, the Browse
-Channels row on a Community server while Discord is connected, and the
-Server Boosts row for an administrator, with a line under the last. Events' menu lists
-each event with "Happening now" or when it starts and where, or "No
-upcoming events" greyed; an event's row does nothing. Server Boosts, and
+Channels row on a Community server while Discord is connected ("Channels &
+Roles" where the server has onboarding, whose answers that page changes), and the
+Server Boosts row for an administrator, with a line under the last. Events
+unfolds under its row: each event with "Happening now" or when it starts and
+where, which opens its card, or "No upcoming events"; then Create Event for
+those who may. The pill, Server Boosts, and
 Server Boost first in the server's dropdown, open the boosts dialog
 (`crates/icebreak-rune-server-admin/src/boosts.rs`): the level, the boosts on a bar to Level 3, what the
 next level takes and each level's perks. A verified
 server's name has Discord's green badge before it
 (an icon in its own colours), a Community server's the
-Community badge, and another at Boost level 1 to 3 has the level, its
-number in a scallop, before the name.
+Community badge, and another at Boost level 1 to 3 its
+number in a scallop. At a Boost level
+the badge is pink, and its tooltip says the level.
+
+Suggested heads the list of a server's channels with one or two worth a look
+further down (`crates/icebreak-rune-kit/src/suggested.rs`). Which ones is
+Icebreak's own choice, as how Discord's client picks them isn't documented:
+those with the highest channel affinity (`GET /users/@me/affinities/channels`,
+asked for once each time Discord connects) that are unread, not muted, locked,
+a thread or a voice channel, and not among the list's first ten rows. Without
+scores there is no section. One that's open stays until the list next changes
+with another open, so reading it moves nothing. Its X takes a channel out for good,
+kept on this device (`suggested_dismissed` in `layout.toml`).
 
 The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both, the account's
 nameplate behind it unless Appearance turns nameplates off or a plugin hides
@@ -203,8 +223,7 @@ opens it directly when an image is available. The mic and headphones mute and
 deafen in a call, greyed while it joins or leaves; out of
 one they set whether the next call starts unmuted or deafened. The carets
 beside the mic and headphones, or a right click on either, open the input
-and output menus (in a call the call's, with the mic's level and the
-output's volume), and a muted
+and output [device menus](calls.md), and a muted
 or deafened one and its caret are red on a red-tinted ground. Settings
 open on the section they last showed, My
 Account at first. While

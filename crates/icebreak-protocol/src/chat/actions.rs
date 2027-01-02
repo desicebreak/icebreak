@@ -83,19 +83,20 @@ pub struct PickedSound {
 }
 
 /// Which members Members asks Discord for: those named like `text`, in an
-/// order, Discord's `sort`, 0 for its own, after a member's join time in
-/// Unix milliseconds and user id, `limit` at most, 0 for Discord's chunk of
-/// 250.
+/// order, Discord's `sort`, 0 for its own, that the column filters let
+/// through, after a member's join time in Unix milliseconds and user id,
+/// `limit` at most, 0 for Discord's chunk of 250.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MembersQuery {
     pub text: String,
     pub sort: u8,
+    pub filter: Box<super::MembersFilter>,
     pub after: Option<(u64, String)>,
     pub limit: usize,
 }
 
-/// How many members Discord sends at a time, at least, as Discord's client
-/// asks: five pages, or 250; a chunk this full may have more after it.
+/// How many members Discord sends at a time, as its client asks: a chunk
+/// this full may have more after it.
 pub const MEMBERS_CHUNK: usize = 250;
 
 impl MembersQuery {
@@ -133,6 +134,9 @@ pub enum BansAction {
     Search(String),
     /// Lift a user's ban; [`ServerEvent::Unbanned`] follows.
     Unban(String),
+    /// The newest entry of the audit log for a user's ban;
+    /// [`ServerEvent::BanTraced`] follows.
+    Trace(String),
 }
 
 /// What Roles does at once: each but [`RoleAction::Members`] and

@@ -19,7 +19,7 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
         Layer::Menu => {
             if w.areas.calls.popup.is_some() {
                 // Escape closes a setting's choices before the menu.
-                if !call::popups::share::close_side(w) {
+                if !call::popups::share::close_side(w) && w.areas.calls.listing.take().is_none() {
                     call::popups::close(w);
                 }
                 return true;
@@ -69,6 +69,10 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     {
         call::popups::close(w);
         changed = true;
+    }
+    if !w.client.state().voice.active() {
+        // The input menu stays as a call ends, without listening on.
+        w.areas.calls.meter = None;
     }
     changed |= call::dm::sync(w, tx);
     call::stage::keep_focus(w);

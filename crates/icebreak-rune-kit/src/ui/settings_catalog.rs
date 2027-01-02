@@ -44,8 +44,8 @@ catalog! {
         later("Voice activity sends when you speak. Push to talk sends while you hold a key."),
         "", "ptt";
     InputSensitivity in Input: later("Input sensitivity"),
-        later("Icebreak sends your voice when it's louder than the handle."),
-        later("Other sounds are sent when they're 18 dB louder still. The bar is your microphone after noise suppression and at its volume, as Icebreak hears it to decide."),
+        later("Drag the handle, or type a level. Icebreak sends your voice when it's louder than that."),
+        later("Other sounds are sent when they're 18 dB louder still. The bar is green while you're loud enough, and is your microphone after noise suppression and at its volume, as Icebreak hears it to decide."),
         "voice activity gate threshold level";
     PushToTalkKeybind in Input: later("Push to talk keybind"), later("The keys you hold while you talk."), "", "ptt shortcut";
     PushToTalkDelay in Input: later("Push to talk release delay"),
@@ -209,6 +209,10 @@ catalog! {
     // Appearance.
     Theme in Theme: later("Theme"), "", "", "colours dark light";
     Font in Font: later("Your own font"), "", "", "typeface custom";
+    ProtectContrast in Theme: later("Protect contrast"),
+        later("Fixes a theme's text where it's hard to read on its ground or its buttons."),
+        later("Only text that's too faint changes: on a button it turns white or black, elsewhere it's brought out as little as it takes. The theme's other colours stay."),
+        "readable accessibility wcag apca text theme";
     FontSmoothing in Font: later("Font smoothing"),
         later("How letter edges are smoothed. Changes take effect after restarting Icebreak."),
         later("Grayscale smooths letter edges with shades of gray. Subpixel uses the display's color channels for sharper edges. None turns smoothing off."),

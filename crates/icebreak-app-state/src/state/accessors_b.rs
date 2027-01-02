@@ -343,15 +343,24 @@ impl AppState {
             .flat_map(|message| &message.mentions)
             .find(|mention| mention.target == target)
             .map(|mention| mention.text.trim_start_matches('@').to_owned());
+        // Someone a server's settings list, with the roles that say who
+        // outranks them.
+        let listed = self
+            .server_settings
+            .as_ref()
+            .and_then(|settings| settings.listed(user));
         // Matrix links name no one; their id does.
-        let name = mentioned.or_else(|| user.starts_with('@').then(|| user.to_owned()))?;
+        let name = listed
+            .map(|listed| listed.person.name.clone())
+            .or(mentioned)
+            .or_else(|| user.starts_with('@').then(|| user.to_owned()))?;
         Some(ChatMember {
             bot: false,
             id: user.to_owned(),
             name,
             username: None,
             role: Role::Member,
-            avatar: None,
+            avatar: listed.map(|listed| listed.person.avatar.clone()),
             decoration: None,
             nameplate: None,
             style: None,
@@ -360,7 +369,7 @@ impl AppState {
             color: None,
             activity: None,
             activities: Default::default(),
-            roles: Default::default(),
+            roles: listed.map_or_else(Default::default, |listed| listed.roles.as_slice().into()),
             timed_out_until: None,
             tag: None,
             group_icon: None,

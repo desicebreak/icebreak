@@ -21,8 +21,6 @@ pub struct Ui {
     pub username: Option<UsernameDraft>,
     pub username_text: TextEdit,
     pub password_text: TextEdit,
-    /// The account footer's input (true) or output device menu.
-    pub device_menu: Option<bool>,
     /// Settings' Connected Apps.
     pub apps: AppsUi,
     /// The profile editor: its fields, its card and the name style window.

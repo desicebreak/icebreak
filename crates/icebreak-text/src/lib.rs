@@ -11,6 +11,7 @@ pub mod link_host;
 pub mod links;
 pub mod matrix_markdown;
 pub mod mention;
+pub mod moment;
 pub mod new_tags;
 pub mod paste_link;
 pub mod rich;

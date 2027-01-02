@@ -133,8 +133,9 @@ fn a_discord_servers_menu_and_header_offer_its_notifications() {
             ServerPrivacy,
             EditServerProfile,
             HideMuted,
+            ReportServer,
             LeaveServer,
-            CopyId
+            CopyServerInfo
         ],
         "the header's dropdown lists the menu's choices in its own order"
     );
@@ -186,8 +187,8 @@ fn a_discord_servers_menu_and_header_offer_its_notifications() {
     assert_eq!(app.menu_choices("discord:10"), [MarkRead, CopyLink, CopyId]);
     assert_eq!(
         app.header_choices("discord:10"),
-        [CopyId],
-        "the header's dropdown keeps Copy Server ID, which changes nothing"
+        [CopyServerInfo],
+        "the header's dropdown keeps what there is to copy, which changes nothing"
     );
 }
 

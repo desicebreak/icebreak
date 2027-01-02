@@ -276,7 +276,7 @@ impl OpenChannel {
                                 spoiler: file.spoiler,
                                 video: false,
                                 audio: false,
-                                description: None,
+                                description: file.description.clone(),
                             })
                             .collect(),
                         ..Default::default()

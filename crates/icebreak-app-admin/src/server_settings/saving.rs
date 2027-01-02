@@ -1,6 +1,8 @@
 //! The server's pictures, and resetting, saving and following a draft.
 
 use super::*;
+use icebreak_app_state::state::server_settings::access::AccessPage;
+use icebreak_app_state::state::server_settings::community::CommunityPage;
 
 #[doc(hidden)]
 pub trait ServerSettingsSaveActions {
@@ -13,7 +15,7 @@ pub trait ServerSettingsSaveActions {
         kind: ServerPicture,
         path: PathBuf,
         result: Result<PickedPicture, String>,
-    );
+    ) -> Vec<Effect>;
     /// Removes the server's icon, banner or invite background, as the
     /// pages' Remove buttons do.
     fn remove_server_picture(&mut self, kind: ServerPicture);
@@ -54,8 +56,14 @@ impl ServerSettingsSaveActions for Application {
                 page.unlocked(kind)
             }
             (Some(Page::Roles(page)), ServerPicture::RoleIcon) => page.icon_editable(&rules),
+            (Some(Page::Integrations(page)), ServerPicture::Webhook) => {
+                page.editing.is_some() && !page.busy
+            }
             (Some(Page::Emoji(page)), ServerPicture::Emoji) => {
-                creates && page.upload.is_none() && (page.free(false) > 0 || page.free(true) > 0)
+                creates
+                    && page.upload.is_none()
+                    && page.dropped.is_empty()
+                    && (page.free(false) > 0 || page.free(true) > 0)
             }
             (Some(Page::Stickers(page)), ServerPicture::Sticker) => page
                 .draft
@@ -78,14 +86,14 @@ impl ServerSettingsSaveActions for Application {
         kind: ServerPicture,
         path: PathBuf,
         result: Result<PickedPicture, String>,
-    ) {
+    ) -> Vec<Effect> {
         let Some(server) = self
             .state
             .server_settings
             .as_ref()
             .map(|settings| settings.server.clone())
         else {
-            return;
+            return vec![];
         };
         // An animated icon takes level 1, as Discord's ANIMATED_ICON.
         let animated_icon = self.premium_tier(&server) >= 1;
@@ -95,9 +103,15 @@ impl ServerSettingsSaveActions for Application {
             .as_mut()
             .filter(|settings| settings.reading.as_ref() == Some(&(kind, path.clone())))
         else {
-            return;
+            return vec![];
         };
         settings.reading = None;
+        if kind == ServerPicture::Emoji
+            && let Some(Page::Emoji(page)) = &settings.page
+            && !page.dropped.is_empty()
+        {
+            return self.dropped_emoji_read(&path, result);
+        }
         let picked = match result {
             Ok(picked) => picked,
             Err(error) => {
@@ -109,7 +123,7 @@ impl ServerSettingsSaveActions for Application {
                     }
                     _ => settings.error = Some(error),
                 }
-                return;
+                return vec![];
             }
         };
         let gif = picked.mime == "image/gif";
@@ -153,6 +167,12 @@ impl ServerSettingsSaveActions for Application {
                 }
                 None
             }
+            (Some(Page::Integrations(page)), ServerPicture::Webhook) => {
+                if let Some(draft) = &mut page.editing {
+                    draft.picture = Some(Some(picked));
+                }
+                None
+            }
             // The dialog opens with the picture, named after its file.
             (Some(Page::Emoji(page)), ServerPicture::Emoji) => {
                 let stem = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -177,6 +197,7 @@ impl ServerSettingsSaveActions for Application {
             }
             _ => None,
         };
+        vec![]
     }
 
     fn remove_server_picture(&mut self, kind: ServerPicture) {
@@ -219,6 +240,12 @@ impl ServerSettingsSaveActions for Application {
                 draft.emoji = None;
                 (&mut draft.icon, kept)
             }
+            (Some(Page::Integrations(page)), ServerPicture::Webhook) => {
+                if let Some(draft) = &mut page.editing {
+                    draft.picture = Some(None);
+                }
+                return;
+            }
             _ => return,
         };
         *edit = if kept {
@@ -241,9 +268,15 @@ impl ServerSettingsSaveActions for Application {
         settings.reading = None;
         match &mut settings.page {
             Some(Page::Profile(page)) => page.undo(),
-            Some(Page::Engagement(page)) => *page = EngagementPage::new(page.original.clone()),
+            Some(Page::Tag(page)) => page.undo(),
+            Some(Page::Engagement(page)) => {
+                *page = EngagementPage::new(page.original.clone()).carry(page.clone());
+            }
             Some(Page::BoostPerks(page)) => *page = BoostPage::new(page.original.clone()),
             Some(Page::Roles(page)) => page.undo(),
+            Some(Page::AutoMod(page)) => page.undo(),
+            Some(Page::Access(page)) => **page = AccessPage::new(page.original.clone()),
+            Some(Page::Community(page)) => **page = CommunityPage::new(page.original.clone()),
             Some(
                 Page::Emoji(_)
                 | Page::Stickers(_)
@@ -297,9 +330,22 @@ impl ServerSettingsSaveActions for Application {
         };
         settings.saving = false;
         match result {
+            Ok(ServerSettingsPage::AutoModRule(rule)) => {
+                if let Some(Page::AutoMod(page)) = &mut settings.page {
+                    page.saved(&rule);
+                }
+            }
             Ok(page) => {
                 let new = Page::new(settings.section, page);
                 settings.page = match (new, settings.page.take()) {
+                    (Some(Page::Engagement(new)), Some(Page::Engagement(was))) => {
+                        Some(Page::Engagement(new.carry(was)))
+                    }
+                    // The games it offers are as they were.
+                    (Some(Page::Profile(mut new)), Some(Page::Profile(was))) => {
+                        new.games = was.games;
+                        Some(Page::Profile(new))
+                    }
                     (Some(Page::Roles(new)), Some(Page::Roles(was))) => {
                         Some(Page::Roles(Box::new((*new).carry(*was))))
                     }
@@ -328,16 +374,20 @@ impl ServerSettingsSaveActions for Application {
             Some(Page::Engagement(page)) => page.follow(changed),
             Some(Page::BoostPerks(page)) => page.follow(changed),
             Some(Page::Safety(page)) => page.settings = changed,
+            Some(Page::Tag(page)) => page.settings = changed,
             Some(Page::Invites(page)) => page.settings = changed,
+            Some(Page::Members(page)) => page.settings = Some(Box::new(changed)),
             Some(
                 Page::Profile(_)
                 | Page::Emoji(_)
                 | Page::Stickers(_)
                 | Page::Soundboard(_)
-                | Page::Members(_)
                 | Page::Roles(_)
                 | Page::Integrations(_)
                 | Page::AuditLog(_)
+                | Page::Access(_)
+                | Page::AutoMod(_)
+                | Page::Community(_)
                 | Page::Bans(_)
                 | Page::Template(_),
             )

@@ -4,8 +4,8 @@ use crate::menu::activity::WindowMenuActivity;
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{
-    Action, ChannelAsk, MenuChoice, OverlayAction, PlaceAction, SettingsAction, network_id,
-    network_link,
+    Action, ChannelAsk, MenuChoice, OverlayAction, PlaceAction, ReportAction, SettingsAction,
+    network_id, network_link,
 };
 use icebreak_model::chat::{ChannelKind, NotificationChange};
 use icebreak_model::voice::{Command, StreamAudio};
@@ -131,6 +131,11 @@ pub fn choose(w: &mut Window, row: &Row) {
             icebreak_app_state::Navigation::Server(row.key.clone()),
         ))),
         Act::ViewServerIcon => w.view_server_icon(&place),
+        Act::CopyServerName => {
+            let servers = &w.client.state().servers;
+            let server = servers.iter().find(|server| server.id == place);
+            w.areas.menus.copy = server.map(|server| server.name.clone());
+        }
         Act::FoldCategory => w.fold_category(&place, ticked == Some(true)),
         Act::FoldCategories => w.fold_categories(ticked == Some(true)),
         Act::CloseFolders => w.keep_folders(Default::default()),
@@ -156,11 +161,22 @@ pub fn choose(w: &mut Window, row: &Row) {
     }
 }
 
+/// Where Discord lists the apps a server can add.
+const APP_DIRECTORY: &str = "https://discord.com/application-directory";
+
 /// A place's menu row was chosen.
 fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
-    // The boosts dialog is the sidebar's (docs/client/menus.md).
-    if choice == MenuChoice::ServerBoost {
-        return;
+    match choice {
+        // The open server's boosts, as its Server Boosts row shows them.
+        MenuChoice::ServerBoost => {
+            w.areas.server_admin.boosts_open = true;
+            return;
+        }
+        MenuChoice::AppDirectory => {
+            w.areas.menus.open = Some(APP_DIRECTORY.to_owned());
+            return;
+        }
+        _ => {}
     }
     if matches!(
         choice,
@@ -260,6 +276,8 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
                 archived: choice == MenuChoice::CloseThread,
             }))
         }
+        MenuChoice::CreateEvent => Action::Place(PlaceAction::OpenNewEvent(place)),
+        MenuChoice::ReportServer => Action::Report(ReportAction::OpenServer(place)),
         MenuChoice::LeaveServer => Action::Place(PlaceAction::AskLeaveServer(place)),
         MenuChoice::JoinThread | MenuChoice::LeaveThread => {
             Action::Place(PlaceAction::JoinThread {

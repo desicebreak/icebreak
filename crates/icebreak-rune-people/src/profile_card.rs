@@ -10,10 +10,10 @@ use icebreak_app_state::{Action, MenuChoice, PlaceAction, ProfileView};
 use icebreak_model::chat::Profile;
 use icebreak_rune_kit::{
     icons,
-    look::type_,
+    look::{Look, type_},
     profile_look::{Offer, discord, mutual_count, mutuals_known, offer, own},
     ui::profile_card::Place,
-    widgets::initials,
+    widgets::{initials, server_icon},
     window::Window,
 };
 use icebreak_text::i18n::{self, tr};
@@ -27,7 +27,9 @@ use super::{
     profile,
     profile_actions::{self, enlarge},
     profile_head::{PAD, names, roles, top},
+    profile_private,
     profile_tabs::{first_activity_card, voice_card},
+    profile_theme::Ground,
 };
 
 pub const WIDTH: f32 = 320.0;
@@ -104,14 +106,17 @@ fn close(w: &mut Window) {
 /// it does there, so the next person in a list is one click away.
 pub fn overlay(w: &Window) -> Option<El> {
     let view = view(w).filter(|_| w.areas.profile.card.shown)?;
-    let look = &w.look;
-    let card = col()
-        .key("profile-card")
-        .w(WIDTH)
-        .radius(12.0)
-        .clip_rounded(12.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line)
+    let ground = Ground::of(&w.look, &view.profile);
+    let look = &ground.look;
+    let private = profile_private::is(w.client.state(), &view.profile);
+    let card = ground
+        .under(
+            col()
+                .key("profile-card")
+                .w(WIDTH)
+                .radius(12.0)
+                .clip_rounded(12.0),
+        )
         .shadow(8.0, 24.0, Color::srgba_u8(0, 0, 0, 90))
         // Nothing under the card is pressed through it.
         .on_press(|_: &mut Window| {})
@@ -125,6 +130,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                 }
             },
         )
+        .children(private.then(|| profile_private::bar(look)))
         .child(
             col()
                 .key("profile-card/scroll")
@@ -134,7 +140,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
-                .child(body(w, view)),
+                .child(body(w, look, view)),
         );
     let layout = w.mobile.layout();
     let Place { rect, left } = w.areas.profile.card.at.unwrap_or_else(|| {
@@ -156,13 +162,12 @@ pub fn overlay(w: &Window) -> Option<El> {
     )
 }
 
-fn body(w: &Window, view: &ProfileView) -> El {
-    let look = &w.look;
+fn body(w: &Window, look: &Look, view: &ProfileView) -> El {
     let profile = &view.profile;
     let me = own(w.client.state(), profile);
     let choices = w.client.app.person_choices(&profile.id);
     let mut body = col().w_full().px(PAD).pb(PAD).gap(12.0);
-    body = body.child(names(w, profile, true));
+    body = body.child(names(w, look, profile, true));
     if let Some(badges) = icebreak_rune_plugins_ui::plugin_profile_badges(w, &profile.id) {
         body = body.child(
             row()
@@ -173,11 +178,12 @@ fn body(w: &Window, view: &ProfileView) -> El {
     }
     body = body.children(profile_actions::request(w, profile, &choices));
     // One card of what they're up to: the rest are on the Activity tab.
-    let doing = (!profile.private)
-        .then(|| first_activity_card(w, profile))
+    let hidden = profile_private::is(w.client.state(), profile);
+    let doing = (!hidden)
+        .then(|| first_activity_card(w, look, profile))
         .flatten()
         .or_else(|| {
-            voice_card(w, &profile.id, true).map(|card| {
+            voice_card(w, look, &profile.id, true).map(|card| {
                 col()
                     .w_full()
                     .padding(12.0)
@@ -186,15 +192,11 @@ fn body(w: &Window, view: &ProfileView) -> El {
                     .child(card)
             })
         });
-    body = body.children(doing).children(mutual(w, view));
-    if profile.private {
-        body = body.child(
-            text(tr("Private Profile"))
-                .font(type_::ROW)
-                .color(look.muted),
-        );
+    body = body.children(doing).children(mutual(w, look, view));
+    if hidden {
+        body = body.child(profile_private::note(w.client.state(), look, profile));
     } else if !profile.bio.is_empty() {
-        body = body.child(profile_actions::bio(w, profile, false));
+        body = body.child(profile_actions::bio(w, look, profile, Some(3)));
     }
     if view.loading && !view.kept {
         body = body.child(
@@ -206,9 +208,9 @@ fn body(w: &Window, view: &ProfileView) -> El {
     if let Some(note) = &view.note {
         body = body.child(text(note).font(type_::SMALL).color(look.muted).wrap());
     }
-    body = body.children(roles(w, profile));
+    body = body.children(roles(w, look, profile));
     if w.prefs.card_connections() {
-        body = body.children(profile::connections(w, profile));
+        body = body.children(profile::connections(look, profile));
     }
     if let Some(section) = icebreak_rune_plugins_ui::plugin_profile_section(w, &profile.id) {
         body = body.child(
@@ -227,18 +229,18 @@ fn body(w: &Window, view: &ProfileView) -> El {
         .w_full()
         .child(top(
             w,
+            look,
             profile,
             (BANNER, AVATAR),
-            profile::status_line(w, profile).map(|line| bubble(w, &line)),
-            Some(buttons(w, profile, &choices)),
+            profile::status_line(w, profile).map(|line| bubble(w, look, &line)),
+            Some(buttons(w, profile, &choices, true)),
         ))
         .child(body)
 }
 
 /// Their status beside the avatar: two lines at most, the full profile has
 /// it whole.
-fn bubble(w: &Window, line: &str) -> El {
-    let look = &w.look;
+pub(super) fn bubble(w: &Window, look: &Look, line: &str) -> El {
     row()
         .key("profile/status")
         .max_w_full()
@@ -278,7 +280,8 @@ fn round(
         .on_press(press)
 }
 
-fn buttons(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> El {
+/// The friendship, View Full Profile where it `enlarges` from here, and More.
+pub(super) fn buttons(w: &Window, profile: &Profile, choices: &[MenuChoice], enlarges: bool) -> El {
     let mut buttons = row().gap(8.0);
     let menu = |user: String| {
         move |w: &mut Window, tx: &mut Tx| {
@@ -306,12 +309,14 @@ fn buttons(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> El {
         }
         _ => {}
     }
-    buttons = buttons.child(round(
-        "profile/enlarge",
-        &icons::MAXIMIZE,
-        tr("View Full Profile"),
-        |w, _| enlarge(w, None),
-    ));
+    if enlarges {
+        buttons = buttons.child(round(
+            "profile/enlarge",
+            &icons::MAXIMIZE,
+            tr("View Full Profile"),
+            |w, _| enlarge(w, None),
+        ));
+    }
     if !choices.is_empty() {
         buttons = buttons.child(round(
             "profile/more",
@@ -325,9 +330,8 @@ fn buttons(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> El {
 
 /// Who and what is shared, a few faces first: each opens its tab of the full
 /// profile.
-fn mutual(w: &Window, view: &ProfileView) -> Option<El> {
+pub(super) fn mutual(w: &Window, look: &Look, view: &ProfileView) -> Option<El> {
     use icebreak_rune_kit::profile_look::Tab;
-    let look = &w.look;
     let profile = &view.profile;
     let none = profile.friends.is_empty() && profile.servers.is_empty();
     if none || !discord(profile) || own(w.client.state(), profile) || !mutuals_known(view) {
@@ -372,6 +376,12 @@ fn mutual(w: &Window, view: &ProfileView) -> Option<El> {
         line = line.child(text("\u{2022}").font(type_::SMALL).color(look.muted));
     }
     if !profile.servers.is_empty() {
+        // With no friend's face to lead with, the servers' icons do.
+        let lead = profile.servers.iter().take(3);
+        let lead = lead.filter(|_| profile.friends.is_empty());
+        line = line.children(
+            lead.map(|server| server_icon(w, server.icon.as_deref(), &server.name, 16.0)),
+        );
         line = line.child(link(
             "profile/mutual-servers",
             mutual_count(profile.servers.len(), false),

@@ -335,6 +335,26 @@ pub(super) async fn forwards_messages() {
         forwards[0]["context"],
         "eyJsb2NhdGlvbiI6ImZvcndhcmRpbmcifQ=="
     );
+    // Forwarded to two places at once, one of which Discord doesn't find the
+    // message for at first: both arrive.
+    post_control(server, "/_control/forward-misses", "1");
+    let (one, two) = tokio::join!(
+        discord.forward((&guild, &general, &message.id), (&guild, &general), false),
+        discord.forward((&guild, &general, &message.id), (&guild, &general), false),
+    );
+    one.unwrap();
+    two.unwrap();
+    // One it goes on not finding fails, and says why.
+    post_control(server, "/_control/forward-misses", "9");
+    let gone = discord
+        .forward((&guild, &general, &message.id), (&guild, &general), false)
+        .await
+        .unwrap_err();
+    assert!(
+        gone.to_string().contains("can't find that message"),
+        "{gone}"
+    );
+    post_control(server, "/_control/forward-misses", "0");
     // A message Discord doesn't have isn't forwarded.
     assert!(
         discord

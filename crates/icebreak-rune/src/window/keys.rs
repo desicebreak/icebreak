@@ -175,7 +175,7 @@ impl WindowKeys for Window {
         if std::mem::take(&mut self.friends.menu_open) {
             return true;
         }
-        if self.uploads.refusal.take().is_some() {
+        if self.uploads.refusal.take().is_some() || self.uploads.tray.shown.take().is_some() {
             return true;
         }
         if crate::area::escape(self, Layer::Dialog) {

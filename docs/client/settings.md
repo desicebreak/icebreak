@@ -135,19 +135,22 @@ place leads to the page and no further.
 - Voice & Video (`voice/`), five cards in the order a call needs them.
   Devices: the microphone and speakers, each a field naming the one in use
   (`voice/devices.rs`) that opens the devices the
-  core lists under it, the chosen one ticked (listed again as the page shows, and by Refresh devices at
+  core lists under it, the chosen one ticked, and the
+  system's own named as it's listed, "Default (its name)", while none is chosen (listed again as the page shows, and by Refresh devices at
   the card's title), each with its volume under it, which plays while
   dragged and is kept when let go; then Discord's mic test (Let's check),
-  whose notches light to the microphone's level as the gate's meter hears
-  it the whole time the page shows, so a working microphone is seen
-  before anything plays; the test runs the meter with playback, with
+  whose notches light to the microphone's level while it runs, and only
+  then; the test runs the meter with playback, with
   Discord's captions (read as they're drawn), and the call's deafening
   while it runs (see [Voice](../voice.md#microphone-test)).
   Input: the input mode, Voice activity or Push to talk, as two choices in
-  a row; under it either the gate's sensitivity over the microphone's
-  level as the gate hears it (read as it's drawn, twenty times a second,
-  only while it shows) or push to talk's keybind and release delay; and
-  joining unmuted. Voice processing: noise suppression and its strength,
+  a row; under it either the gate's sensitivity (`voice/sensitivity.rs`) or push to talk's keybind and release delay; and
+  joining unmuted. The sensitivity is one bar: the microphone's level as
+  the gate hears it, grey up to the handle and green past it, where it's
+  sent, and the handle itself, dragged, pressed to or moved with the arrow
+  keys; the number beside it can be typed over, with or without its minus.
+  The level is read thirty times a second, only while it shows; it rises at
+  once, falls 45 dB a second, and a spring moves the bar in between. Voice processing: noise suppression and its strength,
   evening out the voice and the room's echo, which rest, saying why, while
   the microphone goes out raw or in stereo. Video and streams: the camera
   and its preview, filmed only while Test video is on, and Encode streams

@@ -28,6 +28,22 @@ pub struct Ui {
     pub folder_name: TextEdit,
     pub folder_color: Option<u32>,
     pub folder_open: bool,
+    /// What's typed and picked for a new scheduled event, while its dialog
+    /// is open.
+    pub event: Option<EventForm>,
+}
+
+/// A new scheduled event as it's being written.
+pub struct EventForm {
+    /// Somewhere else rather than in a channel, and which channel.
+    pub elsewhere: bool,
+    pub channel: usize,
+    pub name: TextEdit,
+    pub about: TextEdit,
+    pub place: TextEdit,
+    /// The day and the time it starts and ends.
+    pub starts: [TextEdit; 2],
+    pub ends: [TextEdit; 2],
 }
 
 impl Default for Ui {
@@ -49,6 +65,7 @@ impl Default for Ui {
             folder_name: TextEdit::new(""),
             folder_color: None,
             folder_open: false,
+            event: None,
         }
     }
 }

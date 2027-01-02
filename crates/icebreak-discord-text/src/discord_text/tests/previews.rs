@@ -44,6 +44,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
                 name: "plot.txt".into(),
                 path,
                 spoiler: true,
+                description: Some("Who did it".into()),
             }],
         }),
         Ok(&discord),
@@ -77,6 +78,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
     )
     .await;
     assert!(sending.spoiler);
+    assert_eq!(sending.description.as_deref(), Some("Who did it"));
     let uploaded = until(
         &discord,
         &mut channels,
@@ -97,6 +99,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
     )
     .await;
     assert!(sent.spoiler && sent.name == "SPOILER_plot.txt");
+    assert_eq!(sent.description.as_deref(), Some("Who did it"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

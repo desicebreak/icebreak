@@ -28,6 +28,10 @@ trait ServerSettingsSoundboardHelpers {
 
 impl ServerSettingsSoundboardActions for Application {
     fn soundboard_input(&mut self, input: SoundInput) -> Vec<Effect> {
+        let input = match input {
+            SoundInput::Drop(path) => return self.drop_sound(path),
+            input => input,
+        };
         let Some(server) = self.settings_server() else {
             return vec![];
         };
@@ -90,6 +94,7 @@ impl ServerSettingsSoundboardActions for Application {
                 }
                 return vec![];
             }
+            SoundInput::Drop(_) => return vec![],
             SoundInput::PickFile(path) => {
                 if let Some(draft) = page
                     .draft

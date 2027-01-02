@@ -19,6 +19,8 @@ pub struct ViewerZoom {
     pub sliding: bool,
     /// The wait for the image shown, while it's on its way.
     pub loading: Option<Loading>,
+    /// The copy button pressed last, of which opening and image.
+    pub copied: Option<(u64, usize, &'static str)>,
 }
 
 /// The wait for an image the viewer opened on.
@@ -42,6 +44,7 @@ impl Default for ViewerZoom {
             slide: Live::new([0.0, 0.0]),
             sliding: false,
             loading: None,
+            copied: None,
         }
     }
 }

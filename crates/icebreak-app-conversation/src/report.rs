@@ -1,5 +1,6 @@
-//! Reporting a message: asking for Discord's menu, walking it as the person
-//! presses, and sending the report when they submit. Nothing is sent before.
+//! Reporting a message or a server: asking for Discord's menu, walking it as
+//! the person presses, and sending the report when they submit. Nothing is
+//! sent before.
 
 use std::sync::Arc;
 
@@ -36,6 +37,7 @@ pub trait ReportActions {
 
 trait ReportHelpers {
     fn open_report(&mut self, item: &str) -> Vec<Effect>;
+    fn open_server_report(&mut self, server: String) -> Vec<Effect>;
     fn ask_report_menu(&mut self) -> Vec<Effect>;
     fn submit_report(&mut self) -> Vec<Effect>;
     fn report_flow(&mut self) -> Option<&mut ReportFlow>;
@@ -45,6 +47,7 @@ impl ReportActions for Application {
     fn report_action(&mut self, action: ReportAction) -> Vec<Effect> {
         match action {
             ReportAction::Open(item) => return self.open_report(&item),
+            ReportAction::OpenServer(server) => return self.open_server_report(server),
             ReportAction::Close => self.state.report = None,
             ReportAction::Back => {
                 if let Some(flow) = self.report_flow() {
@@ -161,6 +164,28 @@ impl ReportHelpers for Application {
             author: message.author.clone(),
             user: ids::sender_of(&message.sender).map(str::to_owned),
             excerpt,
+            stage: ReportStage::Loading,
+        }));
+        self.ask_report_menu()
+    }
+
+    fn open_server_report(&mut self, server: String) -> Vec<Effect> {
+        let Some(name) = self
+            .state
+            .servers
+            .iter()
+            .find(|known| known.id == server && known.discord)
+            .map(|known| known.name.clone())
+        else {
+            return vec![];
+        };
+        self.state.report = Some(Box::new(ReportDialog {
+            request: 0,
+            room: server,
+            item: String::new(),
+            author: name,
+            user: None,
+            excerpt: String::new(),
             stage: ReportStage::Loading,
         }));
         self.ask_report_menu()

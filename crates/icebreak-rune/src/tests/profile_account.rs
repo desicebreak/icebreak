@@ -132,9 +132,63 @@ fn the_mic_toggles_how_the_next_call_joins() {
     press(&mut runtime, "account/mic");
     assert_eq!(runtime.state.prefs.unmute_on_join, !before);
     press(&mut runtime, "account/mic-options");
-    assert_eq!(runtime.state.areas.profile.device_menu, Some(true));
+    assert!(runtime.find("call/popup").is_some());
+    assert!(runtime.find("call/input-volume").is_some());
+    assert!(
+        runtime.find("call/input-level").is_none() && runtime.state.areas.calls.meter.is_none(),
+        "nothing listens to the microphone out of a call"
+    );
     escape(&mut runtime);
-    assert_eq!(runtime.state.areas.profile.device_menu, None);
+    assert!(runtime.find("call/popup").is_none());
+}
+
+#[test]
+fn the_device_menus_name_the_default_and_apply_a_volume_at_once() {
+    use icebreak_model::voice::Device;
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    state.discord_mut().user = Some("1".into());
+    let device = |id: &str, name: &str| Device {
+        id: id.into(),
+        name: name.into(),
+    };
+    state.voice.microphones = vec![device("d", "default: Blue Yeti"), device("w", "Webcam")];
+    press(&mut runtime, "account/mic-options");
+    let elements = runtime.elements();
+    assert!(
+        elements
+            .iter()
+            .any(|element| element.text.as_deref() == Some("Default (Blue Yeti)"))
+    );
+    press(&mut runtime, "call/input-profile");
+    press(&mut runtime, "call/input-profile/Studio");
+    assert!(runtime.state.prefs.voice.voice_modules.raw);
+    assert!(
+        runtime.find("call/device-side").is_none(),
+        "a choice closes them"
+    );
+    press(&mut runtime, "call/input-profile");
+    press(&mut runtime, "call/input-profile/Isolation");
+    super::at_rest(&mut runtime);
+    assert!(!runtime.state.prefs.voice.voice_modules.raw);
+
+    // Mid-drag, before it's let go.
+    let elements = runtime.elements();
+    let track = elements
+        .iter()
+        .find(|element| element.key.as_deref() == Some("call/input-volume"));
+    let [x, y, wide, tall] = track.expect("the volume").rect;
+    runtime.pointer_move(x + wide * 0.5, y + tall / 2.0);
+    runtime.pointer_down(x + wide * 0.5, y + tall / 2.0);
+    runtime.frame(1.0 / 60.0);
+    runtime.pointer_move(x + wide * 0.25, y + tall / 2.0);
+    runtime.frame(1.0 / 60.0);
+    let volume = runtime.state.prefs.voice.microphone_volume;
+    assert!(
+        volume.is_some_and(|now| (45..=55).contains(&now)),
+        "{volume:?}"
+    );
+    runtime.pointer_up(x + wide * 0.25, y + tall / 2.0);
 }
 
 #[test]

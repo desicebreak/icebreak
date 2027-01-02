@@ -188,7 +188,10 @@ impl DiscordFriends for Application {
             loading: fetch,
             kept: false,
             note: None,
-            ..Default::default()
+            // It shows the first of each, asked for once the profile is in.
+            board_open: fetch,
+            activity_open: fetch,
+            wishlist_open: fetch,
         }));
         if fetch {
             vec![Effect::Backend(Command::People(PeopleCommand::Profile {

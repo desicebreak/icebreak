@@ -354,6 +354,7 @@ impl WindowDesktop for Window {
         }
         if !focused {
             self.keys_lost();
+            icebreak_rune_kit::message_shift::held(self, false);
         }
         self.client.dispatch(Action::WindowFocused(focused));
         self.sync_reading();

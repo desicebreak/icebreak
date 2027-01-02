@@ -380,3 +380,35 @@ fn an_edit_leaves_a_name_two_mentioned_people_share_as_text() {
     let (_, body) = edit_command(app.dispatch(Action::SaveEdit));
     assert_eq!(body, "@Discord user and @Discord user!");
 }
+
+#[test]
+fn a_staged_files_name_and_alt_text_go_with_it() {
+    use icebreak_app_state::action::{StagedEdit, StagedIn};
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("cat.png");
+    std::fs::write(&path, "cat").unwrap();
+    let mut app = connected();
+    app.dispatch(Action::Stage(vec![path]));
+    let write = |app: &mut Application, edit| {
+        app.dispatch(Action::EditStaged {
+            within: StagedIn::Channel,
+            index: 0,
+            edit,
+        });
+    };
+    write(&mut app, StagedEdit::Description("A cat".into()));
+    assert_eq!(app.state.staged()[0].description, "", "Matrix keeps none");
+    for room in &mut app.state.rooms {
+        Arc::make_mut(room).capabilities = Network::Discord.capabilities();
+    }
+    write(&mut app, StagedEdit::Description("é".repeat(1100)));
+    assert_eq!(app.state.staged()[0].description.chars().count(), 1024);
+    write(&mut app, StagedEdit::Description(" A cat ".into()));
+    write(&mut app, StagedEdit::Name(" ".into()));
+    let Command::Room(RoomCommand::Send { files, .. }) = send_command(app.dispatch(Action::Send))
+    else {
+        unreachable!()
+    };
+    assert_eq!(files[0].name, "cat.png", "an empty name is the file's own");
+    assert_eq!(files[0].description.as_deref(), Some("A cat"));
+}

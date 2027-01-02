@@ -1,12 +1,13 @@
 //! The dialogs a server's, category's or channel's menu opens: the invite
 //! link, Join a Server, Create a Server, making, copying or deleting a
-//! channel, leaving, Edit Group, Sync permissions, a server's privacy and
-//! a folder's settings.
+//! channel, leaving, Edit Group, Sync permissions, a server's privacy, a
+//! folder's settings and a new event.
 //! What each shows and does is the core's; the window keeps only what's
 //! being chosen or typed (`area::servers::Ui`, `ServersUi`).
 
 mod channel;
 mod create;
+mod event;
 mod folder;
 mod group;
 mod invite;
@@ -22,6 +23,7 @@ use rune::{El, col, el, row, text};
 
 pub use channel::channel_modal;
 pub use create::create_modal;
+pub use event::{blank as blank_event, event_modal};
 pub use folder::folder_modal;
 pub use group::group_edit_modal;
 pub use invite::invite_modal;

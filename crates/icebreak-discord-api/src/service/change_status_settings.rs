@@ -314,9 +314,14 @@ impl Discord {
             .unwrap_or_default())
     }
 
-    /// Names a board's games and applications. What Discord doesn't say
-    /// stays as it is, and the board shows without it.
-    pub async fn name_widgets(&self, widgets: &mut [icebreak_discord_proto::widgets::Widget]) {
+    /// Names a board's games and applications, and fills in what an
+    /// application shows of `user`, whose board it is. What Discord doesn't
+    /// say stays as it is, and the board shows without it.
+    pub async fn name_widgets(
+        &self,
+        user: &str,
+        widgets: &mut [icebreak_discord_proto::widgets::Widget],
+    ) {
         let mut games: Vec<&str> = widgets
             .iter()
             .flat_map(|widget| &widget.games)
@@ -340,7 +345,32 @@ impl Discord {
             return;
         }
         let ids: Vec<&str> = applications.iter().map(String::as_str).collect();
-        match self.api.public_applications(&ids).await {
+        let layouts =
+            futures_util::future::join_all(ids.iter().map(|id| self.api.widget_configs(id)));
+        let (named, identities, layouts) = tokio::join!(
+            self.api.public_applications(&ids),
+            self.api.application_identities(user),
+            layouts,
+        );
+        let layouts: Vec<_> = applications
+            .iter()
+            .cloned()
+            .zip(layouts)
+            .filter_map(|(id, layout)| match layout {
+                Ok(layout) => Some((id, layout)),
+                Err(error) => {
+                    tracing::debug!(%error, "could not get an application's widget");
+                    None
+                }
+            })
+            .collect();
+        match identities {
+            Ok(answer) => {
+                icebreak_discord_proto::widgets::show_applications(widgets, &layouts, &answer);
+            }
+            Err(error) => tracing::debug!(%error, "could not get someone's applications"),
+        }
+        match named {
             Ok(answer) => icebreak_discord_proto::widgets::name_applications(widgets, &answer),
             Err(error) => tracing::debug!(%error, "could not get a board's applications"),
         }

@@ -1,6 +1,7 @@
 //! State the window keeps between frames for `area/calls`.
 
 use crate::ui::call::Details;
+use crate::ui::call::DeviceList;
 use crate::ui::call::Focus;
 use crate::ui::call::Popup;
 use crate::ui::call::Share;
@@ -17,10 +18,10 @@ use std::time::Instant;
 /// What this area keeps between frames.
 #[derive(Default)]
 pub struct Ui {
-    /// The popup open from a control, and the device list open in a device
+    /// The popup open from a control, and the choices open beside a device
     /// menu.
     pub popup: Option<Popup>,
-    pub listing: bool,
+    pub listing: Option<DeviceList>,
     /// The soundboard slider's position while it is being adjusted.
     pub soundboard_volume: Option<u32>,
     /// What the soundboard is searched for.

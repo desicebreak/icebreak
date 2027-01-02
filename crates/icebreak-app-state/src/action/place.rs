@@ -180,6 +180,11 @@ pub enum PlaceAction {
     OpenServerPrivacy(String),
     SetServerPrivacy(icebreak_model::chat::ServerPrivacy),
     CloseServerPrivacy,
+    /// Open the dialog that makes a scheduled event in a server, make what
+    /// it holds, or close it.
+    OpenNewEvent(String),
+    CreateEvent(Box<icebreak_model::chat::NewEvent>),
+    CloseNewEvent,
     /// Open a rail folder's settings, save the open one's name and colour,
     /// which closes it, or close it.
     OpenFolderSettings(String),

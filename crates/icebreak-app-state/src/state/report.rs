@@ -8,19 +8,27 @@ use icebreak_model::report::{
 };
 use icebreak_text::i18n::tr;
 
-/// An open report of one message.
+/// An open report of one message, or of a server, which has no `item`.
 pub struct ReportDialog {
     /// Which of the commands sent its answers belong to.
     pub request: u64,
+    /// The message's room, or the server.
     pub room: String,
     pub item: String,
-    /// Who wrote the message, as the timeline names them.
+    /// Who wrote the message, as the timeline names them, or the server's name.
     pub author: String,
     /// Their id on the network, for what may be done about them.
     pub user: Option<String>,
     /// What the message says, in plain words.
     pub excerpt: String,
     pub stage: ReportStage,
+}
+
+impl ReportDialog {
+    /// Whether it reports a server rather than a message.
+    pub fn about_server(&self) -> bool {
+        self.item.is_empty()
+    }
 }
 
 pub enum ReportStage {

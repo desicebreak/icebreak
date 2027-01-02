@@ -16,13 +16,15 @@ pub mod traits {
     pub use super::channel_settings::{
         ChannelSettingsActions, ChannelSettingsInputActions, ChannelSettingsQueries,
     };
-    pub use super::places::{PlacesActions, PlacesChannelActions, PlacesQueries};
+    pub use super::places::{NewEventActions, PlacesActions, PlacesChannelActions, PlacesQueries};
     pub use super::server_settings::{
         ServerSettingsActions, ServerSettingsExpressionsActions, ServerSettingsExpressionsQueries,
-        ServerSettingsExtrasActions, ServerSettingsOwnershipActions,
-        ServerSettingsOwnershipQueries, ServerSettingsPeopleInputActions, ServerSettingsQueries,
+        ServerSettingsExtrasActions, ServerSettingsManagingActions,
+        ServerSettingsMembersAskActions, ServerSettingsMembersAskQueries,
+        ServerSettingsOwnershipActions, ServerSettingsOwnershipQueries,
+        ServerSettingsPeopleInputActions, ServerSettingsProfileActions, ServerSettingsQueries,
         ServerSettingsRoleInputActions, ServerSettingsRoleInputQueries, ServerSettingsSaveActions,
-        ServerSettingsSoundboardActions,
+        ServerSettingsSoundboardActions, ServerSettingsTagActions,
     };
 }
 

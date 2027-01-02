@@ -6,6 +6,8 @@ use icebreak_protocol::chat::{GuildSettings, PickedSound, ServerSound, SoundForm
 
 /// Soundboard slots by boost tier (levels 0 to 3).
 pub const SOUNDBOARD_SLOTS: [usize; 4] = [8, 24, 36, 48];
+/// And with `MORE_SOUNDBOARD`, as Discord's client counts them.
+pub const MORE_SOUNDBOARD_SLOTS: usize = 200;
 pub const SOUND_NAME_LIMIT: usize = 32;
 pub const SOUND_EMOJI_LIMIT: usize = 32;
 
@@ -18,6 +20,8 @@ pub enum SoundInput {
     Volume(u8),
     Emoji(String),
     PickFile(PathBuf),
+    /// A file dropped on the page, which opens the form with it.
+    Drop(PathBuf),
     Save,
     /// Closes the open dialog: Delete's question, else the form.
     Cancel,
@@ -77,7 +81,13 @@ impl SoundboardPage {
     }
 
     pub fn slots(&self) -> usize {
-        SOUNDBOARD_SLOTS[usize::from(self.settings.premium_tier.min(3))]
+        let level = if self.settings.has("MORE_SOUNDBOARD") {
+            MORE_SOUNDBOARD_SLOTS
+        } else {
+            SOUNDBOARD_SLOTS[usize::from(self.settings.premium_tier.min(3))]
+        };
+        let extra = self.settings.extra_sound_slots.unwrap_or_default();
+        level.max(SOUNDBOARD_SLOTS[0] + usize::from(extra))
     }
 
     pub fn free(&self) -> usize {
@@ -97,5 +107,26 @@ impl SoundboardPage {
         if let Some(sounds) = sounds.filter(|_| self.pending == 0) {
             self.sounds = sounds;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slots_follow_the_level_the_extra_ones_and_the_feature() {
+        let slots = |premium_tier, extra, features: &[&str]| {
+            let settings = GuildSettings {
+                premium_tier,
+                extra_sound_slots: extra,
+                features: features.iter().map(|&feature| feature.into()).collect(),
+                ..GuildSettings::default()
+            };
+            SoundboardPage::new(vec![], settings).slots()
+        };
+        assert_eq!((slots(0, None, &[]), slots(2, Some(28), &[])), (8, 36));
+        assert_eq!(slots(0, Some(16), &[]), 24, "bought without a level");
+        assert_eq!(slots(1, None, &["MORE_SOUNDBOARD"]), 200);
     }
 }

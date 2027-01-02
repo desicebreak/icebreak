@@ -335,6 +335,7 @@ pub(super) fn server_rooms(
     let server = ChatServer {
         id: server_id(&server.id),
         name: server.name.clone(),
+        new_posts: new_posts::new_posts(server),
         channels,
         discord: true,
         muted: server.marks.muted,

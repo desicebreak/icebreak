@@ -4,7 +4,7 @@
 //! `Arc`.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     hash::{Hash, Hasher},
     sync::Arc,
 };
@@ -18,6 +18,8 @@ pub enum Row {
     /// A Discord category's heading, with its room id.
     Category(String, String),
     Room(Arc<ChatRoom>),
+    /// A channel listed further down, under Suggested.
+    Suggested(Arc<ChatRoom>),
     /// Someone in the voice channel above, by user id.
     Person(Arc<ChatRoom>, String),
     /// What the list says when it has no rows.
@@ -42,6 +44,9 @@ pub struct Lists {
     /// The places one may drag: each movable category and channel, and the
     /// place of each row.
     pub places: Places,
+    /// The channels under Suggested, and those dismissed from it.
+    suggested: Vec<String>,
+    dismissed: HashSet<String>,
     /// The DM filter or the search that narrows the rows, and whether the
     /// open server lists all its voice channels.
     query: String,
@@ -86,13 +91,35 @@ impl Lists {
             .map(|room| (room.id.as_str(), room))
             .collect();
         self.forum_counts.clear();
-        let listing = crate::sidebar_rows::rows(
+        let mut listing = crate::sidebar_rows::rows(
             state,
             &rooms,
             &self.query,
             self.voice_all,
             &mut self.forum_counts,
         );
+        let suggested =
+            if self.query.is_empty() && matches!(state.navigation, Navigation::Server(_)) {
+                crate::suggested::pick(
+                    state,
+                    &listing.rows,
+                    &self.forum_counts,
+                    &self.dismissed,
+                    &self.suggested,
+                )
+            } else {
+                Vec::new()
+            };
+        self.suggested = suggested.iter().map(|room| room.id.clone()).collect();
+        if !suggested.is_empty() {
+            let added = suggested.len() + 1;
+            let heading = Row::Heading(icebreak_text::i18n::tr("Suggested").to_owned());
+            let above = suggested.into_iter().map(Row::Suggested);
+            listing
+                .rows
+                .splice(0..0, std::iter::once(heading).chain(above));
+            listing.movable = listing.movable.start + added..listing.movable.end + added;
+        }
         self.places = if self.query.is_empty() {
             Places::of(&listing.rows, listing.movable)
         } else {
@@ -100,6 +127,27 @@ impl Lists {
         };
         self.rows = listing.rows;
         true
+    }
+
+    /// The conversation at the top of the DM list.
+    pub fn first_direct(&self) -> Option<&Arc<ChatRoom>> {
+        self.rows.iter().find_map(|row| match row {
+            Row::Room(room) => room.direct.then_some(room),
+            _ => None,
+        })
+    }
+
+    /// Which channels were dismissed from Suggested, as kept on this device.
+    pub(crate) fn restore_dismissed(&mut self, dismissed: HashSet<String>) {
+        self.dismissed = dismissed;
+        self.made_from = None;
+    }
+
+    /// Takes `room` out of Suggested; every channel dismissed so far.
+    pub(crate) fn dismiss(&mut self, room: &str) -> &HashSet<String> {
+        self.dismissed.insert(room.to_owned());
+        self.made_from = None;
+        &self.dismissed
     }
 
     /// Narrows the rows by `query` and lists all voice channels or not;

@@ -851,8 +851,8 @@ below, takes out more. Levels are RMS over the block, after gain control and
 at the microphone's volume, so at 0% the gate stays shut and a boosted quiet
 microphone opens it sooner.
 "Input sensitivity in Discord calls" sets it from -80 to 0 dBFS
-(`input_sensitivity`); behind its handle, the microphone's level goes from
-green through orange at -18 dBFS to red at -6, with whether the gate is open.
+(`input_sensitivity`); in its bar, the microphone's level is grey up to the
+handle and green past it, with whether the gate is open.
 While the setting shows, Icebreak runs the chosen microphone through a call's
 processing on a thread of its own, `icebreak-gate-meter`, and sends nothing; in
 a call that's a second copy of the processing. DeepFilterNet takes a block for

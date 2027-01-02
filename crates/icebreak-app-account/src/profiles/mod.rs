@@ -154,7 +154,21 @@ impl ProfilesActions for Application {
             return vec![];
         };
         let profile = dm_profile(room, person);
-        self.open_profile(id, profile, true)
+        let effects = self.open_profile(id, profile, true);
+        // The panel beside the DM has most of it already.
+        if let Some(panel) = self
+            .state
+            .panel_profile
+            .as_ref()
+            .filter(|panel| !panel.loading && panel.note.is_none())
+            && let Some(view) = self.state.profile.as_mut()
+            && view.profile.id == panel.profile.id
+        {
+            let view = Arc::make_mut(view);
+            view.profile = panel.profile.clone();
+            view.kept = view.loading;
+        }
+        effects
     }
 
     fn show_friend_profile(&mut self, user: String, large: bool) -> Vec<Effect> {
@@ -348,27 +362,27 @@ impl ProfilesActions for Application {
     }
 
     fn profile_wishlist_loaded(&mut self, id: &str, wishlist: &Wishlist) {
-        if let Some(view) = self.state.profile.as_mut().map(Arc::make_mut)
-            && view
-                .profile
-                .wishlist_place
-                .as_ref()
-                .is_some_and(|place| place.id == id)
-            && view.profile.wishlist == Wishlist::Loading
+        for view in [&mut self.state.profile, &mut self.state.panel_profile]
+            .into_iter()
+            .flatten()
+            .filter(|view| {
+                let place = view.profile.wishlist_place.as_ref();
+                place.is_some_and(|place| place.id == id)
+                    && view.profile.wishlist == Wishlist::Loading
+            })
         {
-            view.profile.wishlist = wishlist.clone();
+            Arc::make_mut(view).profile.wishlist = wishlist.clone();
         }
     }
 
     fn profile_recent_came(&mut self, user: &str, recent: Vec<RecentActivity>) {
-        if let Some(view) = self
-            .state
-            .profile
-            .as_mut()
+        for view in [&mut self.state.profile, &mut self.state.panel_profile]
+            .into_iter()
+            .flatten()
             .filter(|view| view.profile.id == user)
             .map(Arc::make_mut)
         {
-            view.profile.recent = recent;
+            view.profile.recent.clone_from(&recent);
             view.profile.recent_came = true;
         }
     }
@@ -381,15 +395,13 @@ impl ProfilesActions for Application {
             .as_mut()
             .and_then(|editor| editor.profile.as_mut())
             .map(|profile| &mut profile.fallback);
-        let view = self
-            .state
-            .profile
-            .as_mut()
-            .filter(|view| view.profile.id == user && view.profile.board_asked)
-            .map(|view| &mut Arc::make_mut(view).profile);
-        for profile in [view, editor]
+        let views = [&mut self.state.profile, &mut self.state.panel_profile]
             .into_iter()
             .flatten()
+            .filter(|view| view.profile.id == user && view.profile.board_asked)
+            .map(|view| &mut Arc::make_mut(view).profile);
+        for profile in views
+            .chain(editor)
             .filter(|profile| profile.id == user && profile.board_asked)
         {
             profile.widgets.clone_from(&widgets);

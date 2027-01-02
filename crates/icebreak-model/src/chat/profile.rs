@@ -217,6 +217,8 @@ pub struct ProfileWidget {
     pub games: Vec<ProfileGame>,
     /// It lists games, rather than something shown only in Discord.
     pub lists_games: bool,
+    /// What its application shows, once it's asked and if it says.
+    pub card: Option<Box<GameCard>>,
 }
 
 /// A game on a widget.

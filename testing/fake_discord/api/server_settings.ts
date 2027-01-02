@@ -3,7 +3,7 @@ import { ALICE, GENERAL, GUILD, PRIVATE_GUILD } from "../base/config.ts";
 import { userById, users, type User } from "../base/users.ts";
 import { iso, snowflake } from "../base/ids.ts";
 import { empty, json, notFound } from "../base/http.ts";
-import { logAudit, member, memberNicks, memberRoles, removed } from "../chat/members.ts";
+import { logAudit, member, memberNicks, memberRoles, removed, timeouts } from "../chat/members.ts";
 import { keepPicture } from "../chat/profiles.ts";
 import { memberVerifications, onboardingResponses } from "../chat/request_logs.ts";
 import { dispatch } from "../gateway/gateway.ts";
@@ -29,6 +29,8 @@ import {
 import { presences } from "../guild/presence.ts";
 import { guild } from "../guild/guild_wire.ts";
 import { changeMembers, memberUpdated } from "../guild/member_list.ts";
+import { profileChanges } from "./server_profile.ts";
+import { changeTag } from "./server_tag.ts";
 
 export async function serverSettingsRoutes(req: Request, path: string, origin: string, url: URL, method: string, login: string | null, where: () => string | undefined): Promise<Response | null> {
   let m: RegExpMatchArray | null;
@@ -49,15 +51,24 @@ export async function serverSettingsRoutes(req: Request, path: string, origin: s
       if (typeof body.description === "string" && body.description.length > 300) {
         return invalid("description", "BASE_TYPE_MAX_LENGTH", "Must be 300 or fewer in length.");
       }
+      const changes = profileChanges(body);
+      if (Array.isArray(changes)) return invalid(...changes);
       let icon: string | null | undefined;
       if ("icon" in body) {
         const kept = body.icon === null ? { hash: null } : keepPicture(body.icon);
         if ("error" in kept) return invalid("icon", "IMAGE_INVALID", kept.error);
         icon = kept.hash;
       }
+      const refused = changeTag(body);
+      if (refused) return refused;
       if (typeof body.name === "string") serverSettings.name = body.name.trim();
       if ("description" in body) serverSettings.description = body.description || null;
+      if ("visibility" in body) {
+        if (![1, 2, 3].includes(body.visibility)) return invalid("visibility", "BASE_TYPE_CHOICES", "Value must be one of {1, 2, 3}.");
+        serverSettings.visibility = body.visibility;
+      }
       if (icon !== undefined) serverSettings.icon = icon;
+      Object.assign(serverSettings, changes);
       const { properties } = guild();
       dispatch("GUILD_UPDATE", { ...properties, roles: serverRoles, emojis: guild().emojis });
       return json(guildProfile());
@@ -209,7 +220,9 @@ export async function serverSettingsRoutes(req: Request, path: string, origin: s
 
   // Members in Server Settings: POST /guilds/{id}/members-search finds
 // "Server"'s members by `and_query.usernames` (a prefix of the username,
-// global name or nickname) and `and_query.user_id`, in Discord's `sort`,
+// global name or nickname), `user_id`, `guild_joined_at`, `role_ids`,
+// `join_source_type`, `source_invite_code`, `did_rejoin` and `is_pending`, and those with any of
+// `or_query.safety_signals`, in Discord's `sort`,
 // `limit` at a time `after` a member's join time and id, with how each
 // joined, as any of Manage Server, Kick, Ban, Timeout, Manage Roles and
 // Manage Nicknames allows. POST /_control/members with `{"count": n}`
@@ -229,7 +242,27 @@ export async function serverSettingsRoutes(req: Request, path: string, origin: s
     const and = body.and_query ?? {};
     const names: string[] = (and.usernames?.or_query ?? []).map((name: string) => name.toLowerCase());
     const ids: string[] = and.user_id?.or_query ?? [];
-    const found = searchable().filter(({ user }) => {
+    const roles: string[] = and.role_ids?.or_query ?? [];
+    const sources: number[] = and.join_source_type?.or_query ?? [];
+    const codes: string[] = and.source_invite_code?.or_query ?? [];
+    const signals = (body.or_query ?? {}).safety_signals;
+    const within = (value: number | bigint, range: any) =>
+      (range?.gte === undefined || BigInt(value) >= BigInt(range.gte)) && (range?.lte === undefined || BigInt(value) <= BigInt(range.lte));
+    const found = searchable().filter(({ user, joined, source }) => {
+      if (!within(BigInt(user.id), and.user_id?.range) || !within(joined, and.guild_joined_at?.range)) return false;
+      if (roles.length && !roles.some((role) => memberRoles.get(user.id)?.includes(role))) return false;
+      if (sources.length && !sources.includes(source[0])) return false;
+      // Dave left once and came back; everyone passed the verification.
+      if (and.did_rejoin !== undefined && and.did_rejoin !== (user.id === users.dave.id)) return false;
+      if (and.is_pending === true) return false;
+      if (codes.length && !codes.includes(source[1] ?? "")) return false;
+      if (signals) {
+        const dms = user.id === users.carol.id ? Date.now() - 3_600_000 : 0;
+        const timeout = Date.parse(timeouts.get(user.id) ?? "") || 0;
+        const shown = (signals.unusual_dm_activity_until && within(dms, signals.unusual_dm_activity_until.range))
+          || (signals.communication_disabled_until && within(timeout, signals.communication_disabled_until.range));
+        if (!shown) return false;
+      }
       const named = [user.username, user.global_name, memberNicks.get(user.id)]
         .some((name) => name && names.some((prefix) => name.toLowerCase().startsWith(prefix)));
       // Both, as `and_query` has it, each any of its terms.
@@ -297,7 +330,7 @@ export async function serverSettingsRoutes(req: Request, path: string, origin: s
     return json(incidents() ?? {});
   }
 
-  // Server onboarding prompts and membership verification (rules screening).
+  // Server onboarding prompts and Alice's answer to the rules form.
   if ((m = path.match(/^\/guilds\/(\d+)\/onboarding$/)) && method === "GET") {
     if (m[1] !== GUILD) return notFound("Unknown Guild", 10004);
     return json({
@@ -336,21 +369,6 @@ export async function serverSettingsRoutes(req: Request, path: string, origin: s
       onboarding_responses: body.onboarding_responses ?? [],
       onboarding_prompts_seen: body.onboarding_prompts_seen ?? {},
       onboarding_responses_seen: body.onboarding_responses_seen ?? {},
-    });
-  }
-  if ((m = path.match(/^\/guilds\/(\d+)\/member-verification$/)) && method === "GET") {
-    if (m[1] !== GUILD) return notFound("Unknown Guild", 10004);
-    return json({
-      version: "2026-01-01T00:00:00.000000+00:00",
-      description: "Read the rules before chatting.",
-      form_fields: [
-        {
-          field_type: "TERMS",
-          label: "Read and agree to the server rules",
-          required: true,
-          values: ["Be respectful.", "Keep channels on topic."],
-        },
-      ],
     });
   }
   if ((m = path.match(/^\/guilds\/(\d+)\/requests\/@me$/)) && method === "PUT") {

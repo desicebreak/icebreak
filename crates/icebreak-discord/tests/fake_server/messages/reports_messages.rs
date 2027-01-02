@@ -14,7 +14,7 @@ pub(super) async fn reports_a_message_through_its_menu() {
         general,
         ..
     } = Fixture::start("reports_a_message_through_its_menu").await;
-    let menu = discord.message_report_menu().await.unwrap();
+    let menu = discord.report_menu("message").await.unwrap();
     let menu = ReportMenu::parse(&menu).unwrap();
     assert_eq!(menu.name, "message");
     assert_eq!(menu.nodes[&menu.root].children.len(), 4);
@@ -35,13 +35,36 @@ pub(super) async fn reports_a_message_through_its_menu() {
         serde_json::from_str(&control(server, "GET", "/_control/reports", "")).unwrap()
     };
     post_control(server, "/_control/report-refuse?count=1", "");
-    let refused = discord.report_message(&report).await.unwrap_err();
+    let refused = discord.report("message", &report).await.unwrap_err();
     assert!(
         refused.to_string().contains("Reports are unavailable"),
         "{refused}"
     );
     assert_eq!(filed(), json!([]));
 
-    discord.report_message(&report).await.unwrap();
+    discord.report("message", &report).await.unwrap();
     assert_eq!(filed(), json!([report]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
+pub(super) async fn reports_a_server_through_its_menu() {
+    let Fixture {
+        _fake,
+        discord,
+        server,
+        guild,
+        ..
+    } = Fixture::start("reports_a_server_through_its_menu").await;
+    let menu = ReportMenu::parse(&discord.report_menu("guild").await.unwrap()).unwrap();
+    assert_eq!(menu.name, "guild");
+    let report = json!({
+        "version": menu.version, "variant": menu.variant, "name": menu.name,
+        "language": menu.language, "breadcrumbs": [1, 5], "elements": {},
+        "guild_id": guild,
+    });
+    discord.report("guild", &report).await.unwrap();
+    let filed: Value =
+        serde_json::from_str(&control(server, "GET", "/_control/reports", "")).unwrap();
+    assert_eq!(filed, json!([report]));
 }

@@ -18,6 +18,7 @@ pub enum MfaMethod {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsSection {
     Profile,
+    Tag,
     Engagement,
     BoostPerks,
     Emoji,
@@ -26,10 +27,13 @@ pub enum SettingsSection {
     Members,
     Roles,
     Invites,
+    Access,
     Integrations,
     Safety,
     AuditLog,
     Bans,
+    AutoMod,
+    Community,
     Template,
 }
 
@@ -45,12 +49,20 @@ pub enum ServerPicture {
     /// A new emoji's or sticker's.
     Emoji,
     Sticker,
+    /// The picture of the webhook being changed.
+    Webhook,
 }
 
 /// What a page of a Discord server's settings shows, as Discord sent it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ServerSettingsPage {
     Profile(ServerProfile),
+    /// The server's tag, and its settings, whose features and boosts say
+    /// whether it may have one.
+    Tag {
+        tag: TagProfile,
+        settings: GuildSettings,
+    },
     /// Engagement's and Boost Perks', which the guild object holds.
     Guild(GuildSettings),
     Roles(ServerRoles),
@@ -59,10 +71,12 @@ pub enum ServerSettingsPage {
     /// The audit log's newest page.
     AuditLog(AuditLog),
     /// The newest members, as Members first finds them, and how many there
-    /// are in all.
+    /// are in all; and the server's settings, when Discord sent them, which
+    /// say whether its channel list shows Members.
     Members {
         members: Vec<ListedMember>,
         total: Option<u64>,
+        settings: Option<Box<GuildSettings>>,
     },
     /// The server's invites, and its settings, which say whether invites
     /// are paused.
@@ -90,58 +104,16 @@ pub enum ServerSettingsPage {
     Integrations {
         webhooks: Option<Vec<ServerWebhook>>,
         integrations: Option<Vec<ServerIntegration>>,
+        /// This account's own Twitch and YouTube accounts, which the
+        /// server may connect.
+        accounts: Vec<super::LinkedAccount>,
     },
     Template(Option<ServerTemplate>),
-}
-
-/// A webhook listed in Server Settings > Integrations.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServerWebhook {
-    pub id: String,
-    /// 1 incoming, 2 channel follower, 3 application.
-    pub kind: u8,
-    pub channel_id: Option<String>,
-    pub name: String,
-    pub token: Option<String>,
-}
-
-/// A connected bot or integration listed in Server Settings > Integrations.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServerIntegration {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    pub enabled: bool,
-    pub account_name: Option<String>,
-}
-
-/// A server template listed in Server Settings > Server Template.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServerTemplate {
-    pub code: String,
-    pub name: String,
-    pub description: String,
-    pub usage_count: u64,
-    pub creator_name: String,
-    pub is_dirty: bool,
-}
-
-/// What Integrations and Server Template change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ServerSettingsExtraAction {
-    CreateWebhook { channel_id: String, name: String },
-    DeleteWebhook { id: String },
-    CreateTemplate { name: String, description: String },
-    SyncTemplate { code: String },
-    DeleteTemplate { code: String },
-}
-
-/// Result of a [`ServerSettingsExtraAction`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ServerSettingsExtraOutcome {
-    WebhookCreated(ServerWebhook),
-    WebhookDeleted(String),
-    TemplateChanged(Option<ServerTemplate>),
+    Access(ServerAccess),
+    AutoMod(Vec<AutoModRule>),
+    /// The rule a save made or changed.
+    AutoModRule(Box<AutoModRule>),
+    Community(ServerCommunity),
 }
 
 /// A page of a Discord server's audit log, as Discord sends it: its
@@ -205,6 +177,15 @@ pub struct Ban {
     /// Why, as the moderator gave it; none from a ban made while Bans was
     /// open, as in Discord's client.
     pub reason: Option<String>,
+}
+
+/// Who banned someone and when, from the audit log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BanRecord {
+    /// Their username, as the log shows it, where Discord names them.
+    pub by: Option<String>,
+    /// In Unix seconds.
+    pub at: u64,
 }
 
 /// What Roles shows: a server's roles and what they may have.
@@ -370,7 +351,7 @@ pub struct ServerSound {
 pub struct ServerInvite {
     pub code: String,
     pub inviter: Option<RoleMember>,
-    /// The channel it leads to, as `#name`.
+    /// The channel it leads to, as `#name`, or a voice channel's name.
     pub channel: String,
     pub uses: u64,
     /// Its limit, 0 for none.
@@ -381,6 +362,10 @@ pub struct ServerInvite {
     pub roles: Vec<String>,
     /// New members skip join applications.
     pub bypass: bool,
+    /// When it was made, in Unix seconds; 0 when Discord doesn't say.
+    pub created: u64,
+    /// Those it brings leave again once they go offline without a role.
+    pub temporary: bool,
 }
 
 /// A member holding a role, as Manage Members lists them.
@@ -423,11 +408,22 @@ pub struct GuildSettings {
     pub verification_level: u8,
     pub explicit_content_filter: u8,
     pub mfa_level: u8,
+    /// The channel Activity Alerts go to, by its Discord id.
+    pub alerts_channel: Option<String>,
     /// When paused invites and DMs resume, in Unix seconds.
     pub invites_paused_until: Option<u64>,
     pub dms_paused_until: Option<u64>,
     /// The emoji slots its boosts add to each kind's 50, when Discord says.
     pub extra_emoji_slots: Option<u16>,
+    /// The same for its 5 stickers and 8 sounds.
+    pub extra_sticker_slots: Option<u16>,
+    pub extra_sound_slots: Option<u16>,
+    /// Its widget, when Discord says.
+    pub widget: Option<ServerWidget>,
+    /// Where its widget is for anyone, without the `.json` or `.png`.
+    pub widget_address: String,
+    /// Its custom invite link's code, when it has one.
+    pub vanity: Option<String>,
 }
 
 impl GuildSettings {
@@ -435,6 +431,14 @@ impl GuildSettings {
     pub fn has(&self, feature: &str) -> bool {
         self.features.iter().any(|known| known == feature)
     }
+}
+
+/// A server's widget: whether it's on, and the channel its invite leads
+/// to, by its Discord id, if any.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerWidget {
+    pub enabled: bool,
+    pub channel: Option<String>,
 }
 
 /// A Discord server's profile, as Server Profile shows it.
@@ -445,6 +449,36 @@ pub struct ServerProfile {
     /// The address of its icon, when it has one; see
     /// [`MediaCommand::Pictures`].
     pub icon: Option<String>,
+    /// Its banner's colour, `0xrrggbb`, when one was chosen.
+    pub banner: Option<u32>,
+    pub traits: Vec<ServerTrait>,
+    /// The games it says it plays, by application id.
+    pub games: Vec<String>,
+    /// Who may see it: one of [`VISIBILITY_PRIVATE`] and its like.
+    pub visibility: u8,
+    /// About how many members it has, and how many are around.
+    pub members: u64,
+    pub online: u64,
+}
+
+/// Discord's visibility of a profile anyone may see, and of one only the
+/// server's members and those with an invite may.
+pub const VISIBILITY_PUBLIC: u8 = 1;
+pub const VISIBILITY_PRIVATE: u8 = 2;
+
+/// A word or two of what a server is like, with its emoji: a Unicode one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerTrait {
+    pub emoji: Option<String>,
+    pub label: String,
+}
+
+/// A game, by its application id, with its cover's address.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerGame {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
 }
 
 /// What saving a page of a Discord server's settings changes: each field
@@ -456,6 +490,10 @@ pub enum ServerSettingsChange {
         description: Option<String>,
         /// A new icon, or `None` to remove it.
         icon: Option<Option<PickedPicture>>,
+        banner: Option<u32>,
+        traits: Option<Vec<ServerTrait>>,
+        games: Option<Vec<String>>,
+        visibility: Option<u8>,
     },
     /// Engagement's and Boost Perks', saved with `PATCH /guilds/{id}`.
     Guild {
@@ -470,14 +508,37 @@ pub enum ServerSettingsChange {
         progress_bar: Option<bool>,
         verification_level: Option<u8>,
         explicit_content_filter: Option<u8>,
+        /// The server's features, all of them, one added or taken out.
+        features: Option<Vec<String>>,
+        /// Saved on its own, with `PATCH /guilds/{id}/widget`.
+        widget: Option<ServerWidget>,
+    },
+    /// Safety Setup's other fields, saved with `PATCH /guilds/{id}`: every
+    /// feature the server has from now on, and where Activity Alerts go, by
+    /// its Discord id.
+    Safety {
+        features: Option<Vec<String>>,
+        alerts_channel: Option<String>,
     },
     /// Whether moderators need two-factor authentication, 1, or not, 0,
     /// saved with `POST /guilds/{id}/mfa`.
     MfaLevel(u8),
+    /// Server Tag's, saved with `PATCH /guilds/{id}/profile`.
+    Tag(TagChange),
+    /// Boost Perks' custom invite link, or `None` to clear it, saved with
+    /// `PATCH /guilds/{id}/vanity-url`, then what else changed there.
+    Vanity {
+        code: Option<String>,
+        rest: Option<Box<ServerSettingsChange>>,
+    },
     /// Roles': the roles that move, as `(id, position)`, then the open
     /// role, if it changed.
     Roles {
         positions: Vec<(String, i64)>,
         role: Option<Box<RoleChange>>,
     },
+    Access(AccessChange),
+    /// A new AutoMod rule, or one changed.
+    AutoMod(Box<AutoModRule>),
+    Community(CommunityChange),
 }

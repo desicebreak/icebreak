@@ -116,7 +116,7 @@ pub(super) fn command(
             tokio::spawn(async move {
                 let mut asked: Vec<icebreak_discord_proto::widgets::Widget> =
                     widgets.iter().map(asked_widget).collect();
-                discord.name_widgets(&mut asked).await;
+                discord.name_widgets(&user, &mut asked).await;
                 let widgets = widgets
                     .into_iter()
                     .zip(asked)
@@ -292,6 +292,7 @@ fn asked_widget(
         title: widget.title.clone(),
         application: widget.application.clone(),
         lists_games: widget.lists_games,
+        card: None,
         games: widget
             .games
             .iter()
@@ -313,6 +314,7 @@ fn named_widget(
 ) -> icebreak_model::chat::ProfileWidget {
     icebreak_model::chat::ProfileWidget {
         title: named.title,
+        card: named.card,
         application: widget.application,
         lists_games: widget.lists_games,
         games: widget

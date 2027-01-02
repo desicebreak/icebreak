@@ -11,8 +11,12 @@ use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
 use super::{
     profile_actions::{actions, bio, enlarge_button, mutual_line},
+    profile_full,
     profile_head::{names, roles, top},
+    profile_private,
     profile_tabs::{first_activity_card, voice_card},
+    profile_theme::Ground,
+    profile_tools::tools,
 };
 use icebreak_rune_kit::{
     look::{Look, type_},
@@ -44,8 +48,7 @@ pub(super) fn status_line(w: &Window, profile: &Profile) -> Option<String> {
 }
 
 /// The status whole, in a bubble of its own.
-fn status(w: &Window, profile: &Profile) -> Option<El> {
-    let look = &w.look;
+fn status(w: &Window, look: &Look, profile: &Profile) -> Option<El> {
     let line = status_line(w, profile)?;
     Some(
         col()
@@ -62,11 +65,14 @@ fn status(w: &Window, profile: &Profile) -> Option<El> {
 /// The person down the full profile's left, and a phone's page of them: the
 /// banner and avatar, who they are, their buttons and what the profile says.
 pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
-    let look = &w.look;
     let state = w.client.state();
     let profile = &view.profile;
-    let sizes = if view.large && !w.compact() {
-        (140.0, 96.0)
+    let ground = Ground::of(&w.look, profile);
+    let look = &ground.look;
+    let wide = view.large && !w.compact();
+    let sizes = if wide {
+        // As tall as Discord's banners are for the card's width.
+        (profile_full::card_width(w) * 0.36, 96.0)
     } else {
         (112.0, 80.0)
     };
@@ -75,8 +81,9 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
         .px(16.0)
         .pb(16.0)
         .gap(10.0)
-        .child(names(w, profile, false));
-    if let Some(line) = mutual_line(w, view) {
+        .child(names(w, look, profile, false));
+    // The full profile's pages list who and what is shared.
+    if let Some(line) = mutual_line(w, view).filter(|_| !wide) {
         details = details.child(line);
     }
     if let Some(extra_badges) = icebreak_rune_plugins_ui::plugin_profile_badges(w, &profile.id) {
@@ -87,18 +94,21 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
                 .child(extra_badges),
         );
     }
-    if let Some(status) = status(w, profile) {
+    if let Some(status) = status(w, look, profile) {
         details = details.child(status);
     }
-    if let Some(actions) = actions(w, profile) {
-        details = details.child(actions);
-    }
+    let more = if view.large {
+        tools(w, look, profile)
+    } else {
+        vec![]
+    };
+    details = details.children(actions(w, look, profile, more));
     if !view.large {
         details = details.child(enlarge_button(w));
     }
     // The full profile's Activity tab has the call and what they're doing.
     if !view.large
-        && let Some(card) = voice_card(w, &profile.id, true)
+        && let Some(card) = voice_card(w, look, &profile.id, true)
     {
         details = details.child(card);
     }
@@ -112,16 +122,14 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
     if let Some(note) = &view.note {
         details = details.child(text(note).font(type_::SMALL).color(look.muted).wrap());
     }
-    if profile.private {
-        details = details.child(
-            text(tr("Private Profile"))
-                .font(type_::ROW)
-                .color(look.muted),
-        );
+    if profile_private::is(state, profile) {
+        details = details
+            .child(profile_private::bar(look).radius(8.0))
+            .child(profile_private::note(state, look, profile));
     } else {
-        details = body(w, profile, view, details);
+        details = body(w, look, view, details);
     }
-    details = details.children(connections(w, profile));
+    details = details.children(connections(look, profile));
     // One shares every server with oneself, so Discord lists none there.
     if !view.large && state.discord().user.as_deref() != Some(profile.id.as_str()) {
         details = shared(w, profile, details);
@@ -134,16 +142,12 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
                 .child(extra_section),
         );
     }
-    if !state.preview
-        && !profile.id.is_empty()
-        && !profile.id.starts_with('@')
-        && state.discord().user.as_deref() != Some(profile.id.as_str())
-    {
-        details = note_editor(w, &profile.id, details);
+    if keeps_note(w, profile) {
+        details = note_editor(w, look, profile, "profile/note", details);
     }
     col()
         .w_full()
-        .child(top(w, profile, sizes, None, None))
+        .child(top(w, look, profile, sizes, None, None))
         .child(details)
 }
 
@@ -193,15 +197,15 @@ fn section(look: &Look, title: &str) -> El {
         .child(text(title).font(type_::HEADING).color(look.muted))
 }
 
-fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> El {
-    let look = &w.look;
+fn body(w: &Window, look: &Look, view: &ProfileView, mut details: El) -> El {
+    let profile = &view.profile;
     if !view.large
-        && let Some(card) = first_activity_card(w, profile)
+        && let Some(card) = first_activity_card(w, look, profile)
     {
         details = details.child(card);
     }
     if !profile.bio.is_empty() {
-        details = details.child(bio(w, profile, view.large));
+        details = details.child(bio(w, look, profile, (!view.large).then_some(3)));
     }
     if profile.created.is_some() || profile.joined.is_some() {
         let mut since = section(look, tr("Member Since"));
@@ -225,18 +229,17 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
                 .child(text(since).font(type_::SMALL).color(look.secondary)),
         );
     }
-    if let Some(roles) = roles(w, profile) {
+    if let Some(roles) = roles(w, look, profile) {
         details = details.child(section(look, tr("Roles")).child(roles));
     }
     details
 }
 
 /// The accounts they connected, each opening its page.
-pub(super) fn connections(w: &Window, profile: &Profile) -> Option<El> {
+pub(super) fn connections(look: &Look, profile: &Profile) -> Option<El> {
     if profile.connections.is_empty() {
         return None;
     }
-    let look = &w.look;
     let mut list = section(look, tr("Connections"));
     for conn in &profile.connections {
         let mut words = col().grow(1.0).min_w(0.0).child(
@@ -355,9 +358,33 @@ fn shared(w: &Window, profile: &Profile, mut details: El) -> El {
     details
 }
 
-fn note_editor(w: &Window, user: &str, details: El) -> El {
-    let look = &w.look;
-    let id = user.to_owned();
+/// Whether this account can keep a note on them.
+pub(super) fn keeps_note(w: &Window, profile: &Profile) -> bool {
+    let state = w.client.state();
+    !state.preview
+        && !profile.id.is_empty()
+        && !profile.id.starts_with('@')
+        && state.discord().user.as_deref() != Some(profile.id.as_str())
+}
+
+/// The note under `details`, its field and Save keyed under `key`. While the
+/// field is another profile's, one standing over this, the note only shows.
+pub(super) fn note_editor(
+    w: &Window,
+    look: &Look,
+    profile: &Profile,
+    key: &str,
+    details: El,
+) -> El {
+    let id = profile.id.clone();
+    if w.profile_note_user.as_ref() != Some(&id) {
+        return details.child(
+            text(&profile.note)
+                .font(type_::SMALL)
+                .color(look.text)
+                .wrap(),
+        );
+    }
     details
         .child(
             text(tr("Note (only visible to you)"))
@@ -371,7 +398,7 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
                 .items_center()
                 .child(
                     text_input(&w.profile_note, type_::SMALL)
-                        .key("profile/note")
+                        .key(key)
                         .label(tr("Note"))
                         .placeholder(tr("Note"), look.faint)
                         .grow(1.0)
@@ -385,7 +412,7 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
                 )
                 .child(small_button(
                     look,
-                    "profile/note-save",
+                    format!("{key}-save"),
                     tr("Save"),
                     Kind::Plain,
                     move |w| {
@@ -412,10 +439,12 @@ impl WindowProfile for Window {
             .state()
             .profile
             .as_ref()
+            .or(self.client.state().panel_profile.as_ref())
             .map(|view| (view.profile.id.clone(), view.profile.note.clone()));
         match current {
             Some((id, note)) => {
                 if self.profile_note_user.as_deref() != Some(id.as_str()) {
+                    self.save_profile_note();
                     self.profile_note_user = Some(id);
                     self.profile_note_saved.clone_from(&note);
                     self.profile_note = TextEdit::new(note);

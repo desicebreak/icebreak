@@ -84,7 +84,8 @@ The timeline reports leaving that padding immediately, so a new message
 or a read marker update can't pull the view back down. A conversation with
 unread messages opens at the "New" divider, which stays until the conversation
 is left, under a bar over the timeline's
-top that says how many messages are new and jumps to the divider, until the
+top, as wide as the messages, that says how many messages are new and since
+when, jumps to the divider, and has Mark as Read at its end, until the
 newest is read: when the new messages all fit, the bar never shows. A window
 of older messages has the pill back to the present floating over it
 (`present_pill.rs`), which its end leaves room for, and its last row ends
@@ -112,7 +113,9 @@ card's full text width even under a short title. A theme's ground, art and
 outline stop at the card's edge.
 
 The author line has the name (in its role
-colour, else the brightest white), the server tag, a green star for an
+colour, else the brightest white; a display name style's font always shows,
+its colours only while the pointer is on the message, the keyboard is on it or
+its menu is open, as in the DM list: `icebreak_rune_kit::person_name`), the server tag, a green star for an
 author who joined the server in the last week (`new_member`; not a bot, not
 one who left and came back, and not in a server itself under a week old, as
 Discord's client marks them), and, in a forum post, an "OP" tag for the
@@ -174,9 +177,17 @@ slash command, where one may write, is written in the composer
   it's mostly here by the click; the pictures a step either way are asked
   for as it opens. The last four stay decoded until the conversation closes
   or memory runs short (`ImagesAhead`). One still on its way leaves the
-  room empty, and says that it's loading only after 0.4 s. Its name and place among the
-  message's pictures, Zoom In, Save, Share (where the system has a sheet) and Close above, round buttons
-  and the arrow keys stepping through them, and why it can't show when no
+  room empty, and says that it's loading only after 0.4 s. Above it (`viewer/bar.rs`) are who sent it and when, its name, its place among the
+  message's pictures, type, size across and size on disk, and an icon button
+  with a tooltip for everything one may do, with no menu of more: Zoom In;
+  the GIF's star, Copy Image, Copy Media Link, Save, Share (where the system
+  has a sheet) and Open in Browser; Reply, Forward and Jump to Message, which
+  close the viewer; Copy Attachment ID, read from a Discord attachment's
+  address; and Close. One that copies turns into a tick. Those the picture or its message can't take aren't
+  there. On a phone they are a bar at the foot, in as many rows as they need.
+  Several pictures show in small (`viewer/strip.rs`), down the left of a wide
+  window and along the foot of a tall one, all at once: a press shows one. Round
+  buttons and the arrow keys step through them, and why it can't show when no
   source has it. Escape, Close or a click outside closes it, and
   the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune-timeline/src/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
@@ -260,14 +271,24 @@ slash command, where one may write, is written in the composer
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
 - On desktop a floating toolbar shows up to three frequent reactions,
-  Add Reaction, Edit or Reply, Forward and More where available. More
+  Add Reaction, Edit or Reply, Forward and More where available, each with
+  its name in a tip. While Shift is held it also has every other action of the
+  message's menu as an icon button, from the same list (`message_menu/bar.rs`):
+  they stand left of the bar, or under it where the column is narrow, so what
+  was there stays under the pointer. Delete is red and the last of them, and as
+  with Shift anywhere asks nothing; Create Reminder and Apps open their choices
+  in a menu. It shows as Shift goes down and hides as it's let go or the window
+  loses the focus, except that capitals typed with the pointer left on a message
+  don't show it until the pointer moves (`icebreak_rune_kit::message_shift`).
+  A message with no toolbar, as where one may not write, has just these. More
   opens the same menu as a right click. The toolbar sits outside the text
   layout so moving the pointer cannot rewrap a message. Compact layouts
   keep the single More button and inline actions.
-- A message's reaction chips are 30 px
-  tall and wrap onto as
-  many lines as its width asks; after the last one, Discord's add
-  button (34 by 30 px, a smiling face with a plus, its edge lit under the
+- A message's reaction chips (`reaction_chips.rs`) have Discord's sizes: 30 px
+  tall, 4 apart, a 20 px emoji, a faint grey ground that lets what's behind
+  through, and this account's own in the accent with an edge. They wrap onto
+  as many lines as the width asks; after the last one, Discord's add
+  button (34 by 30 px, a smiling face with a plus, its ground lit under the
   pointer) opens the reaction picker where a new reaction may be added. A click on one adds this account's
   reaction or takes it back, while hovering it shows who reacted in a
   tooltip above the chip that stays open as the pointer crosses into it
@@ -279,8 +300,10 @@ slash command, where one may write, is written in the composer
   which slides up to show whole and scrolls only when taller than the
   window. The message stays lit while its menu is open. Its actions include the
   four reactions used most, Add Reaction, View Reactions, Edit, Reply,
-  Forward, Copy Text, Copy Selection, End Poll Now (asked about in the poll's card), Pin or
-  Unpin, Mark Unread, Copy Message Link, Delete and Copy Message ID.
+  Forward, Create Thread, Copy Text, Copy Selection, End Poll Now (asked about in the poll's card), Pin or
+  Unpin, Bookmark, Create Reminder, Apps, Mark Unread, Copy Message Link, Speak,
+  Delete, Report and Copy Message ID. A line parts its groups, whichever rows a
+  message has: reacting, answering, the rest, Delete and Report, and the ID.
   A double left click selects a word and a triple left click selects a
   line of text. Dragging with the left button selects across messages,
   and the selection highlight shows over inline code.

@@ -41,7 +41,14 @@ fn tile(look: &Look) -> El {
 
 /// A picture on the Board, Wishlist or Activity tab; what has none shows
 /// its name's first letter.
-fn showcase(w: &Window, url: Option<&str>, name: &str, side: (f32, f32), initial: f32) -> El {
+pub(super) fn showcase(
+    w: &Window,
+    look: &Look,
+    url: Option<&str>,
+    name: &str,
+    side: (f32, f32),
+    initial: f32,
+) -> El {
     let picture = url
         .and_then(|url| w.client.state().pictures.get(url))
         .and_then(|picture| icebreak_rune_kit::pictures::image_fit(picture, SurfaceFit::Fill));
@@ -50,7 +57,7 @@ fn showcase(w: &Window, url: Option<&str>, name: &str, side: (f32, f32), initial
         None => el()
             .size(side.0, side.1)
             .radius(8.0)
-            .fill(w.look.field)
+            .fill(look.field)
             .center()
             .child(
                 text(
@@ -60,7 +67,7 @@ fn showcase(w: &Window, url: Option<&str>, name: &str, side: (f32, f32), initial
                         .unwrap_or_default(),
                 )
                 .font(rune::TextStyle::new(initial, 700.0))
-                .color(w.look.muted),
+                .color(look.muted),
             ),
     }
 }
@@ -70,8 +77,7 @@ fn showcase(w: &Window, url: Option<&str>, name: &str, side: (f32, f32), initial
 /// Join, or Open once this account is in it ("Join Voice" and "Open Voice"
 /// on the popout), with no button for a channel it may not join. None when
 /// they're in no voice channel this account can see.
-pub fn voice_card(w: &Window, person: &str, popout: bool) -> Option<El> {
-    let look = &w.look;
+pub fn voice_card(w: &Window, look: &Look, person: &str, popout: bool) -> Option<El> {
     let state = w.client.state();
     let (room, channel, server) = voice_spot(state, person)?;
     let listed = state.rooms.iter().find(|listed| listed.id == room);
@@ -163,8 +169,13 @@ pub fn voice_card(w: &Window, person: &str, popout: bool) -> Option<El> {
 /// An activity as its card lays it out: its heading, a title, up to two
 /// lines, the party, how long it has run, and its Rich Presence buttons
 /// when it's someone else's.
-fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) -> Option<El> {
-    let look = &w.look;
+fn activity_card(
+    w: &Window,
+    look: &Look,
+    activity: &Activity,
+    profile: &Profile,
+    own: bool,
+) -> Option<El> {
     let user = (!own).then_some(profile.id.as_str());
     let heading = activity.heading()?;
     let text_of = |words: &Option<Box<str>>| words.as_deref().map(str::to_owned);
@@ -197,7 +208,7 @@ fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) 
     let mut card = col()
         .w_full()
         .gap(3.0)
-        .child(heading_row(w, heading, profile, own, playing))
+        .child(heading_row(w, look, heading, profile, own, playing))
         .child(text(title).font(type_::NAME).color(look.text).wrap());
     for line in lines {
         card = card.child(text(line).font(type_::SMALL).color(look.secondary).wrap());
@@ -211,7 +222,7 @@ fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) 
         card = card.child(
             text(timer(ran))
                 .font(type_::SMALL)
-                .color(icebreak_rune_kit::look::rgb(0x43b581)),
+                .color(look.name(0x43b581, look.sidebar)),
         );
     }
     if activity.kind == activity::Kind::Streaming
@@ -252,8 +263,14 @@ fn activity_card(w: &Window, activity: &Activity, profile: &Profile, own: bool) 
 
 /// An activity's heading, with Discord's More menu at its end on anyone's
 /// but a bot's; on one's own game it offers its privacy too.
-fn heading_row(w: &Window, heading: String, profile: &Profile, own: bool, game: bool) -> El {
-    let look = &w.look;
+fn heading_row(
+    w: &Window,
+    look: &Look,
+    heading: String,
+    profile: &Profile,
+    own: bool,
+    game: bool,
+) -> El {
     let words = text(heading)
         .font(type_::SMALL)
         .color(look.muted)
@@ -287,7 +304,7 @@ fn heading_row(w: &Window, heading: String, profile: &Profile, own: bool, game: 
 }
 
 /// The first activity as the panel's card shows it.
-pub fn first_activity_card(w: &Window, profile: &Profile) -> Option<El> {
+pub fn first_activity_card(w: &Window, look: &Look, profile: &Profile) -> Option<El> {
     let own = w.client.state().discord().user.as_deref() == Some(profile.id.as_str());
     let activities = if profile.activities.is_empty() && own {
         &w.client.state().discord().activities
@@ -296,11 +313,11 @@ pub fn first_activity_card(w: &Window, profile: &Profile) -> Option<El> {
     };
     activity::shown(activities)
         .into_iter()
-        .find_map(|activity| activity_card(w, activity, profile, own))
+        .find_map(|activity| activity_card(w, look, activity, profile, own))
 }
 
 /// Someone's activities, as their cards, the call they're in first.
-pub fn activity_cards(w: &Window, profile: &Profile, popout: bool) -> Vec<El> {
+pub fn activity_cards(w: &Window, look: &Look, profile: &Profile, popout: bool) -> Vec<El> {
     let state = w.client.state();
     let own = state.discord().user.as_deref() == Some(profile.id.as_str());
     let activities = if profile.activities.is_empty() && own {
@@ -309,20 +326,19 @@ pub fn activity_cards(w: &Window, profile: &Profile, popout: bool) -> Vec<El> {
         &profile.activities
     };
     let mut cards = Vec::new();
-    if let Some(card) = voice_card(w, &profile.id, popout) {
-        cards.push(tile(&w.look).child(card));
+    if let Some(card) = voice_card(w, look, &profile.id, popout) {
+        cards.push(tile(look).child(card));
     }
     cards.extend(
         activity::shown(activities)
             .into_iter()
-            .filter_map(|activity| activity_card(w, activity, profile, own)),
+            .filter_map(|activity| activity_card(w, look, activity, profile, own)),
     );
     cards
 }
 
 /// What they did lately from Discord's outbox, under its heading.
-pub fn recent(w: &Window, profile: &Profile) -> Vec<El> {
-    let look = &w.look;
+pub fn recent(w: &Window, look: &Look, profile: &Profile) -> Vec<El> {
     let mut list = Vec::new();
     if !profile.recent.is_empty() {
         list.push(
@@ -364,6 +380,7 @@ pub fn recent(w: &Window, profile: &Profile) -> Vec<El> {
                 .fill(look.raised)
                 .child(showcase(
                     w,
+                    look,
                     entry.picture.as_deref(),
                     &entry.title,
                     (60.0, 60.0),
@@ -398,33 +415,58 @@ fn layout(widget: &ProfileWidget) -> Layout {
     }
 }
 
-fn games(widget: &ProfileWidget, expanded: bool) -> &[ProfileGame] {
-    if expanded {
-        &widget.games
-    } else {
-        &widget.games[..widget.games.len().min(layout(widget).preview)]
-    }
+/// How many of a widget's games show before it's expanded: on a card `wide`
+/// points wide, two lines of covers when that's more than Discord shows.
+fn preview(widget: &ProfileWidget, wide: Option<f32>) -> usize {
+    let layout = layout(widget);
+    let Some(wide) = wide.filter(|_| !layout.details) else {
+        return layout.preview;
+    };
+    let across = ((wide - 2.0 * CARD_PAD + COVER_GAP) / (COVER.0 + COVER_GAP)) as usize;
+    layout.preview.max(2 * across)
 }
 
+/// A board card's padding, and its covers' size and the gap between them.
+const CARD_PAD: f32 = 14.0;
+const COVER: (f32, f32) = (82.0, 110.0);
+const COVER_GAP: f32 = 10.0;
+/// About how wide a card is in the editor.
+const EDITOR: f32 = 440.0;
+
 fn cover(w: &Window, game: &ProfileGame) -> El {
-    showcase(w, game.icon.as_deref(), &game.name, (82.0, 110.0), 22.0).label(&game.name)
+    showcase(w, &w.look, game.icon.as_deref(), &game.name, COVER, 22.0).label(&game.name)
 }
 
 /// The board's widgets, each with its games. `prefix` keys the cards;
-/// `in_editor` words the subtitle of one being edited.
+/// `wide` is how wide each is, and none in the editor, whose cards say how
+/// many games they take.
 pub fn board_cards(
     w: &Window,
     profile: &Profile,
     expanded: &HashSet<usize>,
     prefix: &str,
-    in_editor: bool,
+    wide: Option<f32>,
     toggle: Toggle,
 ) -> Vec<El> {
     let look = &w.look;
     let mut list = Vec::new();
     for (index, widget) in profile.widgets.iter().enumerate() {
+        if let Some(shown) = &widget.card {
+            list.push(super::profile_game_card::view(
+                w,
+                widget,
+                shown,
+                wide.unwrap_or(EDITOR),
+            ));
+            continue;
+        }
         let open = expanded.contains(&index);
-        let visible = games(widget, open);
+        let first = preview(widget, wide).min(widget.games.len());
+        let visible = if open {
+            &widget.games[..]
+        } else {
+            &widget.games[..first]
+        };
         let layout = layout(widget);
         let mut card = col().w_full().gap(10.0).child(
             text(&widget.title)
@@ -432,7 +474,7 @@ pub fn board_cards(
                 .color(look.text)
                 .truncate(),
         );
-        if in_editor && widget.lists_games && !widget.games.is_empty() {
+        if wide.is_none() && widget.lists_games && !widget.games.is_empty() {
             card = card.child(
                 text(if layout.most == 1 {
                     tr("Choose 1 game").to_owned()
@@ -444,7 +486,7 @@ pub fn board_cards(
             );
         }
         if widget.lists_games && !layout.details {
-            let mut grid = row().w_full().gap(10.0).flex_wrap();
+            let mut grid = row().w_full().gap(COVER_GAP).flex_wrap();
             for game in visible {
                 grid = grid.child(cover(w, game));
             }
@@ -486,7 +528,7 @@ pub fn board_cards(
                     .child(words),
             );
         }
-        if games(widget, false).len() < widget.games.len() {
+        if first < widget.games.len() {
             card = card.child(icebreak_rune_kit::widgets::small_button(
                 look,
                 format!("{prefix}/widget/{index}"),
@@ -506,7 +548,7 @@ pub fn board_cards(
                     .color(look.muted),
             );
         }
-        list.push(tile(look).padding(14.0).child(card));
+        list.push(tile(look).padding(CARD_PAD).child(card));
     }
     list
 }
@@ -525,6 +567,7 @@ pub fn wishlist_cards(w: &Window, items: &[WishlistItem]) -> El {
                 .fill(look.raised)
                 .child(showcase(
                     w,
+                    look,
                     item.picture.as_deref(),
                     &item.name,
                     (148.0, 148.0),

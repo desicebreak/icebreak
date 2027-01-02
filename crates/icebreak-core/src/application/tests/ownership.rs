@@ -79,6 +79,7 @@ fn members(app: &mut Application) {
         result: Ok(ServerSettingsPage::Members {
             members: vec![member("1", false), member("2", false), member("9", true)],
             total: Some(3),
+            settings: None,
         }),
     }));
 }

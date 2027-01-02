@@ -5,7 +5,8 @@ pub(crate) mod art;
 mod row_line;
 
 pub(crate) use art::urls;
-pub use art::{plate as nameplate, tag_chip};
+pub use art::{animated, plate as nameplate, tag_chip};
+pub use row_line::view as activity_line;
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
@@ -13,7 +14,7 @@ use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 
-use icebreak_app_state::{Action, OverlayAction};
+use icebreak_app_state::{Action, Navigation, OverlayAction};
 use icebreak_model::chat::{ChatMember, Presence};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
@@ -30,11 +31,14 @@ use icebreak_rune_plugins_ui::look::Sized;
 
 pub const WIDTH: f32 = 264.0;
 pub(crate) const HEIGHT: f32 = 43.0;
+/// The owner's crown, as Discord's.
+const CROWN: u32 = 0xf0b132;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
     let look = &w.look;
     let count = w.roster.len(state);
+    let owner = owner(w);
     let list = if count == 0 {
         let status = match &state.members {
             Some(Err(error)) => *error,
@@ -82,7 +86,10 @@ pub fn view(w: &Window) -> El {
                                     .truncate(),
                             )
                     }
-                    Line::Person(member) => person(w, member, row_prefs),
+                    Line::Person(member) => {
+                        let owns = owner.as_deref() == Some(member.id.as_str());
+                        person(w, member, row_prefs, owns)
+                    }
                     Line::Waiting => row()
                         .h(HEIGHT)
                         .w_full()
@@ -270,7 +277,19 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
     false
 }
 
-fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
+/// The user id of whoever owns the open server or made the open group DM,
+/// whom the list crowns.
+fn owner(w: &Window) -> Option<String> {
+    let state = w.client.state();
+    let room = state.selected.as_deref()?;
+    let directory = state.directory_of(room);
+    match directory.server_info(room) {
+        Some(server) => server.owner,
+        None => directory.group_owner(room),
+    }
+}
+
+fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs, owns: bool) -> El {
     let look = &w.look;
     let ring = if w.compact() { look.sidebar } else { look.chat };
     let face = avatar(w, member.avatar.as_deref(), &member.name, 32., None, ring);
@@ -318,6 +337,19 @@ fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
         row().w_full().gap(4.).items_center().child(label),
         prefs,
     );
+    if owns {
+        let what = match w.client.state().navigation {
+            Navigation::Server(_) => tr("Server Owner"),
+            _ => tr("Group Owner"),
+        };
+        name = name.child(
+            rune::icon(&icons::CROWN, 14.0)
+                .color(rgb(CROWN))
+                .key("member/owner")
+                .label(what)
+                .help(what),
+        );
+    }
     // Discord's boost gem, which says since when, where Settings shows it.
     if let Some(since) = member.boosting_since
         && prefs.boost_gems
@@ -336,11 +368,9 @@ fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
     if let Some(activity) = &member.activity {
         let plated = member.nameplate.is_some() && prefs.nameplates;
         let ink = if plated { look.secondary } else { look.muted };
-        details = details.child(row_line::view(w, member, activity, ink).pr(if plated {
-            40.
-        } else {
-            0.
-        }));
+        details = details.child(
+            row_line::view(w, &member.activities, activity, ink).pr(if plated { 40. } else { 0. }),
+        );
     }
     let user = member.id.clone();
     let menu_user = member.id.clone();

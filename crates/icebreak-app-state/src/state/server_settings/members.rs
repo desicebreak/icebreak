@@ -1,11 +1,13 @@
 //! Members, as Discord's server settings list them: the server's members,
+//! a chunk at a time as the list comes near the end of those fetched.
 //! (the behaviour is in the admin area; this file holds the types)
 
 pub use icebreak_protocol::chat::MEMBERS_CHUNK;
-use icebreak_protocol::chat::{ListedMember, MembersQuery};
-
-/// The page sizes Members offers, as Discord's footer does.
-pub const MEMBER_PAGE_SIZES: [usize; 4] = [12, 25, 50, 100];
+use icebreak_protocol::chat::{
+    GuildSettings, ListedMember, MembersFilter, MembersQuery, PruneQuery,
+};
+use std::collections::HashSet;
+use std::ops::Range;
 
 /// Discord's orders, after its own: by when members joined the server,
 /// newest or oldest first, then by when they joined Discord.
@@ -16,6 +18,18 @@ pub const MEMBER_SORTS: [&str; 4] = [
     icebreak_text::i18n::later("Joined Discord (Oldest first)"),
 ];
 
+/// The days without a visit Prune offers, as Discord's does.
+pub const PRUNE_DAYS: [u8; 3] = [1, 7, 30];
+
+/// How many members past the last one in view are fetched before they're
+/// scrolled to: some ten screens, so the end never comes into view while
+/// Discord answers.
+const AHEAD: usize = 150;
+/// How many members around those in view have their pictures ready.
+const AROUND: usize = 24;
+/// The most members Discord sends at once.
+const MOST: usize = 1000;
+
 /// Something done on Members.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemberInput {
@@ -23,8 +37,52 @@ pub enum MemberInput {
     Search(String),
     /// One of [`MEMBER_SORTS`], from 1.
     Sort(u8),
-    Page(usize),
-    PageSize(usize),
+    /// The column filters, as they now stand.
+    Filter(MembersFilter),
+    /// The rows now in view, which fetch those to come.
+    View(Range<usize>),
+    /// Ask again for what Discord didn't send.
+    Retry,
+    /// Tick or untick a member, or every one fetched.
+    Select(String),
+    SelectAll,
+    SelectNone,
+    ShowInChannels,
+    /// Open Prune, Ban or Give Role over the page.
+    AskPrune,
+    AskBan,
+    AskRole,
+    PruneDays(u8),
+    PruneRole(String),
+    /// One of [`crate::state::BAN_HISTORY`].
+    BanHistory(usize),
+    PickRole(String),
+    /// Do what's asked, with the reason typed.
+    Confirm(String),
+    Cancel,
+}
+
+/// What Members asks before it's done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MembersAsk {
+    /// Prune, and how many it would kick once Discord counted them.
+    Prune {
+        query: PruneQuery,
+        count: Option<u64>,
+    },
+    /// Ban the ticked members this account may, by id, and how much of
+    /// what they wrote goes.
+    Ban { users: Vec<String>, history: usize },
+    /// Give the ticked members a role.
+    Role(Option<String>),
+}
+
+/// A question over Members, and how answering it goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MembersDialog {
+    pub ask: MembersAsk,
+    pub sending: bool,
+    pub error: Option<String>,
 }
 
 /// Members, as fetched so far.
@@ -39,16 +97,25 @@ pub struct MembersPage {
     /// The last member of Discord's last chunk, in its order, by when they
     /// joined and their id: where the next chunk starts.
     pub after: Option<(u64, String)>,
-    /// The search and order asked for.
+    /// The search, order and filters asked for.
     pub text: String,
     pub sort: u8,
-    /// From 0.
-    pub page: usize,
-    pub page_size: usize,
+    pub filter: MembersFilter,
+    /// The rows in view.
+    pub view: Range<usize>,
     /// What Discord is asked for.
     pub asking: Option<MembersQuery>,
     /// Discord is indexing the server first.
     pub indexing: bool,
+    /// What Discord didn't send, and why.
+    pub failed: Option<(MembersQuery, String)>,
+    /// The ticked members, by id.
+    pub selected: HashSet<String>,
+    pub dialog: Option<MembersDialog>,
+    /// The server's settings, when Discord sent them, and the switch over
+    /// the list while Discord takes it.
+    pub settings: Option<Box<GuildSettings>>,
+    pub switching: bool,
 }
 
 impl MembersPage {
@@ -60,10 +127,15 @@ impl MembersPage {
             after: None,
             text: String::new(),
             sort: 0,
-            page: 0,
-            page_size: MEMBER_PAGE_SIZES[0],
+            filter: MembersFilter::default(),
+            view: 0..0,
             asking: None,
             indexing: false,
+            failed: None,
+            selected: HashSet::new(),
+            dialog: None,
+            settings: None,
+            switching: false,
         };
         page.take(&MembersQuery::default(), members, total);
         page
@@ -73,10 +145,10 @@ impl MembersPage {
         self.asking.is_some()
     }
 
-    /// Whether a search or an order is chosen, which Discord's client
-    /// heads "Search Results".
+    /// Whether a search, an order or a filter is chosen, which Discord's
+    /// client heads "Search Results".
     pub fn searched(&self) -> bool {
-        !self.text.is_empty() || self.sort != 0
+        !self.text.is_empty() || self.sort != 0 || !self.filter.is_empty()
     }
 
     /// How many members match: Discord's count, or those fetched when it
@@ -88,46 +160,93 @@ impl MembersPage {
             .unwrap_or(fetched)
     }
 
-    pub fn pages(&self) -> usize {
-        usize::try_from(self.count())
-            .unwrap_or(usize::MAX)
-            .div_ceil(self.page_size)
-            .max(1)
+    /// Whether the server lists Members over its channels; none for a
+    /// Community server, which always does, or while it isn't known.
+    pub fn in_channels(&self) -> Option<bool> {
+        let settings = self.settings.as_ref()?;
+        (!settings.has("COMMUNITY"))
+            .then(|| settings.has("ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY"))
     }
 
-    /// The members on the page shown, of those fetched.
-    pub fn on_page(&self) -> &[ListedMember] {
-        let start = (self.page * self.page_size).min(self.members.len());
-        let end = (start + self.page_size).min(self.members.len());
-        &self.members[start..end]
+    /// The members in view and a few either side, whose pictures show or
+    /// are about to.
+    pub fn around(&self) -> &[ListedMember] {
+        let start = self
+            .view
+            .start
+            .saturating_sub(AROUND)
+            .min(self.members.len());
+        let end = (self.view.end + AROUND).min(self.members.len());
+        &self.members[start..end.max(start)]
     }
 
     /// Discord sent `members` for `query`: the first chunk, or the next.
-    pub fn take(&mut self, query: &MembersQuery, members: Vec<ListedMember>, total: Option<u64>) {
+    pub fn take(
+        &mut self,
+        query: &MembersQuery,
+        mut members: Vec<ListedMember>,
+        total: Option<u64>,
+    ) {
         self.asking = None;
         self.indexing = false;
-        self.more = members.len() >= query.chunk();
-        self.total = total;
-        if let Some(last) = members.last() {
-            self.after = Some((last.joined, last.person.id.clone()));
+        self.failed = None;
+        if total.is_some() {
+            self.total = total;
         }
-        if query.after.is_none() {
-            self.members = members;
-        } else {
-            self.members.extend(members);
-        }
-        // In the order chosen, as Discord's client sorts what it fetched.
+        let full = members.len() >= query.chunk();
+        let last = members
+            .last()
+            .map(|last| (last.joined, last.person.id.clone()));
         let sort = self.sort;
-        self.members.sort_by(|a, b| {
-            let id = |member: &ListedMember| member.person.id.parse::<u64>().unwrap_or_default();
-            match sort {
-                2 => a.joined.cmp(&b.joined),
-                3 => id(b).cmp(&id(a)),
-                4 => id(a).cmp(&id(b)),
-                _ => b.joined.cmp(&a.joined),
+        members.sort_by(|a, b| order(sort, a, b));
+        if query.after.is_some() {
+            // A member who rejoined meanwhile stays where they're listed.
+            let known: HashSet<&str> = self
+                .members
+                .iter()
+                .map(|member| member.person.id.as_str())
+                .collect();
+            members.retain(|member| !known.contains(member.person.id.as_str()));
+            self.members.append(&mut members);
+        } else if full && self.members.len() > members.len() {
+            // The list again, as after a change: those fetched past this
+            // chunk stay, and the list where it's scrolled to.
+            if let Some(end) = members.last().cloned() {
+                let known: HashSet<String> = members
+                    .iter()
+                    .map(|member| member.person.id.clone())
+                    .collect();
+                self.members.retain(|member| {
+                    order(sort, member, &end).is_gt() && !known.contains(&member.person.id)
+                });
+                members.append(&mut self.members);
+                self.members = members;
             }
-        });
-        self.page = self.page.min(self.pages() - 1);
+            return;
+        } else {
+            self.members = members;
+        }
+        self.more = full;
+        self.after = last.or_else(|| self.after.take());
+        if query.after.is_none() {
+            let listed: HashSet<&str> = self
+                .members
+                .iter()
+                .map(|member| member.person.id.as_str())
+                .collect();
+            self.selected.retain(|user| listed.contains(user.as_str()));
+        }
+    }
+
+    /// Takes members who were kicked or banned off the list.
+    pub fn forget(&mut self, users: &[String]) {
+        let gone: HashSet<&str> = users.iter().map(String::as_str).collect();
+        let before = self.members.len();
+        self.members
+            .retain(|member| !gone.contains(member.person.id.as_str()));
+        let went = (before - self.members.len()) as u64;
+        self.total = self.total.map(|total| total.saturating_sub(went));
+        self.selected.retain(|user| !gone.contains(user.as_str()));
     }
 
     /// What to ask for to search for `text`, from the start.
@@ -137,7 +256,7 @@ impl MembersPage {
             return None;
         }
         self.text = text;
-        self.restart()
+        Some(self.restart())
     }
 
     pub fn sort_by(&mut self, sort: u8) -> Option<MembersQuery> {
@@ -145,63 +264,112 @@ impl MembersPage {
             return None;
         }
         self.sort = sort;
-        self.restart()
+        Some(self.restart())
+    }
+
+    pub fn filter_by(&mut self, filter: MembersFilter) -> Option<MembersQuery> {
+        if filter == self.filter {
+            return None;
+        }
+        self.filter = filter;
+        Some(self.restart())
     }
 
     /// A new search: the list empties until Discord answers.
-    pub fn restart(&mut self) -> Option<MembersQuery> {
+    pub fn restart(&mut self) -> MembersQuery {
         self.members.clear();
+        self.selected.clear();
         self.total = None;
         self.more = false;
         self.after = None;
-        self.page = 0;
-        Some(self.ask(None))
+        self.view = 0..0;
+        self.ask(None, MEMBERS_CHUNK)
     }
 
-    /// The same search again, keeping the page, as after a member's change.
+    /// The same search again, as after a member's change, for as many as
+    /// are fetched, as far as Discord sends at once.
     pub fn again(&mut self) -> MembersQuery {
-        self.ask(None)
+        let limit = self.members.len().next_multiple_of(MEMBERS_CHUNK);
+        self.ask(None, limit.clamp(MEMBERS_CHUNK, MOST))
     }
 
-    /// Goes to a page; one past those fetched asks for the next chunk.
-    pub fn go(&mut self, page: usize) -> Option<MembersQuery> {
-        if page >= self.pages() {
-            return None;
-        }
-        self.page = page;
-        self.fetch_for_page()
+    /// The rows in view are now these: what to ask for when few of those
+    /// fetched are left past them.
+    pub fn look(&mut self, view: Range<usize>) -> Option<MembersQuery> {
+        self.view = view;
+        self.ahead()
     }
 
-    /// Shows `size` members a page, keeping the first one shown in view.
-    pub fn resize(&mut self, size: usize) -> Option<MembersQuery> {
-        if !MEMBER_PAGE_SIZES.contains(&size) || size == self.page_size {
-            return None;
-        }
-        let first = self.page * self.page_size;
-        self.page_size = size;
-        self.page = (first / size).min(self.pages() - 1);
-        self.fetch_for_page()
-    }
-
-    /// Asks for the next chunk when the page shown goes past those
-    /// fetched.
-    pub fn fetch_for_page(&mut self) -> Option<MembersQuery> {
-        let end = (self.page + 1) * self.page_size;
-        if end <= self.members.len() || !self.more || self.fetching() {
+    /// Asks for the next chunk when the rows in view are near the end of
+    /// those fetched.
+    pub fn ahead(&mut self) -> Option<MembersQuery> {
+        if self.view.end + AHEAD < self.members.len()
+            || !self.more
+            || self.fetching()
+            || self.failed.is_some()
+        {
             return None;
         }
         let after = self.after.clone()?;
-        Some(self.ask(Some(after)))
+        Some(self.ask(Some(after), MEMBERS_CHUNK))
     }
 
-    pub fn ask(&mut self, after: Option<(u64, String)>) -> MembersQuery {
+    /// Asks again for what Discord didn't send.
+    pub fn retry(&mut self) -> Option<MembersQuery> {
+        let (query, _) = self.failed.take()?;
+        self.asking = Some(query.clone());
+        Some(query)
+    }
+
+    fn ask(&mut self, after: Option<(u64, String)>, limit: usize) -> MembersQuery {
         let query = MembersQuery {
             text: self.text.clone(),
             sort: self.sort,
+            filter: Box::new(self.filter.clone()),
             after,
-            limit: (5 * self.page_size).max(MEMBERS_CHUNK),
+            limit,
         };
+        self.failed = None;
         self.asking = Some(query.clone());
         query
+    }
+
+    /// Ticks or unticks a member, or with all of them ticked, none.
+    pub fn select(&mut self, user: String) {
+        if !self.selected.remove(&user)
+            && self.members.iter().any(|member| member.person.id == user)
+        {
+            self.selected.insert(user);
+        }
+    }
+
+    pub fn all_selected(&self) -> bool {
+        !self.members.is_empty() && self.selected.len() == self.members.len()
+    }
+
+    pub fn select_all(&mut self) {
+        if self.all_selected() {
+            self.selected.clear();
+        } else {
+            self.selected = self
+                .members
+                .iter()
+                .map(|member| member.person.id.clone())
+                .collect();
+        }
+    }
+}
+
+/// Discord's order `sort` of two members, ties by id.
+fn order(sort: u8, a: &ListedMember, b: &ListedMember) -> std::cmp::Ordering {
+    let id = |member: &ListedMember| member.person.id.parse::<u64>().unwrap_or_default();
+    let joined = |a: &ListedMember, b: &ListedMember| {
+        a.joined.cmp(&b.joined).then_with(|| id(a).cmp(&id(b)))
+    };
+    match sort {
+        2 => joined(a, b),
+        3 => id(b).cmp(&id(a)),
+        4 => id(a).cmp(&id(b)),
+        _ => joined(b, a),
     }
 }

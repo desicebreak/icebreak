@@ -4,16 +4,24 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, Navigation, OverlayAction, PlaceAction};
-use icebreak_model::chat::{ChatServer, Permission};
+use icebreak_model::{
+    chat::{ChatServer, Permission},
+    ids,
+};
 use icebreak_rune_kit::icons;
-use icebreak_text::i18n::{fill, tr};
+use icebreak_text::{
+    clock,
+    i18n::{fill, tr},
+};
 use rune::{Align, El, col, el, row, text, text_input};
 
 use super::channels::WIDTH;
 use icebreak_rune_kit::{
     look::{rgb, type_},
+    times::WindowTimes,
     window::Window,
 };
+use icebreak_rune_plugins_ui::look::Sized;
 use icebreak_rune_server_admin::boosts::PINK;
 
 /// The boosts the goal counts to, as Discord's bar.
@@ -100,22 +108,57 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
         })
 }
 
-/// Discord's badge before the name of a verified or a Community server.
+/// Discord's badge before the name of a verified, a Community or a boosted
+/// server: pink once it's boosted, which its tip says with the level.
 pub fn badge(w: &Window, id: &str) -> Option<El> {
     let server = w.client.state().servers.iter().find(|s| s.id == id)?;
-    let (icon, key) = if server.verified {
-        (&icons::VERIFIED, "server/verified")
+    let level = server.premium_tier;
+    let (icon, key, what) = if server.verified {
+        (&icons::VERIFIED, "server/verified", tr("Verified server"))
     } else if server.community {
-        (&icons::COMMUNITY, "server/community")
+        (
+            &icons::COMMUNITY,
+            "server/community",
+            tr("Community server"),
+        )
+    } else if level.is_some() {
+        (&icons::SCALLOP, "server/boosted", "")
     } else {
         return None;
     };
-    Some(icons::draw(icon, 18.0, w.look.text).key(key).ml(4.0))
+    let boosted = level.map(|level| fill(tr("Boost level {}"), &[&level]));
+    let tip = match boosted {
+        Some(boosted) if what.is_empty() => boosted,
+        Some(boosted) => format!("{what} · {boosted}"),
+        None => what.to_owned(),
+    };
+    let ink = if level.is_some() {
+        rgb(PINK)
+    } else {
+        w.look.text
+    };
+    // A server with no badge of its own has the level written in its scallop.
+    let number = level.filter(|_| key == "server/boosted").map(|level| {
+        row().size(18.0, 18.0).absolute(0.0, 0.0).center().child(
+            text(level.to_string())
+                .font(rune::TextStyle::new(11.0, 800.0))
+                .color(w.look.sidebar),
+        )
+    });
+    Some(
+        el().key(key)
+            .ml(4.0)
+            .label(tip.as_str())
+            .help(tip)
+            .size(18.0, 18.0)
+            .child(icons::draw(icon, 18.0, ink))
+            .children(number),
+    )
 }
 
 /// Everything under the header the open server adds: the boost goal, then
-/// the Events, Browse channels and Server Boosts rows it shows, and the line
-/// Discord draws under them.
+/// the Events, Channels & Roles (or Browse Channels) and Server Boosts rows
+/// it shows, and the line Discord draws under them.
 pub fn server_top(w: &Window) -> Option<El> {
     let Navigation::Server(id) = &w.client.state().navigation else {
         return None;
@@ -128,8 +171,8 @@ pub fn server_top(w: &Window) -> Option<El> {
         .pt(13.)
         .gap(2.0);
     let mut any = false;
-    if let Some(boosts) = server.boosts {
-        top = top.child(boost_goal(w, boosts));
+    if let Some(boosts) = server.boosts.filter(|_| w.prefs.flag("boost_goal", true)) {
+        top = top.child(boost_goal(w, boosts).mb(6.0));
         any = true;
     }
     let app = &w.client.app;
@@ -160,11 +203,17 @@ pub fn server_top(w: &Window) -> Option<El> {
     }
     if server.community && w.client.state().discord().online {
         let open = w.client.state().browse.is_some();
+        // With onboarding, its page changes the roles picked there too.
+        let words = if server.onboarding {
+            tr("Channels & Roles")
+        } else {
+            tr("Browse Channels")
+        };
         top = top.child(link(
             w,
             "sidebar/browse",
             &icons::LIST_SEARCH,
-            tr("Browse channels"),
+            words,
             open,
             |w| w.dispatch(Action::Overlay(OverlayAction::BrowseChannels)),
         ));
@@ -192,28 +241,90 @@ pub fn server_top(w: &Window) -> Option<El> {
     })
 }
 
-/// The scheduled events a server has, under its Events row.
+/// The scheduled events a server has, under its Events row, each with when
+/// and where; one opens its card. Who may adds another.
 fn events_list(w: &Window, server: &ChatServer) -> El {
     let look = &w.look;
     // Under the row's words, past its icon.
-    let mut list = col().w_full().pl(34.0).pr(8.0).pt(2.0).pb(6.0).gap(4.0);
+    let mut list = col().w_full().pl(26.0).pt(2.0).pb(6.0).gap(2.0);
     if server.events.is_empty() {
         list = list.child(
             text(tr("No upcoming events"))
                 .font(type_::SMALL)
-                .color(look.muted),
+                .color(look.muted)
+                .px(8.0)
+                .py(4.0),
         );
     }
+    let now = clock::now_ms() / 1000;
+    let guild = ids::split_server(&server.id).unwrap_or_default();
     for event in &server.events {
-        let line = match &event.location {
-            Some(place) => format!("{} · {place}", event.name),
-            None => event.name.clone(),
+        let when = match u64::try_from(event.start) {
+            Ok(_) if event.active => tr("Happening now").to_owned(),
+            Ok(start) => clock::event(start, None, now, w.twelve_hour()),
+            Err(_) => String::new(),
         };
+        let line = match &event.location {
+            Some(place) => format!("{when} · {place}"),
+            None => when,
+        };
+        let (guild, id) = (guild.to_owned(), event.id.clone());
         list = list.child(
-            text(line)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
+            col()
+                .key(format!("sidebar/event/{}", event.id))
+                .role("button")
+                .label(&event.name)
+                .focusable(true)
+                .w_full()
+                .px(8.0)
+                .py(4.0)
+                .radius(6.0)
+                .hover(look.hover)
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Place(PlaceAction::OpenEventLink {
+                        guild: guild.clone(),
+                        event: id.clone(),
+                    }));
+                })
+                .child(
+                    text(event.name.clone())
+                        .font(type_::ROW)
+                        .color(look.text)
+                        .truncate(),
+                )
+                .child(
+                    text(line)
+                        .font(type_::SMALL)
+                        .color(look.secondary)
+                        .truncate(),
+                ),
+        );
+    }
+    if w.client.state().discord().online && w.client.app.may(&server.id, Permission::CreateEvents) {
+        let id = server.id.clone();
+        list = list.child(
+            row()
+                .key("sidebar/new-event")
+                .role("button")
+                .label(tr("Create Event"))
+                .focusable(true)
+                .w_full()
+                .h(28.0)
+                .px(8.0)
+                .gap(6.0)
+                .items_center()
+                .radius(6.0)
+                .hover(look.hover)
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Place(PlaceAction::OpenNewEvent(id.clone())));
+                })
+                .child(icons::draw(&icons::ADD, 14.0, look.secondary))
+                .child(
+                    text(tr("Create Event"))
+                        .font(type_::SMALL)
+                        .color(look.secondary)
+                        .truncate(),
+                ),
         );
     }
     list
@@ -255,12 +366,17 @@ fn link(
 
 /// Discord's boost goal under the server's name: a pill whose pink fill is
 /// the share of the goal the boosts reach, with "Boost Goal" and how many
-/// of the goal's boosts.
+/// of the goal's boosts. It opens the Server Boosts dialog, which says what
+/// the server has.
 fn boost_goal(w: &Window, boosts: u32) -> El {
     let look = &w.look;
     let share = (boosts as f32 / BOOST_GOAL as f32).clamp(0.0, 1.0);
     let inner = PILL - 4.0;
-    let width = WIDTH - 16.0;
+    // Inside the sidebar's padding and its frame.
+    let shown = w.sidebar_width(w.plugin_size(Sized::SidebarWidth).unwrap_or(WIDTH));
+    let width = shown - 18.0;
+    let count = fill(tr("{0}/{1} Boosts"), &[&boosts, &BOOST_GOAL]);
+    let narrow = width < 200.0;
     let mut track = row().w(width - 4.0).h(inner);
     if share > 0.0 {
         track = track.child(
@@ -274,10 +390,17 @@ fn boost_goal(w: &Window, boosts: u32) -> El {
         track = track.child(el().grow(1.0 - share));
     }
     el().key("sidebar/boost-goal")
+        .role("button")
+        .label(format!("{}: {count}", tr("Boost Goal")))
+        .help(tr("Server Boosts"))
+        .focusable(true)
+        .on_press(|w: &mut Window| w.areas.server_admin.boosts_open = true)
         .w(width)
         .h(PILL)
         .radius(PILL / 2.0)
         .fill(look.field)
+        .border(1.0, look.line)
+        .hover(look.hover)
         .child(track.absolute(2.0, 2.0))
         .child(
             row()
@@ -295,9 +418,16 @@ fn boost_goal(w: &Window, boosts: u32) -> El {
                         .truncate(),
                 )
                 .child(
-                    text(fill(tr("{0}/{1} Boosts"), &[&boosts, &BOOST_GOAL]))
-                        .font(type_::SMALL)
-                        .color(look.secondary),
+                    text(if narrow {
+                        format!("{boosts}/{BOOST_GOAL}")
+                    } else {
+                        count
+                    })
+                    .font(type_::SMALL)
+                    .color(look.secondary),
+                )
+                .children(
+                    (!narrow).then(|| icons::draw(&icons::CHEVRON_RIGHT, 14.0, look.secondary)),
                 ),
         )
 }

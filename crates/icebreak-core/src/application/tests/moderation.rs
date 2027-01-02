@@ -3,8 +3,8 @@
 use super::*;
 use icebreak_discord_proto::ready::permission;
 use icebreak_protocol::chat::{
-    Ban, BansAction, GuildSettings, RoleMember, ServerSettingsChange, ServerSettingsPage,
-    SettingsSection,
+    Ban, BanRecord, BansAction, GuildSettings, RoleMember, ServerSettingsChange,
+    ServerSettingsPage, SettingsSection,
 };
 
 const SERVER: &str = "discord:10";
@@ -77,12 +77,16 @@ fn moderation_lists_safety_setup_with_manage_server_the_log_with_its_permission_
         app.settings_sections(SERVER),
         [
             SettingsSection::Profile,
+            SettingsSection::Tag,
             SettingsSection::Engagement,
             SettingsSection::BoostPerks,
             SettingsSection::Members,
             SettingsSection::Invites,
+            SettingsSection::Access,
             SettingsSection::Integrations,
             SettingsSection::Safety,
+            SettingsSection::AutoMod,
+            SettingsSection::Community,
             SettingsSection::Template
         ]
     );
@@ -169,7 +173,7 @@ fn safety_setup_saves_each_choice_as_its_made_and_puts_it_back_if_refused() {
 }
 
 #[test]
-fn bans_page_search_and_revoke_as_discords_client_does() {
+fn bans_load_search_and_revoke_as_discords_client_does() {
     let mut app = discord_server_granting(permission::BAN_MEMBERS);
     let loading = open(&mut app, SettingsSection::Bans);
     assert!(matches!(
@@ -189,17 +193,19 @@ fn bans_page_search_and_revoke_as_discords_client_does() {
         section: SettingsSection::Bans,
         result: Ok(ServerSettingsPage::Bans(first)),
     }));
-    assert_eq!(bans(&app).pages(), 11);
+    assert_eq!(bans(&app).matches.len(), BANS_BATCH);
 
-    // The page past those fetched asks for the next batch.
-    let more = app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Page(10))));
+    // The last of those fetched coming on the screen asks for the next batch.
+    let more = app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Seen(
+        980..1000,
+    ))));
     assert_eq!(asked(&more), Some(&BansAction::More("1099".into())));
     app.apply(Event::Server(ServerEvent::BansLoaded {
         server: SERVER.into(),
         searched: false,
         result: Ok(vec![ban("5000", "Mallory", Some("spam"))]),
     }));
-    assert_eq!(bans(&app).on_page().len(), 1);
+    assert_eq!(bans(&app).matches.len(), BANS_BATCH + 1);
 
     // A search asks Discord, and shows what it and those fetched match.
     app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Query(
@@ -207,8 +213,7 @@ fn bans_page_search_and_revoke_as_discords_client_does() {
     ))));
     let search = app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Search)));
     assert_eq!(asked(&search), Some(&BansAction::Search("mal".into())));
-    assert_eq!(bans(&app).page, 0);
-    assert_eq!(bans(&app).shown().len(), 1);
+    assert_eq!(bans(&app).matches.len(), 1);
 
     // Revoke Ban lifts it, and the dialog closes.
     app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Open(
@@ -225,7 +230,7 @@ fn bans_page_search_and_revoke_as_discords_client_does() {
         user: "5000".into(),
         result: Ok(()),
     }));
-    assert!(bans(&app).open.is_none() && bans(&app).shown().is_empty());
+    assert!(bans(&app).open.is_none() && bans(&app).matches.is_empty());
 
     // A ban made elsewhere shows, without a reason.
     app.apply(Event::Server(ServerEvent::ServerBan {
@@ -233,12 +238,12 @@ fn bans_page_search_and_revoke_as_discords_client_does() {
         ban: Box::new(ban("6000", "Malcolm", None)),
         banned: true,
     }));
-    assert_eq!(bans(&app).shown().len(), 1);
+    assert_eq!(bans(&app).matches.len(), 1);
     assert!(!settings(&app).changed() && !settings(&app).saving);
 }
 
 #[test]
-fn only_ban_members_revokes_a_ban() {
+fn only_ban_members_revokes_a_ban_and_only_view_audit_log_looks_one_up() {
     let mut app = discord_server_granting(permission::VIEW_AUDIT_LOG);
     open(&mut app, SettingsSection::Bans);
     app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
@@ -254,4 +259,32 @@ fn only_ban_members_revokes_a_ban() {
         app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Unban)))
             .is_empty()
     );
+    // Nor does it look one up without View Audit Log.
+    let trace = |app: &mut Application| {
+        app.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Trace(
+            "5".into(),
+        ))))
+    };
+    assert_eq!(
+        asked(&trace(&mut app)),
+        Some(&BansAction::Trace("5".into()))
+    );
+    assert!(trace(&mut app).is_empty(), "once");
+    app.apply(Event::Server(ServerEvent::BanTraced {
+        server: SERVER.into(),
+        user: "5".into(),
+        found: Some(BanRecord {
+            by: Some("bob".into()),
+            at: 7,
+        }),
+    }));
+    assert_eq!(bans(&app).record("5").map(|record| record.at), Some(7));
+    let mut app = discord_server_granting(permission::BAN_MEMBERS);
+    open(&mut app, SettingsSection::Bans);
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
+        server: SERVER.into(),
+        section: SettingsSection::Bans,
+        result: Ok(ServerSettingsPage::Bans(vec![ban("5", "Mallory", None)])),
+    }));
+    assert!(trace(&mut app).is_empty());
 }

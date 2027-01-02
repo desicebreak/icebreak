@@ -383,3 +383,75 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
     app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(asked(&app.dispatch(press("s3", 1, false, None))).len(), 1);
 }
+
+#[test]
+fn a_dms_panel_asks_once_for_what_it_shows_but_not_a_private_wishlist() {
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status};
+    let came = |profile: Profile| {
+        Event::People(PeopleEvent::Profile {
+            user: "2".into(),
+            result: Ok(Box::new(profile)),
+        })
+    };
+    let panel = |private: bool| {
+        let mut profile = full_profile_with_tabs(false)
+            .state
+            .profile
+            .map(|view| view.profile.clone())
+            .unwrap();
+        profile.wishlist_place.as_mut().unwrap().private = private;
+        let mut app = new_application();
+        app.apply(discord_event(Snapshot {
+            status: Status::Online,
+            conversations: vec![Arc::new(Conversation {
+                id: "30".into(),
+                name: "Bea".into(),
+                person: Some("2".into()),
+                people: 2,
+                ..Default::default()
+            })],
+            ..Default::default()
+        }));
+        app.dispatch(Action::ShowProfilePanel(true));
+        assert!(app.state.panel_profile.as_ref().unwrap().loading);
+        let asked = app.apply(came(profile.clone()));
+        (app, asked, profile)
+    };
+    let count = |asked: &[Effect]| {
+        asked
+            .iter()
+            .filter(|effect| {
+                matches!(
+                    effect,
+                    Effect::Backend(Command::People(
+                        PeopleCommand::ProfileRecent { .. } | PeopleCommand::ProfileBoard { .. }
+                    ))
+                )
+            })
+            .count()
+    };
+    let wishes = |asked: &[Effect]| {
+        asked
+            .iter()
+            .filter(|effect| wishlist_asked(std::slice::from_ref(effect)).is_some())
+            .count()
+    };
+    let (mut app, asked, profile) = panel(false);
+    assert_eq!((count(&asked), wishes(&asked)), (2, 1));
+    let again = app.apply(came(profile));
+    assert_eq!((count(&again), wishes(&again)), (0, 0), "once");
+    app.apply(Event::People(PeopleEvent::ProfileRecent {
+        user: "2".into(),
+        recent: vec![RecentActivity::default()],
+    }));
+    app.apply(Event::People(PeopleEvent::Wishlist {
+        id: "90".into(),
+        wishlist: Wishlist::Loaded(Vec::new()),
+    }));
+    let shown = &app.state.panel_profile.as_ref().unwrap().profile;
+    assert_eq!(shown.recent.len(), 1);
+    assert_eq!(shown.wishlist, Wishlist::Loaded(Vec::new()));
+
+    let (_, asked, _) = panel(true);
+    assert_eq!((count(&asked), wishes(&asked)), (2, 0));
+}

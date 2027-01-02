@@ -24,8 +24,7 @@ pub enum Animate {
     Focused,
     Always,
     Never,
-    /// Only the one the pointer is on, which Rune's pictures don't take yet,
-    /// so they keep still.
+    /// Only the one the pointer is on.
     Hover,
 }
 

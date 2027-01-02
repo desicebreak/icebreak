@@ -64,6 +64,27 @@ export function png(width: number, height: number, pixel: (x: number, y: number)
   return new Uint8Array(Buffer.concat(parts));
 }
 
+/** Five discs, three over two, where a badge pack has its badges. */
+export function badgePack(path: string): Uint8Array {
+  const hue = crc32(new TextEncoder().encode(path));
+  const centers = [[124, 142], [300, 142], [476, 142], [210, 304], [386, 304]];
+  return png(600, 440, (x, y) => {
+    const at = centers.findIndex(([cx, cy]) => Math.hypot(x - cx!, y - cy!) < 62);
+    if (at < 0) return [0, 0, 0, 0];
+    const shade = (shift: number) => 90 + (((hue >>> shift) + at * 47) % 160);
+    return [shade(0), shade(8), shade(16), 255];
+  });
+}
+
+/** A tag's badge: a disc of its primary colour in a ring of its secondary. */
+export function tagBadge(primary: string, secondary: string): Uint8Array {
+  const rgb = (hex: string) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return png(32, 32, (x, y) => {
+    const far = Math.hypot(x - 15.5, y - 15.5);
+    return far < 10 ? [...rgb(primary), 255] : far < 15 ? [...rgb(secondary), 255] : [0, 0, 0, 0];
+  });
+}
+
 /** An animated PNG that loops, showing `perSecond` of its frames a second. */
 export function apng(width: number, height: number, frames: ((x: number, y: number) => number[])[], perSecond = 10): Uint8Array {
   // The first frame's data is the PNG's own IDAT; each other's goes in an fdAT

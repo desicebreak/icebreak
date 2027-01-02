@@ -22,6 +22,8 @@ const IS_LIVE: u64 = 3;
 const AGGREGATE_RANGE: u64 = 4;
 /// An [`AGGREGATE_RANGE`]'s `range` for a week.
 const RANGE_WEEK: u64 = 1;
+/// A trait's `type` saying for how many days running something was played.
+const STREAK_DAYS: u64 = 8;
 /// A trait's `type` saying how many times something happened in its range.
 const AGGREGATE_COUNT: u64 = 12;
 
@@ -117,6 +119,10 @@ fn parse_entry(content: &Value) -> Option<Entry> {
         tracks: trait_of(AGGREGATE_COUNT)
             .and_then(|count| count["count"].as_u64())
             .map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
+        streak: trait_of(STREAK_DAYS)
+            .and_then(|streak| streak["streak_count_days"].as_u64())
+            .map(|days| u32::try_from(days).unwrap_or(u32::MAX))
+            .filter(|days| *days > 1),
     })
 }
 
@@ -170,10 +176,11 @@ mod tests {
     #[test]
     fn a_finished_entry_is_not_live() {
         let entry = feed(json!({
-            "id": ID, "author_id": "7", "content_type": 1, "traits": [],
+            "id": ID, "author_id": "7", "content_type": 1, "traits": [{"type": 8, "streak_count_days": 5}],
             "extra": {"game_name": "Factorio"},
         }));
         assert!(!entry.entries[0].live_at(0));
+        assert_eq!(entry.entries[0].streak, Some(5));
     }
 
     #[test]

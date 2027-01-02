@@ -21,8 +21,7 @@ use icebreak_rune_kit::{
     widgets::{Kind, small_button},
 };
 
-pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
-    let look = &w.look;
+pub(super) fn actions(w: &Window, look: &Look, profile: &Profile, more: Vec<El>) -> Option<El> {
     if let Some((target, change)) = &w.profile_confirm
         && target == &profile.id
     {
@@ -87,9 +86,9 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
         lines = lines.child(asked);
         any = true;
     }
-    // One line whatever's offered: the main button takes the room the
-    // square ones leave.
-    let mut bar = row().w_full().gap(8.0).items_center();
+    // The main button takes the room the square ones leave; where they don't
+    // fit beside it, they go on under it.
+    let mut bar = row().w_full().gap(8.0).items_center().flex_wrap();
     let mut main = false;
     if own(w.client.state(), profile) && discord(profile) {
         bar = bar.child(wide(
@@ -160,7 +159,8 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
         });
         main = true;
     }
-    any |= main;
+    any |= main || !more.is_empty();
+    bar = bar.children(more);
     for (choice, key, icon, label, change) in [
         (
             MenuChoice::Unfriend,
@@ -268,6 +268,8 @@ pub(super) fn request(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> 
 }
 
 const BUTTON: f32 = 32.0;
+/// The least room for a button with its words.
+const MAIN: f32 = 110.0;
 
 /// A button with its words, over the room its line has left.
 fn wide(
@@ -289,7 +291,7 @@ fn wide(
         .label(label)
         .focusable(true)
         .grow(1.0)
-        .min_w(0.0)
+        .min_w(MAIN)
         .h(BUTTON)
         .px(10.0)
         .gap(6.0)
@@ -310,7 +312,7 @@ fn wide(
 }
 
 /// A square button drawn as its icon, whose tip says what it does.
-fn square(
+pub(super) fn square(
     look: &Look,
     key: &str,
     icon: &'static rune::Icon,
@@ -368,14 +370,16 @@ pub(super) fn enlarge(w: &mut Window, tab: Option<Tab>) {
     let full = &mut w.areas.profile.full;
     full.tab = tab;
     full.search = TextEdit::default();
-    if !w
-        .client
-        .state()
-        .profile
-        .as_ref()
-        .is_some_and(|view| view.large)
-    {
-        w.dispatch(Action::EnlargeProfile);
+    let state = w.client.state();
+    match &state.profile {
+        Some(view) if view.large => {}
+        Some(_) => w.dispatch(Action::EnlargeProfile),
+        // From the panel beside the DM.
+        None => {
+            if let Some(dm) = state.one_to_one().map(|room| room.id.clone()) {
+                w.dispatch(Action::ShowDmProfile(dm));
+            }
+        }
     }
 }
 
@@ -391,25 +395,24 @@ pub(super) fn enlarge_button(w: &Window) -> El {
     .w_full()
 }
 
-/// The bio: three lines and "View full bio" on the card, whole elsewhere.
-pub(super) fn bio(w: &Window, profile: &Profile, large: bool) -> El {
-    let look = &w.look;
-    let field = icebreak_rune_kit::markdown::field(w, format!("bio/{}", profile.id), &profile.bio);
-    let long = profile.bio.lines().count() > 3 || profile.bio.chars().count() > 150;
-    if large || !long {
-        return field;
-    }
+/// About how many characters of a bio a card has room for on a line.
+const LINE: usize = 50;
+
+/// The bio: its first `lines` and "View full bio" under them if there's
+/// more, or whole without.
+pub(super) fn bio(w: &Window, look: &Look, profile: &Profile, lines: Option<usize>) -> El {
+    let whole =
+        || icebreak_rune_kit::markdown::field(w, format!("bio/{}", profile.id), &profile.bio);
+    let Some(first) = lines.and_then(|lines| first_lines(&profile.bio, lines)) else {
+        return whole();
+    };
+    let most = look.size.body().line_height * lines.unwrap_or_default() as f32;
+    let first = icebreak_rune_kit::markdown::field(w, format!("bio-first/{}", profile.id), first);
     col()
         .w_full()
         .gap(4.0)
-        .child(
-            // Three whole lines, whatever size messages are read at.
-            col()
-                .w_full()
-                .max_h(look.size.body().line_height * 3.0)
-                .clip_rounded(0.0)
-                .child(field),
-        )
+        // A single line longer than that is cut.
+        .child(col().w_full().max_h(most).clip_rounded(0.0).child(first))
         .child(
             row()
                 .key("profile/view-bio")
@@ -423,4 +426,34 @@ pub(super) fn bio(w: &Window, profile: &Profile, large: bool) -> El {
                         .color(look.text),
                 ),
         )
+}
+
+/// The whole lines of a bio that fit in about `most` of a card's, at least
+/// one; none when all of it does.
+fn first_lines(bio: &str, most: usize) -> Option<&str> {
+    let mut taken = 0;
+    let mut end = 0;
+    for line in bio.split_inclusive('\n') {
+        taken += line.trim_end().chars().count().div_ceil(LINE).max(1);
+        if taken > most {
+            let end = if end == 0 { line.len() } else { end };
+            return Some(bio[..end].trim_end());
+        }
+        end += line.len();
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_bio_is_cut_between_its_lines() {
+        assert_eq!(first_lines("one\ntwo", 2), None);
+        assert_eq!(first_lines("one\n\ntwo\nthree", 3), Some("one\n\ntwo"));
+        let long = "x".repeat(LINE * 3);
+        assert_eq!(first_lines(&long, 2), Some(long.as_str()));
+        assert_eq!(first_lines(&format!("é\n{long}"), 2), Some("é"));
+    }
 }
