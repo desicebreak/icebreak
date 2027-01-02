@@ -6477,7 +6477,7 @@ msgstr "Označit vše jako přečtené?"
 msgid "Mark As Read"
 msgstr "Označit jako přečtené"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Označit jako přečtené"
 
@@ -6697,7 +6697,7 @@ msgstr "Žádosti o zprávy"
 msgid "Message {}"
 msgstr "Zpráva {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Zprávy"
 
@@ -7064,7 +7064,7 @@ msgstr "Nová skupinová přímá zpráva"
 msgid "New Kalimba"
 msgstr "Nová kalimba"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Nová zpráva"
 
@@ -7548,6 +7548,10 @@ msgstr "Nebyl odeslán. Icebreak jej odesílá, až se spojení vrátí."
 msgid "Not sent."
 msgstr "Nebyl odeslán"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Neodesláno. Pro odeslání otevři Icebreak."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Nebylo odesláno. Server tento zprávu odmítl."
@@ -7967,6 +7971,10 @@ msgstr "Otevřít výběr samolepek"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Otevřít opět captcha"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Pro odeslání otevři konverzaci."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -9003,7 +9011,7 @@ msgstr "Nahradit"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Nahraďte přehledy serverů v uzavřených složkách jedním barvovým ikonou."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Odpovědět"
 
@@ -10138,6 +10146,10 @@ msgstr "Signály"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Odhlásí Icebreak z Discordu na tomto zařízení."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Tiché zprávy"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12938,6 +12950,10 @@ msgstr "Včera"
 msgid "Yesterday at {time}"
 msgstr "Včera v {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Ty"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Před nahráním můžeš přidat komentář."
@@ -13212,6 +13228,10 @@ msgstr "Ozvěnu a šum odstraňuje místo Icebreaku tvůj telefon."
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "Váš profil v {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "Tvoje odpověď pro {} nebyla odeslána"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

@@ -56,6 +56,7 @@ class IcebreakActivity : RuneActivity() {
         CallService.attach(applicationContext)
         ScreenShare.attach(applicationContext)
         MessageService.attach(applicationContext)
+        Conversations.attach(applicationContext)
         Connectivity.watch(applicationContext)
         current = this
         super.onCreate(savedInstanceState)

@@ -6477,7 +6477,7 @@ msgstr "Адзначыць усё як прачытанае?"
 msgid "Mark As Read"
 msgstr "Адзначыць як прачытанае"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Пазначыць як прачытанае"
 
@@ -6697,7 +6697,7 @@ msgstr "Запыты на паведамленні"
 msgid "Message {}"
 msgstr "Паведамленне {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Паведамленні"
 
@@ -7064,7 +7064,7 @@ msgstr "Новая група DM"
 msgid "New Kalimba"
 msgstr "Новая калімба"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Новае паведамленне"
 
@@ -7548,6 +7548,10 @@ msgstr "Не адпраўлена яшчэ. Icebreak адпраўляе яго, 
 msgid "Not sent."
 msgstr "Не адпраўлены."
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Не адпраўлена. Адкрыйце Icebreak, каб адправіць."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Сэрвер адмовіў ад гэтага паведамлення."
@@ -7967,6 +7971,10 @@ msgstr "Адкрыты налепчык"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Адчыніце капча зноў"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Адкрыйце размову, каб адправіць яго."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -9003,7 +9011,7 @@ msgstr "Замяніць"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Замяняць прэв'ю сервераў у закрытых папках адным каляровым значком."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Адказаць"
 
@@ -10138,6 +10146,10 @@ msgstr "Сігналы"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Выходзіць з Discord у Icebreak на гэтай прыладзе."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Ціхія паведамленні"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12938,6 +12950,10 @@ msgstr "Учора"
 msgid "Yesterday at {time}"
 msgstr "Учора ў {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Вы"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Вы можаце дадаць каментарыі перад загрузкай."
@@ -13212,6 +13228,10 @@ msgstr "Рэха і шум прыбірае тэлефон, а не Icebreak."
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "Ваш профіль у {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "Ваш адказ для {} не адпраўлены"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

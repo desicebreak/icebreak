@@ -223,6 +223,7 @@ impl PluginsCallsChat for Application {
                     body: text,
                     picture: None,
                     call: false,
+                    from: None,
                     mention: false,
                     quiet: false,
                     volume: None,

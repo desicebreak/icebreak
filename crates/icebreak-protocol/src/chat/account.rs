@@ -75,6 +75,9 @@ pub struct Alert {
     pub picture: Option<Arc<Picture>>,
     /// A call ringing this account, rather than a message.
     pub call: bool,
+    /// Who wrote it and where, for a system that shows a conversation rather
+    /// than a line; none for what isn't a message.
+    pub from: Option<AlertFrom>,
     /// A message mentioning this account.
     pub mention: bool,
     /// It shows without its sound, as a plugin gating it asked.
@@ -85,6 +88,15 @@ pub struct Alert {
     /// The plugin that sent it with `notify.send`, which a click on it may
     /// be for.
     pub plugin: Option<PluginAlert>,
+}
+
+/// A message's author and its conversation, apart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AlertFrom {
+    pub author: String,
+    /// The conversation's name; none for a direct message, which is its
+    /// author's.
+    pub place: Option<String>,
 }
 
 /// A plugin's own notification: which plugin, and what a click on it does

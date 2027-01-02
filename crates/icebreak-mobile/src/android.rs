@@ -26,6 +26,7 @@ struct Bridge {
     activity: GlobalRef,
     calls: GlobalRef,
     messages: GlobalRef,
+    talks: GlobalRef,
     screen: GlobalRef,
 }
 
@@ -35,6 +36,7 @@ pub(crate) enum Class {
     Activity,
     Calls,
     Messages,
+    Talks,
     Screen,
 }
 
@@ -52,6 +54,7 @@ pub(crate) fn with_class<T>(
         Class::Activity => &bridge.activity,
         Class::Calls => &bridge.calls,
         Class::Messages => &bridge.messages,
+        Class::Talks => &bridge.talks,
         Class::Screen => &bridge.screen,
     };
     // SAFETY: the class is a global reference that lives as long as `bridge`.
@@ -185,10 +188,11 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
         env.find_class(name)
             .and_then(|class| env.new_global_ref(class))
     };
-    if let (Ok(activity), Ok(calls), Ok(messages), Ok(screen)) = (
+    if let (Ok(activity), Ok(calls), Ok(messages), Ok(talks), Ok(screen)) = (
         find("dev/icebreak/IcebreakActivity"),
         find("dev/icebreak/CallService"),
         find("dev/icebreak/MessageService"),
+        find("dev/icebreak/Conversations"),
         find("dev/icebreak/ScreenShare"),
     ) && let Ok(vm) = env.get_java_vm()
     {
@@ -197,6 +201,7 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
             activity,
             calls,
             messages,
+            talks,
             screen,
         });
         crate::android_screen::install();

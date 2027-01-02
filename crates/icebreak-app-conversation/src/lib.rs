@@ -51,7 +51,8 @@ pub mod traits {
     pub use super::calls::CallsActions;
     pub use super::commands::{CommandsActions, CommandsQueries};
     pub use super::compose::{
-        ComposeActions, ComposeQueries, ComposeSendActions, ComposeStagedActions,
+        ComposeActions, ComposeAnswerActions, ComposeQueries, ComposeSendActions,
+        ComposeStagedActions,
     };
     pub use super::emoji::{EmojiActions, EmojiQueries};
     pub use super::ephemeral::EphemeralActions;

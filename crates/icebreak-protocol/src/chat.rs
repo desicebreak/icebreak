@@ -26,7 +26,7 @@ mod settings;
 mod settings_extras;
 mod view;
 
-pub use account::{Alert, DiscordAccount, ForwardFailure, Notification, PluginAlert};
+pub use account::{Alert, AlertFrom, DiscordAccount, ForwardFailure, Notification, PluginAlert};
 pub use actions::{
     BansAction, EmojiAction, InvitesAction, MEMBERS_CHUNK, MembersQuery, PickedSound, RoleAction,
     SoundAction, SoundForm, StickerAction, StickerForm,

@@ -312,6 +312,12 @@ pub enum Action {
         user: String,
         text: String,
     },
+    /// Answer a conversation from its notification, without opening it: the
+    /// message is sent and the conversation read.
+    AnswerNotified {
+        room: String,
+        text: String,
+    },
     /// Show or hide the other person's profile beside a one-to-one DM.
     ShowProfilePanel(bool),
     /// Ignore a Discord user's friend request, or cancel this account's.

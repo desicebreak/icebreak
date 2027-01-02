@@ -18,6 +18,7 @@ impl ActionsMessages for Application {
         match action {
             Action::MessagePerson(user) => self.message_person(user),
             Action::MessageFromProfile { user, text } => self.message_from_profile(user, text),
+            Action::AnswerNotified { room, text } => self.answer(room, text),
             Action::ShowProfilePanel(shown) => {
                 self.state.profile_panel = shown;
                 self.show_panel_profile()

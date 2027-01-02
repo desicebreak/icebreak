@@ -4,10 +4,12 @@ use crate::prelude::*;
 use crate::*;
 use icebreak_model::chat::{MAX_FILES, Staged};
 
+mod answers;
 mod drafts;
 mod sending;
 mod staged;
 
+pub use answers::ComposeAnswerActions;
 pub use drafts::ComposeActions;
 pub use sending::ComposeSendActions;
 pub use staged::ComposeStagedActions;

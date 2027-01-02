@@ -24,6 +24,7 @@ fn a_gating_plugins_buttons_go_on_icebreaks_own_notification() {
         body: "hi".into(),
         picture: None,
         call: false,
+        from: None,
         mention: false,
         quiet: false,
         volume: None,

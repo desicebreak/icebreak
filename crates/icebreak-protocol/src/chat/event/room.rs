@@ -137,6 +137,13 @@ pub enum RoomEvent {
         room: String,
         result: Result<(), String>,
     },
+    /// [`RoomCommand::Answer`]'s message went, or why it didn't, with what it
+    /// said.
+    Answered {
+        room: String,
+        body: String,
+        result: Result<(), String>,
+    },
     /// A message was forwarded to `room`, with the message added to it, or
     /// what fell short.
     Forwarded {

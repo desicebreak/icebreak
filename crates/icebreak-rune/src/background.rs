@@ -16,7 +16,10 @@ use std::{
 
 use icebreak_app_state::Action;
 use icebreak_model::network::Network;
-use icebreak_protocol::{chat::Alert, desktop::background::Notice};
+use icebreak_protocol::{
+    chat::Alert,
+    desktop::background::{Notice, Talk, TalkWords},
+};
 use icebreak_text::i18n::tr;
 use rune::Tx;
 
@@ -49,6 +52,12 @@ pub(crate) trait WindowBackground {
     /// How `alert` sounds as a phone's notification, which the system plays
     /// while Icebreak isn't in front: not at all with its sound turned off.
     fn phone_alert(&self, alert: &mut Alert);
+    /// Adds a message's `alert` to its conversation's notification; false for
+    /// one that isn't a message's, or where the system has no such.
+    fn talk(&mut self, alert: &Alert) -> bool;
+    /// Takes the notifications of conversations that were read, here or on
+    /// another device.
+    fn sync_talks(&mut self);
 }
 
 /// Whether a phone keeps the connection in the background: the person wants
@@ -205,6 +214,60 @@ impl WindowBackground for Window {
             icebreak_audio::sounds::Sound::Message
         };
         alert.quiet |= self.prefs.sounds.gain(sound) <= 0.0;
+    }
+
+    fn talk(&mut self, alert: &Alert) -> bool {
+        let (Some(phone), Some(from), None) =
+            (&self.around.phone.system, &alert.from, &alert.plugin)
+        else {
+            return false;
+        };
+        let shown = phone.talk(&Talk {
+            room: alert.room.clone(),
+            author: from.author.clone(),
+            place: from.place.clone(),
+            body: if self.prefs.notification_text {
+                alert.body.clone()
+            } else {
+                tr("New message").into()
+            },
+            picture: alert.picture.clone(),
+            quiet: alert.quiet,
+            words: TalkWords {
+                channel: tr("Messages").into(),
+                quiet_channel: tr("Silent messages").into(),
+                reply: tr("Reply").into(),
+                read: tr("Mark as Read").into(),
+                you: tr("You").into(),
+                unsent: tr("Not sent. Open Icebreak to send it.").into(),
+            },
+        });
+        let talks = &mut self.around.phone.talks;
+        if shown && !talks.iter().any(|(room, _)| *room == alert.room) {
+            talks.push((alert.room.clone(), false));
+        }
+        shown
+    }
+
+    fn sync_talks(&mut self) {
+        let background = &mut self.around.phone;
+        let Some(phone) = &background.system else {
+            return;
+        };
+        let rooms = &self.client.state().rooms;
+        background.talks.retain_mut(|(room, was_unread)| {
+            let unread = rooms
+                .iter()
+                .find(|listed| listed.id == *room)
+                .is_some_and(|listed| listed.unread > 0);
+            // A notification can come before its room's count.
+            let read = *was_unread && !unread;
+            *was_unread |= unread;
+            if read {
+                phone.talk_read(room);
+            }
+            !read
+        });
     }
 }
 

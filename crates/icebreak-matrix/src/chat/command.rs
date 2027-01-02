@@ -125,6 +125,12 @@ impl Matrix {
                 }
                 let _ = events.send(Event::Room(RoomEvent::SendResult { room, body, result }));
             }
+            Command::Room(RoomCommand::Answer { room, body }) => {
+                let result = answer(session, client, &room, &body)
+                    .await
+                    .map_err(Into::into);
+                let _ = events.send(Event::Room(RoomEvent::Answered { room, body, result }));
+            }
             Command::Room(RoomCommand::Edit { room, item, body }) => {
                 let result = edit(session, open.as_ref(), &room, &item, &body)
                     .await

@@ -26,6 +26,12 @@ pub enum RoomCommand {
         options: SendOptions,
         files: Vec<OutgoingFile>,
     },
+    /// Send `body` to a conversation that needn't be open, as its
+    /// notification's Reply does. [`super::RoomEvent::Answered`] follows.
+    Answer {
+        room: String,
+        body: String,
+    },
     Edit {
         room: String,
         item: String,
@@ -367,6 +373,7 @@ impl RoomCommand {
         match self {
             Self::Open(_) | Self::CloseRoom => Route::Every,
             Self::Send { room, .. }
+            | Self::Answer { room, .. }
             | Self::Edit { room, .. }
             | Self::React { room, .. }
             | Self::Reactors { room, .. }

@@ -156,6 +156,7 @@ impl WindowUpdates for Window {
             body: tr("Click to see what's new.").into(),
             picture: None,
             call: false,
+            from: None,
             mention: false,
             quiet: false,
             volume: None,

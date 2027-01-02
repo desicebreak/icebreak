@@ -18,7 +18,7 @@ mod sends;
 
 pub use live_events::live;
 pub use results::finished;
-use sends::{forward, peek, send_poll, unreads};
+use sends::{answer, forward, peek, send_poll, unreads};
 
 /// Why a Discord command fails for a room that isn't Discord's.
 pub(super) const NOT_DISCORD: &str = "That isn't a Discord room.";
@@ -203,6 +203,10 @@ pub fn command(
         | Command::Room(RoomCommand::Later(room))
         | Command::Room(RoomCommand::Around { room, .. })
         | Command::Room(RoomCommand::Present(room)) => room.clone(),
+        Command::Room(RoomCommand::Answer { room, body }) => {
+            answer(discord, room, body, events);
+            return;
+        }
         Command::Room(RoomCommand::Forward {
             request,
             room,

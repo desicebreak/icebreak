@@ -78,6 +78,9 @@ pub struct Backgrounding {
     pub allowed: bool,
     /// A clicked notification's conversation, until it's listed.
     pub opening: Option<(String, Instant)>,
+    /// The conversations with a notification up, and whether each has shown
+    /// unread since: one that was, and isn't any more, was read.
+    pub talks: Vec<(String, bool)>,
 }
 
 impl Default for Around {
