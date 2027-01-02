@@ -1,6 +1,7 @@
 """The background connection of scripts/test-android: with the app swiped away,
 at Home, locked and dozing, or its process gone, a message still notifies and a
-tap on the notification opens its conversation. The switch in Settings ends the
+tap on the notification opens its conversation; its Reply sends an answer and
+its Mark as Read reads it, without opening the app. The switch in Settings ends the
 service and its permanent notification.
 
 Run by itself it does only these steps, from a signed-in start:
@@ -13,6 +14,7 @@ import re
 import signal
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 from android_device import (INSPECT, KEY_BACK, KEY_HOME, KEY_SLEEP, KEY_WAKEUP, PACKAGE, ROOT, Device,
@@ -24,6 +26,7 @@ DM_DAVE = '1400000000000000122'
 # MessageService's permanent notification, and the type it runs as: specialUse.
 PERMANENT = 7103
 SPECIAL_USE = 0x40000000
+TOKEN = 'icebreak-test-token'
 
 
 def notifications(device):
@@ -193,6 +196,60 @@ def turn_switch(device, on):
     raise Failure('Back did not leave Settings')
 
 
+def press_button(device, words, button):
+    """Presses `button` on the notification holding `words`, opened up in the
+    shade where it's folded."""
+    def pressable():
+        device.shell('cmd', 'statusbar', 'expand-notifications')
+        time.sleep(2)
+        at = device.system_find(button)
+        folded = not at and device.system_find(words, part=True)
+        if folded:
+            x, y = folded
+            device.shell('input', 'swipe', *map(str, (x, y, x, y + 500, 400)))
+            time.sleep(1)
+        return at
+
+    at = until(f'"{button}" on the notification', pressable, 60, 1)
+    device.shell('input', 'tap', *map(str, at))
+
+
+def latest(device, channel):
+    """The fake's newest message of `channel`."""
+    asked = urllib.request.Request(f'{device.fake_url}/api/v9/channels/{channel}/messages?limit=1',
+                                   headers={'Authorization': TOKEN})
+    with urllib.request.urlopen(asked, timeout=10) as answer:
+        return json.load(answer)[0]
+
+
+def answered(device, report):
+    """A reply in the notification is sent without opening the app, and Mark
+    as Read reads the conversation; the notification goes either way."""
+    device.key(KEY_HOME)
+    time.sleep(2)
+    words = "it's Dave"
+    arrives(device, '/_control/dm', words, DM_DAVE)
+    press_button(device, words, 'Reply')
+    time.sleep(2)
+    device.type_text('back in five')
+    time.sleep(1)
+    device.shot('answering', settle=0)
+    device.system_tap('Send beside the answer', 'Send', 'Send message')
+    until('the answer sent', lambda: latest(device, DM_DAVE)['content'] == 'back in five', 30, 1)
+    until('the answered notification gone', lambda: not saying(device, words), 30, 1)
+    if in_front(device):
+        raise Failure('answering opened the app')
+    device.shell('cmd', 'statusbar', 'collapse')
+
+    before = reads(device, DM_DAVE)
+    arrives(device, '/_control/dm', words, DM_DAVE)
+    press_button(device, words, 'Mark as Read')
+    until('the conversation read', lambda: reads(device, DM_DAVE) > before, 30, 1)
+    until('the read notification gone', lambda: not saying(device, words), 30, 1)
+    device.shell('cmd', 'statusbar', 'collapse')
+    report['answered_and_read_from_notifications'] = True
+
+
 def process_gone(device, report):
     """With the connection off nothing keeps the process; the notification it
     left opens its conversation in a new one."""
@@ -217,6 +274,7 @@ def walk_background(device, report):
     """From the app swiped away, signed in, with the connection kept."""
     swiped_away(device, report)
     at_home(device)
+    answered(device, report)
     locked_and_dozing(device, report)
     process_gone(device, report)
 

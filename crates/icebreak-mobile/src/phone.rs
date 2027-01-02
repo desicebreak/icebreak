@@ -20,12 +20,31 @@ use crate::updates::PhoneUpdates;
 /// makes another with each new activity of the same process.
 static TELL: Mutex<Option<Tell>> = Mutex::new(None);
 
+/// A conversation to open once there's a window: its notification was tapped
+/// with Icebreak not running.
+static OPENING: Mutex<Option<String>> = Mutex::new(None);
+
 /// Tells the window what the phone heard.
 pub fn tell(heard: Heard) {
+    let _ = self::heard(heard);
+}
+
+/// Tells the window, and says whether there is one.
+pub fn heard(heard: Heard) -> bool {
     // Cloned out, so the lock isn't held while the window is told.
     let tell = TELL.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let there = tell.is_some();
     if let Some(tell) = tell {
         tell(heard);
+    }
+    there
+}
+
+/// A message's notification was tapped.
+#[cfg(any(target_os = "android", test))]
+pub fn opened(room: String) {
+    if !heard(Heard::Opened(room.clone())) {
+        *OPENING.lock().unwrap_or_else(PoisonError::into_inner) = Some(room);
     }
 }
 
@@ -76,7 +95,14 @@ impl Desktop for Phone {
     }
 
     fn start(&self, tell: Tell) {
-        *TELL.lock().unwrap_or_else(PoisonError::into_inner) = Some(tell);
+        *TELL.lock().unwrap_or_else(PoisonError::into_inner) = Some(tell.clone());
+        let opening = OPENING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(room) = opening {
+            tell(Heard::Opened(room));
+        }
     }
 
     fn microphone_allowed(&self) -> bool {
@@ -158,8 +184,12 @@ mod tests {
 
     use super::*;
 
+    /// The window's ear is the process's, so its tests take turns.
+    static ALONE: Mutex<()> = Mutex::new(());
+
     #[test]
     fn the_newest_window_hears_the_phone() {
+        let _one = ALONE.lock().unwrap();
         let heard = [(); 2].map(|()| Arc::new(AtomicUsize::new(0)));
         for count in &heard {
             let count = count.clone();
@@ -169,5 +199,20 @@ mod tests {
         }
         tell(Heard::Microphone(true));
         assert_eq!(heard.map(|count| count.load(Ordering::Relaxed)), [0, 1]);
+    }
+
+    #[test]
+    fn a_tapped_conversation_waits_for_the_window() {
+        let _one = ALONE.lock().unwrap();
+        *TELL.lock().unwrap() = None;
+        opened("riley".into());
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let hears = told.clone();
+        Phone::default().start(Arc::new(move |heard| {
+            if let Heard::Opened(room) = heard {
+                hears.lock().unwrap().push(room);
+            }
+        }));
+        assert_eq!(*told.lock().unwrap(), ["riley"]);
     }
 }

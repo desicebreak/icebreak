@@ -51,6 +51,14 @@ pub enum Heard {
     Tray(TrayChoice),
     /// A notification was clicked: its conversation, or [`ABOUT`].
     Opened(String),
+    /// A conversation was answered in its notification
+    /// ([`background::Background::talk`]).
+    Answered {
+        room: String,
+        text: String,
+    },
+    /// Its notification's Mark as Read was pressed.
+    Read(String),
     /// Icebreak was started again on this folder: the desktop's activation
     /// token for that start, and the link it brought.
     Launched {

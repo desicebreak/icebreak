@@ -6471,7 +6471,7 @@ msgstr "Tümünü okundu olarak işaretlemek istiyor musun?"
 msgid "Mark As Read"
 msgstr "Okunmuş Olarak İşaretle"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Okunmuş Olarak İşaretle"
 
@@ -6691,7 +6691,7 @@ msgstr "Mesaj istekleri"
 msgid "Message {}"
 msgstr "Mesaj {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Mesajlar"
 
@@ -7057,7 +7057,7 @@ msgstr "Yeni Grup DM'si"
 msgid "New Kalimba"
 msgstr "Yeni Kalimba"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Yeni Mesaj"
 
@@ -7541,6 +7541,10 @@ msgstr "Yetkilendirme henüz gönderilmemiş. Bağlantı dönerse Icebreak gönd
 msgid "Not sent."
 msgstr "Gönderilmemiş"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Gönderilmedi. Göndermek için Icebreak'i aç."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Gönderilmedi. Sunucu bu mesajı reddetti."
@@ -7960,6 +7964,10 @@ msgstr "Çıkartma seçiciyi aç"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Kapsama tekrar aç"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Göndermek için sohbeti aç."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8995,7 +9003,7 @@ msgstr "Değiştir"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Kapalı klasörlerde sunucu özetlerini tek bir renkli simgeyle değiştir."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Yanıtla"
 
@@ -10130,6 +10138,10 @@ msgstr "Sinyaller"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Bu cihazda Icebreak'in Discord oturumunu kapatır."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Sessiz mesajlar"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12929,6 +12941,10 @@ msgstr "Dün"
 msgid "Yesterday at {time}"
 msgstr "Dün saat {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Sen"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Yüklemeden önce yorum ekleyebilirsin."
@@ -13202,6 +13218,10 @@ msgstr "Yankıyı ve gürültüyü Icebreak yerine telefonun giderir."
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "{}'deki profiliniz"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "{} için yanıtın gönderilmedi"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

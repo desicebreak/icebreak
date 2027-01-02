@@ -116,6 +116,35 @@ pub(super) async fn forward(
         })
 }
 
+/// Queues a notification's answer in a room that needn't be open.
+pub(super) async fn answer(
+    session: &Session,
+    client: &Client,
+    room: &str,
+    body: &str,
+) -> Result<(), &'static str> {
+    check_text(body)?;
+    if !session.device_is_trusted().await.unwrap_or(false) {
+        return Err(
+            "Verify this device before sending. Use your recovery key or another Matrix client.",
+        );
+    }
+    let room = OwnedRoomId::try_from(room)
+        .ok()
+        .and_then(|id| client.get_room(&id))
+        .ok_or("That conversation is no longer joined.")?;
+    if room.state() != matrix_sdk::RoomState::Joined || !room.encryption_state().is_encrypted() {
+        return Err("Sending is available only in joined, encrypted rooms.");
+    }
+    let mut content = RoomMessageEventContent::text_markdown(body);
+    content.mentions = Some(mentioned(body));
+    room.send_queue()
+        .send(content.into())
+        .await
+        .map(|_| ())
+        .map_err(|_| "Icebreak could not queue the message. Check your connection and retry.")
+}
+
 /// Queues a copy of a message's current content in `target`, which it
 /// gives back.
 pub(super) async fn forward_message(

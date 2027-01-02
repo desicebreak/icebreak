@@ -65,6 +65,9 @@ impl EventsMessages for Application {
                     }
                 }
             }
+            Event::Room(RoomEvent::Answered { room, body, result }) => {
+                return self.answered(room, body, result);
+            }
             Event::Room(RoomEvent::EditResult { room, item, result }) => {
                 if self.state.sending.as_ref() == Some(&room) {
                     self.state.sending = None;

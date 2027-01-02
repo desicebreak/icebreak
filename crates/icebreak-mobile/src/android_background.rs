@@ -3,7 +3,7 @@
 //! `Connectivity.kt`, which says when the network changes.
 
 use icebreak_protocol::desktop::{
-    background::{Background, Notice},
+    background::{Background, Notice, Talk},
     calls::Calls,
 };
 use jni::{
@@ -48,6 +48,14 @@ impl Background for AndroidBackground {
             )
             .map(drop)
         });
+    }
+
+    fn talk(&self, talk: &Talk) -> bool {
+        crate::android_talks::show(talk)
+    }
+
+    fn talk_read(&self, room: &str) {
+        crate::android_talks::read(room);
     }
 
     fn pump(&self) {
@@ -96,11 +104,19 @@ pub extern "system" fn Java_dev_icebreak_MessageService_memoryShort(
 /// given, which a tapped notification marks with its conversation.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_icebreak_IcebreakActivity_opened(
-    _env: JNIEnv<'_>,
+    mut env: JNIEnv<'_>,
     _activity: JObject<'_>,
     intent: JObject<'_>,
     recreated: jboolean,
 ) {
+    // A message's notification is Icebreak's own (`android_talks.rs`), and the
+    // others are Rune's.
+    if let Some(room) = crate::android_talks::opened(&mut env, &intent) {
+        if recreated == 0 {
+            crate::phone::opened(room);
+        }
+        return;
+    }
     // SAFETY: the intent is null or a local reference of this call's thread.
     unsafe { rune_notify::android::handle_intent(intent.as_raw().cast(), recreated != 0) };
 }

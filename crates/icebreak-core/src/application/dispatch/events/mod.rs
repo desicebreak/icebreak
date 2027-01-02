@@ -201,6 +201,7 @@ impl ApplierActions for Application {
             | Event::Room(RoomEvent::SendResult { .. })
             | Event::Room(RoomEvent::EditResult { .. })
             | Event::Room(RoomEvent::Forwarded { .. })
+            | Event::Room(RoomEvent::Answered { .. })
             | Event::Room(RoomEvent::PollPosted { .. })
             | Event::Room(RoomEvent::Draft { .. })
             | Event::Media(MediaEvent::Saved { .. })

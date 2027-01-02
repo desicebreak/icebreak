@@ -6465,7 +6465,7 @@ msgstr "すべて既読にしますか？"
 msgid "Mark As Read"
 msgstr "既読にする"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "既読にする"
 
@@ -6685,7 +6685,7 @@ msgstr "メッセージ・リクエスト"
 msgid "Message {}"
 msgstr "メッセージ {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "メッセージ"
 
@@ -7050,7 +7050,7 @@ msgstr "新規グループDM"
 msgid "New Kalimba"
 msgstr "新しいカリマバ"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "新しいメッセージ"
 
@@ -7534,6 +7534,10 @@ msgstr "送信されていません。接続が復活すると Icebreak が送�
 msgid "Not sent."
 msgstr "送信されていません"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "送信されていません。Icebreakを開いて送信してください。"
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "送信できませんでした。サーバーがこのメッセージを拒否しました。"
@@ -7953,6 +7957,10 @@ msgstr "スタンプピッカーを開く"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "キャプチャを再表示"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "会話を開いて送信してください。"
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8987,7 +8995,7 @@ msgstr "インストール"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "閉じたフォルダ内のサーバープレビューを、単一の色のアイコンに変更する"
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "返信"
 
@@ -10122,6 +10130,10 @@ msgstr "シグナル"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "このデバイスで Icebreak を Discord からログアウトします。"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "サイレントメッセージ"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12920,6 +12932,10 @@ msgstr "昨日"
 msgid "Yesterday at {time}"
 msgstr "昨日 {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "あなた"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "アップロードする前にコメントを追加できます。"
@@ -13192,6 +13208,10 @@ msgstr "Icebreakの代わりに、端末がエコーとノイズを除去しま�
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "{} でのプロフィール"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "{}への返信は送信されませんでした"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

@@ -6465,7 +6465,7 @@ msgstr "全部标记为已读？"
 msgid "Mark As Read"
 msgstr "标记为已读"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "标记为已读"
 
@@ -6685,7 +6685,7 @@ msgstr "消息请求"
 msgid "Message {}"
 msgstr "消息 {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "消息"
 
@@ -7050,7 +7050,7 @@ msgstr "创建群组私信"
 msgid "New Kalimba"
 msgstr "新加的卡利姆巴"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "新消息"
 
@@ -7534,6 +7534,10 @@ msgstr "尚未发送。连接恢复时 Icebreak 会自动发送"
 msgid "Not sent."
 msgstr "未发送"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "未发送。打开 Icebreak 以发送。"
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "未发送。服务器拒绝了此消息。"
@@ -7953,6 +7957,10 @@ msgstr "打开贴纸选取器"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "重新打开验证码"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "打开对话以发送。"
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8987,7 +8995,7 @@ msgstr "替换"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "在关闭的文件夹中用单个颜色图标替代服务器预览"
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "回复"
 
@@ -10122,6 +10130,10 @@ msgstr "信号"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "在此设备上将 Icebreak 退出 Discord。"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "静音消息"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12920,6 +12932,10 @@ msgstr "昨天"
 msgid "Yesterday at {time}"
 msgstr "昨天 {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "你"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "您可以在上传前添加注释。"
@@ -13192,6 +13208,10 @@ msgstr "由手机代替 Icebreak 去除回声和噪音。"
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "你在 {} 的资料"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "你给 {} 的回复未发送"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

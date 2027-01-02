@@ -89,7 +89,7 @@ pub(crate) trait WindowDesktop {
     /// A new message the core says to tell of: it sounds unless it's in the
     /// conversation in front (a call rings instead), and while Icebreak
     /// isn't in front a notification shows, as the settings allow.
-    fn alert(&self, alert: Alert);
+    fn alert(&mut self, alert: Alert);
     /// One of Icebreak's sounds at `share` of its loudness, as Settings →
     /// Sounds has it; none while deafened in a call, but deafening's own,
     /// or while streamer mode silences sounds.
@@ -187,6 +187,10 @@ impl WindowDesktop for Window {
             Heard::Tray(choice) => tracing::debug!(?choice, "the tray asked"),
             Heard::Opened(room) if room == ABOUT => self.open_settings_on(Section::About),
             Heard::Opened(room) => self.open_notified(room),
+            Heard::Answered { room, text } => {
+                self.dispatch(Action::AnswerNotified { room, text });
+            }
+            Heard::Read(room) => self.dispatch(Action::MarkRead(room)),
             Heard::Launched { link, .. } => {
                 tracing::info!("Icebreak started again; showing the window");
                 if let Some(link) = link {
@@ -216,6 +220,7 @@ impl WindowDesktop for Window {
                 crate::speech::read_aloud(self, order);
             }
         }
+        self.sync_talks();
         self.sync_taskbar();
         if let Some(tray) = &self.around.tray {
             let unread = self.around.taskbar.is_some_and(|(_, count)| count > 0);
@@ -290,7 +295,7 @@ impl WindowDesktop for Window {
         }
     }
 
-    fn alert(&self, alert: Alert) {
+    fn alert(&mut self, alert: Alert) {
         let focused = self.around.focused;
         let reading = focused && self.client.state().selected.as_ref() == Some(&alert.room);
         // A phone's notification sounds for itself while Icebreak is hidden.
@@ -312,11 +317,15 @@ impl WindowDesktop for Window {
         if self.prefs.notifications
             && !(streamer && self.prefs.streamer.silence_notifications)
             && !focused
-            && let Some(notifier) = &self.around.notifier
         {
             let mut alert = alert;
             self.phone_alert(&mut alert);
-            notifier.show(alert, self.prefs.notification_text);
+            if self.talk(&alert) {
+                return;
+            }
+            if let Some(notifier) = &self.around.notifier {
+                notifier.show(alert, self.prefs.notification_text);
+            }
         }
     }
 

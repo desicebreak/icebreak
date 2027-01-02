@@ -6472,7 +6472,7 @@ msgstr ""
 msgid "Mark As Read"
 msgstr ""
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr ""
 
@@ -6692,7 +6692,7 @@ msgstr ""
 msgid "Message {}"
 msgstr ""
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr ""
 
@@ -7058,7 +7058,7 @@ msgstr ""
 msgid "New Kalimba"
 msgstr ""
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr ""
 
@@ -7542,6 +7542,10 @@ msgstr ""
 msgid "Not sent."
 msgstr ""
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr ""
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr ""
@@ -7960,6 +7964,10 @@ msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
+msgstr ""
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
 msgstr ""
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
@@ -8996,7 +9004,7 @@ msgstr ""
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr ""
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr ""
 
@@ -10130,6 +10138,10 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
+msgstr ""
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
 msgstr ""
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
@@ -12930,6 +12942,10 @@ msgstr ""
 msgid "Yesterday at {time}"
 msgstr ""
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr ""
@@ -13202,6 +13218,10 @@ msgstr ""
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
+msgstr ""
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/stage.rs

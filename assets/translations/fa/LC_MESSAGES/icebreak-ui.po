@@ -6471,7 +6471,7 @@ msgstr "همه به‌عنوان خوانده‌شده علامت‌گذاری �
 msgid "Mark As Read"
 msgstr "علامت‌گذاری به‌عنوان خوانده‌شده"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "علامت‌گذاری به‌عنوان خوانده‌شده"
 
@@ -6691,7 +6691,7 @@ msgstr "درخواست پیام"
 msgid "Message {}"
 msgstr "پیام {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "پیام‌ها"
 
@@ -7057,7 +7057,7 @@ msgstr "گفتگوی گروهی جدید"
 msgid "New Kalimba"
 msgstr "کالیمبا جدید"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "پیام جدید"
 
@@ -7541,6 +7541,10 @@ msgstr "هنوز ارسال نشده. Icebreak وقتی اتصال باز می�
 msgid "Not sent."
 msgstr "هنوز ارسال نشده"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "ارسال نشد. برای ارسال، Icebreak را باز کنید."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "ارسال نشده. سرور این پیام را رد کرد."
@@ -7960,6 +7964,10 @@ msgstr "باز کردن انتخاب استیکر"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "مجدد باز کردن کد اعتباری"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "برای ارسال، گفتگو را باز کنید."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8995,7 +9003,7 @@ msgstr "جایگزین کردن"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "پیش‌نمایش سرورها را در دایره‌های بسته با یک آیکون رنگی جایگزین کنید."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "پاسخ دادن"
 
@@ -10130,6 +10138,10 @@ msgstr "Signals"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Icebreak را روی این دستگاه از Discord خارج می‌کند."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "پیام‌های بی‌صدا"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12929,6 +12941,10 @@ msgstr "دیروز"
 msgid "Yesterday at {time}"
 msgstr "دیروز ساعت {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "شما"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "می‌توانید قبل از بارگذاری نظراتی اضافه کنید."
@@ -13202,6 +13218,10 @@ msgstr "تلفن شما به‌جای Icebreak اکو و نویز را حذف م
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "پروفایل شما در {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "پاسخ شما به {} ارسال نشد"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

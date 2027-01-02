@@ -6465,7 +6465,7 @@ msgstr "Đánh dấu tất cả là đã đọc?"
 msgid "Mark As Read"
 msgstr "Đánh Dấu Đã Đọc"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Đánh Dấu Đã Đọc"
 
@@ -6685,7 +6685,7 @@ msgstr "Yêu cầu tin nhắn"
 msgid "Message {}"
 msgstr "Nhắn {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Tin nhắn"
 
@@ -7050,7 +7050,7 @@ msgstr "Nhóm DM Mới"
 msgid "New Kalimba"
 msgstr "Kalimba mới"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Tin Nhắn Mới"
 
@@ -7534,6 +7534,10 @@ msgstr "Chưa được gửi. Icebreak sẽ gửi khi kết nối trở lại."
 msgid "Not sent."
 msgstr "Chưa được gửi"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Chưa gửi. Mở Icebreak để gửi."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Chưa gửi. Server từ chối tin nhắn này."
@@ -7953,6 +7957,10 @@ msgstr "Mở trình chọn sticker"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Mở lại mã xác thực"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Mở cuộc trò chuyện để gửi."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8987,7 +8995,7 @@ msgstr "Thay thế"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Thay thế các bản xem trước của server trong các thư mục đóng bằng một biểu tượng màu sắc."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Trả lời"
 
@@ -10122,6 +10130,10 @@ msgstr "Tín hiệu"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Đăng xuất Icebreak khỏi Discord trên thiết bị này."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Tin nhắn im lặng"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12920,6 +12932,10 @@ msgstr "Hôm qua"
 msgid "Yesterday at {time}"
 msgstr "Hôm qua lúc {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Bạn"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Bạn có thể thêm bình luận trước khi tải lên."
@@ -13192,6 +13208,10 @@ msgstr "Điện thoại của bạn khử tiếng vang và tiếng ồn thay cho
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "Hồ sơ của bạn tại {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "Câu trả lời của bạn cho {} chưa được gửi"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

@@ -6465,7 +6465,7 @@ msgstr "Tandai semua sudah dibaca?"
 msgid "Mark As Read"
 msgstr "Tandai sudah dibaca"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Tandai sudah dibaca"
 
@@ -6685,7 +6685,7 @@ msgstr "Permintaan pesan"
 msgid "Message {}"
 msgstr "Pesan {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Pesan"
 
@@ -7050,7 +7050,7 @@ msgstr "Pesan grup baru"
 msgid "New Kalimba"
 msgstr "Kalimba Baru"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Pesan baru"
 
@@ -7534,6 +7534,10 @@ msgstr "Belum dikirim. Icebreak mengirimkannya saat koneksi kembali."
 msgid "Not sent."
 msgstr "Belum dikirim"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Tidak terkirim. Buka Icebreak untuk mengirimnya."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Tidak dikirim. Server menolak pesan ini."
@@ -7953,6 +7957,10 @@ msgstr "Buka picker stiker"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Buka kembali captcha"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Buka percakapan untuk mengirimnya."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8987,7 +8995,7 @@ msgstr "Ganti"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Ganti tampilan server di folder tertutup dengan ikon berwarna tunggal."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Balas"
 
@@ -10122,6 +10130,10 @@ msgstr "Sinyal"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Mengeluarkan Icebreak dari Discord di perangkat ini."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Pesan senyap"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12920,6 +12932,10 @@ msgstr "Kemarin"
 msgid "Yesterday at {time}"
 msgstr "Kemarin pukul {time}"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Kamu"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Anda bisa menambahkan komentar sebelum mengunggah."
@@ -13192,6 +13208,10 @@ msgstr "Ponsel Anda menghilangkan gema dan kebisingan sebagai pengganti Icebreak
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "Profil Anda di {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "Balasanmu untuk {} tidak terkirim"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

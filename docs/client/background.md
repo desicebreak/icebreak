@@ -12,7 +12,26 @@ and channel's settings and mutes, the Matrix account's push rules, and do not
 disturb. A tap opens the conversation, whether Icebreak was in the background,
 swiped away or not running.
 
-On Android they arrive while Icebreak keeps its own connection. No push
+On Android each conversation has one notification, which holds its last eight
+messages with their authors' pictures (`Conversations.kt`, asked for through
+`Background::talk`, `android_talks.rs`). Two buttons work without opening
+Icebreak:
+
+- **Reply** sends what's written there and reads the conversation. It asks for
+  the phone to be unlocked. The conversation needn't be open or loaded
+  (`Action::AnswerNotified`, `RoomCommand::Answer`). A reply that can't be sent
+  goes to the conversation's composer, and a notification says so. With
+  Icebreak's process gone there is nothing to send it, and the notification
+  says that instead.
+- **Mark as Read** reads the conversation, as its menu does.
+
+A notification goes when its conversation is read, here or on another device
+(`sync_talks`). With message text off it shows "New message". A notification a
+plugin reworded, a call's and an update's go through Rune's as before, one for
+each. Messages and silent messages have a channel each in Android's settings,
+which decide their sound and vibration.
+
+On Android messages arrive while Icebreak keeps its own connection. No push
 service is used, neither Discord's, nor Google's, nor one of Icebreak's, so
 there are limits, which Settings → Notifications says in a line:
 
@@ -109,7 +128,7 @@ The lifecycle's rules have unit tests (`background.rs`,
 `tests/phone_background.rs`). `testing/android_background.py`, run by
 `scripts/test-android`, has a message arrive with Icebreak hidden, swiped
 away, with the phone locked and dozing, and with its process gone, taps the
-notification, and turns the switch off and on.
+notification, answers and marks read from one, and turns the switch off and on.
 `testing/android_idle.py --apk …` measures on the emulator the app's private
 memory in front, at Home and swiped away, and what an idle stretch in the
 background costs.

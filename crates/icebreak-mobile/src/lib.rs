@@ -16,6 +16,8 @@ mod android_background;
 mod android_call;
 #[cfg(target_os = "android")]
 mod android_screen;
+#[cfg(target_os = "android")]
+mod android_talks;
 #[cfg(any(target_os = "android", test))]
 mod call_state;
 #[cfg(target_os = "ios")]

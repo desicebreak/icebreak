@@ -28,6 +28,7 @@ impl DispatcherActions for Application {
             Action::Overlay(action) => self.actions_overlays(action),
             Action::MessagePerson(..)
             | Action::MessageFromProfile { .. }
+            | Action::AnswerNotified { .. }
             | Action::ShowProfilePanel(..)
             | Action::Open(..)
             | Action::OpenChat(..)

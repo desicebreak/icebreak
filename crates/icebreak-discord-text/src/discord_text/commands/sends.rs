@@ -127,6 +127,48 @@ pub(super) fn forward(
     });
 }
 
+/// Sends a notification's answer to a channel that needn't be open.
+pub(super) fn answer(
+    discord: Result<&Discord, &str>,
+    room: &str,
+    body: &str,
+    events: &UnboundedSender<Event>,
+) {
+    if Network::of(room) != Network::Discord {
+        return;
+    }
+    let tell = |events: &UnboundedSender<Event>, result| {
+        let (room, body) = (room.to_owned(), body.to_owned());
+        let _ = events.send(Event::Room(RoomEvent::Answered { room, body, result }));
+    };
+    let place =
+        discord::parse_room(room).map(|(guild, channel)| [guild, channel].map(str::to_owned));
+    let (discord, [guild, channel]) = match (discord, place) {
+        (Ok(discord), Some(place)) => (discord.clone(), place),
+        (Err(why), _) => return tell(events, Err(why.into())),
+        (_, None) => return tell(events, Err(NOT_DISCORD.into())),
+    };
+    let (room, body, events) = (room.to_owned(), body.to_owned(), events.clone());
+    tokio::spawn(async move {
+        let nonce = icebreak_discord_proto::message::nonce();
+        let options = icebreak_discord_api::api::Sending {
+            nonce: &nonce,
+            reply: None,
+            ping_reply: false,
+            silent: false,
+        };
+        let result = discord
+            .send(&guild, &channel, &body, options, Vec::new())
+            .await
+            .map(drop)
+            .map_err(|error| {
+                tracing::warn!(error = format!("{error:#}"), "could not send an answer");
+                error.to_string()
+            });
+        let _ = events.send(Event::Room(RoomEvent::Answered { room, body, result }));
+    });
+}
+
 /// Shows a channel's newest messages to peek at, without opening it or
 /// reading it: from the channel kept in memory while it's up to date, or
 /// else asked of Discord once, keeping nothing. No pictures are fetched for

@@ -87,6 +87,7 @@ fn alert(room: &str) -> Alert {
         body: "hello".into(),
         picture: None,
         call: false,
+        from: None,
         mention: false,
         quiet: false,
         volume: None,

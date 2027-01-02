@@ -234,6 +234,7 @@ mod tests {
             body: "the secret".into(),
             picture: None,
             call: false,
+            from: None,
             mention: false,
             quiet: false,
             volume: None,

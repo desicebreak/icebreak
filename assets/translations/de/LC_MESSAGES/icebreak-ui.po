@@ -6471,7 +6471,7 @@ msgstr "Alle als gelesen markieren?"
 msgid "Mark As Read"
 msgstr "Als gelesen markieren"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
@@ -6691,7 +6691,7 @@ msgstr "Nachrichtenanfragen"
 msgid "Message {}"
 msgstr "Nachricht an {}"
 
-#: crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Messages"
 msgstr "Nachrichten"
 
@@ -7057,7 +7057,7 @@ msgstr "Neuer Gruppenchat"
 msgid "New Kalimba"
 msgstr "Neue Kalimba"
 
-#: crates/icebreak-rune-kit/src/notify.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-kit/src/notify.rs
 msgid "New message"
 msgstr "Neue Nachricht"
 
@@ -7541,6 +7541,10 @@ msgstr "Noch nicht gesendet. Icebreak sendet sie, sobald die Verbindung zurück 
 msgid "Not sent."
 msgstr "Nicht gesendet."
 
+#: crates/icebreak-rune/src/background.rs
+msgid "Not sent. Open Icebreak to send it."
+msgstr "Nicht gesendet. Öffne Icebreak, um es zu senden."
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Not sent. The server refused this message."
 msgstr "Nicht gesendet. Der Server hat diese Nachricht abgelehnt."
@@ -7960,6 +7964,10 @@ msgstr "Sticker-Auswahl öffnen"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/join.rs
 msgid "Open the captcha again"
 msgstr "Das Captcha erneut öffnen"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Open the conversation to send it."
+msgstr "Öffne die Unterhaltung, um sie zu senden."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Open the Inbox by pressing CMD+I, and mark your top message as read with CMD+Shift+E."
@@ -8995,7 +9003,7 @@ msgstr "Ersetzen"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Ersetzt die Server-Vorschauen in geschlossenen Ordnern durch ein einzelnes farbiges Symbol."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
+#: crates/icebreak-rune/src/background.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/viewer/bar.rs
 msgid "Reply"
 msgstr "Antworten"
 
@@ -10130,6 +10138,10 @@ msgstr "Signale"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this device."
 msgstr "Meldet Icebreak auf diesem Gerät von Discord ab."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Silent messages"
+msgstr "Stille Nachrichten"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -12929,6 +12941,10 @@ msgstr "Gestern"
 msgid "Yesterday at {time}"
 msgstr "Gestern um {time} Uhr"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "You"
+msgstr "Du"
+
 #: crates/icebreak-rune-kit/src/uploads.rs
 msgid "You can add comments before uploading."
 msgstr "Du kannst Kommentare hinzufügen, bevor du hochlädst."
@@ -13202,6 +13218,10 @@ msgstr "Dein Handy entfernt Echo und Rauschen anstelle von Icebreak."
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Your profile in {}"
 msgstr "Dein Profil in {}"
+
+#: crates/icebreak-app-conversation/src/compose/answers.rs
+msgid "Your reply to {} wasn't sent"
+msgstr "Deine Antwort an {} wurde nicht gesendet"
 
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Your roles on this Discord server don't let you join this channel."

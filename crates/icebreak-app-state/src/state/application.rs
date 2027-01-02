@@ -2,7 +2,7 @@
 
 use super::*;
 use icebreak_model::chat::{CustomEmoji, Staged};
-use icebreak_protocol::chat::{Alert, Notification};
+use icebreak_protocol::chat::{Alert, AlertFrom, Notification};
 
 /// A timeline as the app state holds it, sharing its messages.
 pub type TimelineArc = Arc<Vec<Arc<ChatMessage>>>;
@@ -365,13 +365,17 @@ impl Application {
             .servers
             .iter()
             .find(|server| server.channels.contains(&room));
-        let title = match (place, server) {
-            (Some(place), _) if place.direct && place.person.is_some() => author,
+        let place = match (place, server) {
+            (Some(place), _) if place.direct && place.person.is_some() => None,
             (Some(place), Some(server)) if server.discord => {
-                format!("{author} in #{} ({})", place.name, server.name)
+                Some(format!("#{} ({})", place.name, server.name))
             }
-            (Some(place), _) => format!("{author} in {}", place.name),
-            (None, _) => author,
+            (Some(place), _) => Some(place.name.clone()),
+            (None, _) => None,
+        };
+        let title = match &place {
+            Some(place) => format!("{author} in {place}"),
+            None => author.clone(),
         };
         let picture = avatar.and_then(|avatar| self.state.pictures.get(&avatar).cloned());
         Alert {
@@ -380,6 +384,7 @@ impl Application {
             body,
             picture,
             call: false,
+            from: Some(AlertFrom { author, place }),
             mention,
             quiet: false,
             volume: None,

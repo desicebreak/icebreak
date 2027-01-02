@@ -75,6 +75,9 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a chat client's own connections to its servers for message notifications, without a push service." />
         </service>
+        <receiver
+            android:name="dev.icebreak.ConversationActions"
+            android:exported="false" />
         <provider
             android:name="dev.icebreak.ShareProvider"
             android:authorities="dev.icebreak.mobile.share"

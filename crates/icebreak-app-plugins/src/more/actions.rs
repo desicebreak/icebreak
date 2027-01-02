@@ -421,7 +421,12 @@ impl PluginsMoreActions for Application {
                         let words = |text: &str, most: usize| -> String {
                             text.trim().chars().take(most).collect()
                         };
-                        alert.title = words(&changed.title, NotificationPending::MAX_TITLE);
+                        let title = words(&changed.title, NotificationPending::MAX_TITLE);
+                        // Who wrote it, apart, would give away what the plugin hid.
+                        if title != alert.title {
+                            alert.from = None;
+                        }
+                        alert.title = title;
                         alert.body = words(&changed.text, NotificationPending::MAX_BODY);
                         vec![AppEffect::Notify(alert)]
                     }
@@ -469,7 +474,12 @@ impl PluginsMoreActions for Application {
                         let words = |text: &str, most: usize| -> String {
                             text.trim().chars().take(most).collect()
                         };
-                        alert.title = words(&changed.title, NotificationPending::MAX_TITLE);
+                        let title = words(&changed.title, NotificationPending::MAX_TITLE);
+                        // Who wrote it, apart, would give away what the plugin hid.
+                        if title != alert.title {
+                            alert.from = None;
+                        }
+                        alert.title = title;
                         alert.body = words(&changed.body, NotificationPending::MAX_BODY);
                         if !changed.avatar {
                             alert.picture = None;
