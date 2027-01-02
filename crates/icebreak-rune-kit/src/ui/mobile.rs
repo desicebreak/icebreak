@@ -40,6 +40,8 @@ pub struct Mobile {
     pub touch: bool,
     /// The conversation's page under a swiping finger.
     pub swipe: crate::mobile::Swipe,
+    /// The message a finger pulls to the side.
+    pub pull: crate::mobile::Pull,
     /// The conversation's "more" sheet, holding the header's actions.
     pub more_open: bool,
     /// A settings screen shows a section's page, not its list of sections.
@@ -63,6 +65,7 @@ impl Default for Mobile {
             entering: None,
             touch: TOUCH,
             swipe: Default::default(),
+            pull: Default::default(),
             more_open: false,
             detail: false,
             sections_at: 0.0,

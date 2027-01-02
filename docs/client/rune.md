@@ -595,6 +595,16 @@ of the width, or flicked, it glides across, and otherwise it glides back.
 Reduce Motion drops the glide. Back glides the same way. A panel, the "more"
 sheet and anything that scrolls sideways keep their own drags.
 
+<a id="pulling-a-message"></a>
+**Pulling a message.** On a touch screen a finger pulls a message to the left
+to reply to it. It follows the finger by a `Live` offset
+(`icebreak-rune-kit/src/mobile/pull.rs`), and the room it leaves shows what
+letting go does: nothing yet, Reply, and farther on Edit for this account's own
+message or Add Reaction for another's (`message_pull.rs` in
+`icebreak-rune-timeline`, which follows what the account may do). Reaching each
+is felt, the farther one more strongly, and a message pulled back does
+nothing. To the right the same drag still goes Home.
+
 **Holding and feeling.** A long press opens a message's, a picture's, a
 person's, a channel's or a server's menu. A server, folder or channel that may
 be moved is lifted by the same hold: let go where it was lifted it opens its

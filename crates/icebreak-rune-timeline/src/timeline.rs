@@ -426,6 +426,7 @@ fn message_row(
     let container = timeline_place::tinted(w, &message.item, container);
     let container = super::message_keys::light(w, &message.item, container);
     let row = super::actions::message(w, message, body, container);
+    let row = super::message_pull::pulls(w, message, row);
     let gap = top_pad - between;
     if gap > 0.0 {
         col().w_full().pt(gap).child(row)
