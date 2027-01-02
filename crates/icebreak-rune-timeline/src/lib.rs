@@ -20,6 +20,7 @@ pub mod message_extras;
 mod message_forward;
 pub mod message_keys;
 pub mod message_menu;
+mod message_pull;
 pub mod message_quick;
 pub mod panels;
 mod present_pill;

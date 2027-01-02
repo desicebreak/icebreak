@@ -251,8 +251,9 @@ impl AppState {
 
     /// The list of threads on screen.
     pub fn thread_list(&self) -> Option<&ThreadList> {
-        let room = self.threads_channel()?;
-        self.threads.as_ref().filter(|list| list.room == room)
+        // Asked at every frame, and the channel takes a walk of the rooms.
+        let list = self.threads.as_ref()?;
+        (self.threads_channel()? == list.room).then_some(list)
     }
 
     /// The "New Thread" form beside the open channel.

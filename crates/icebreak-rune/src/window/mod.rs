@@ -252,6 +252,8 @@ impl WindowWindow for Window {
         changed |= crate::area::sync(self, tx);
         changed |= self.mobile_sync();
         changed |= self.swipe_sync(now, tx);
+        changed |= self.pull_sync(now, tx);
+        self.felt_sync(tx);
         for url in self.client.take_open_urls() {
             if self.around.desktop().show_page(&url) {
                 continue;

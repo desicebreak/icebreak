@@ -1897,6 +1897,14 @@ msgstr "Banns"
 msgid "Bans by default are by account and IP. A user can circumvent an IP ban by using a proxy. Ban circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "Banns gelten standardmäßig für Konto und IP-Adresse. Ein IP-Bann lässt sich mit einem Proxy umgehen. Mit der Telefonverifizierung in der Sicherheitseinrichtung machst du das Umgehen sehr schwer."
 
+#: crates/icebreak-rune-settings/src/settings/accessibility.rs
+msgid "Basic"
+msgstr "Einfach"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Basic is menus you hold for, reactions and swiped messages. More adds sending, switching pages and call buttons. Your device's own touch feedback setting can still turn all of it off."
+msgstr "Einfach umfasst Menüs durch langes Drücken, Reaktionen und gewischte Nachrichten. Mehr umfasst auch das Senden, den Seitenwechsel und Anruftasten. Die Einstellung deines Geräts für Berührungsfeedback kann weiterhin alles ausschalten."
+
 #: crates/icebreak-rune-server-admin/src/server_settings/access.rs
 msgid "Be civil and respectful"
 msgstr "Sei höflich und respektvoll"
@@ -6771,7 +6779,7 @@ msgstr "Monat/Tag/Jahr"
 msgid "Moon"
 msgstr "Mond"
 
-#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people/row.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people/row.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "More"
 msgstr "Mehr"
 
@@ -7661,7 +7669,7 @@ msgstr "Codezeilen nummerieren"
 msgid "Objects"
 msgstr "Objekte"
 
-#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/plugins/mod.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Off"
 msgstr "Aus"
 
@@ -12409,6 +12417,10 @@ msgstr "Verifiziere dieses Gerät, um Nachrichten zu senden"
 msgid "Verify with something else"
 msgstr "Mit etwas anderem verifizieren"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
+msgid "Vibration"
+msgstr "Vibration"
+
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Video"
 msgstr "Video"
@@ -12712,6 +12724,10 @@ msgstr "Was Leute auf dem Server spielen, über der Mitgliederliste."
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "What question do you want to ask?"
 msgstr "Welche Frage möchtest du stellen?"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "What your device vibrates for as you touch it."
+msgstr "Wobei dein Gerät vibriert, wenn du es berührst."
 
 #: crates/icebreak-rune-people/src/status/editor.rs
 msgid "What's happening?"

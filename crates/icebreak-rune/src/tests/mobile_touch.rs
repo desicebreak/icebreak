@@ -13,7 +13,7 @@ use crate::window::Window;
 use icebreak_rune_kit::window_mobile::Pane;
 
 /// A phone's runtime, as a touch screen.
-fn touch_phone() -> Runtime<Window> {
+pub(super) fn touch_phone() -> Runtime<Window> {
     let mut runtime = phone();
     runtime.state.mobile.touch = true;
     runtime.invalidate();
@@ -22,7 +22,13 @@ fn touch_phone() -> Runtime<Window> {
 }
 
 /// A finger from `from` to `to` over `seconds`, then off, and the glide.
-fn swipe(runtime: &mut Runtime<Window>, from: (f32, f32), to: (f32, f32), seconds: f64, at: f64) {
+pub(super) fn swipe(
+    runtime: &mut Runtime<Window>,
+    from: (f32, f32),
+    to: (f32, f32),
+    seconds: f64,
+    at: f64,
+) {
     runtime.touch(1, TouchPhase::Started, from.0, from.1, at);
     for step in 1..=12_u8 {
         let part = f32::from(step) / 12.0;

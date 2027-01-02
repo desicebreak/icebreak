@@ -39,6 +39,7 @@ mod pipeline_check_tests;
 pub(crate) mod shader_f16;
 #[cfg(test)]
 mod shader_f16_tests;
+pub(crate) mod spare_images;
 pub(crate) mod spv_entry;
 #[cfg(test)]
 mod spv_entry_tests;

@@ -51,6 +51,7 @@ mod mobile_calls;
 mod mobile_fit;
 mod mobile_nav;
 mod mobile_pages;
+mod mobile_pull;
 mod mobile_settings;
 mod mobile_sheets;
 mod mobile_signin;

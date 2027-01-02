@@ -4,7 +4,7 @@
 //! stickers play. Kept in `layout.toml`.
 
 use icebreak_text::i18n::tr;
-use rune::{El, TextStyle, col, row, text};
+use rune::{El, Haptic, ImpactStrength, TextStyle, col, row, text};
 
 use super::{
     catalog::{Card, Key},
@@ -13,6 +13,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::type_,
+    mobile::Vibration,
     prefs::applied::{GROUP_SPACINGS, SCROLL_SPEEDS, TEXT_SIZES},
     window::Window,
 };
@@ -192,7 +193,7 @@ fn density(w: &Window) -> Vec<El> {
 
 fn motion(w: &Window) -> Vec<El> {
     let reduced = w.prefs.flag("reduce_motion", false);
-    vec![
+    let mut rows = vec![
         form::switch(
             w,
             "settings/reduced-motion",
@@ -203,7 +204,30 @@ fn motion(w: &Window) -> Vec<El> {
             },
         ),
         flag_switch(w, "settings/sync-reduced-motion", Key::SyncReducedMotion),
-    ]
+    ];
+    if w.touch() {
+        let chosen = w.vibration();
+        rows.push(form::setting_below(
+            w,
+            "settings/vibration",
+            Key::Vibration,
+            None,
+            Some(
+                form::choice_wide(
+                    w,
+                    "settings/vibration",
+                    &[tr("Off"), tr("Basic"), tr("More")],
+                    Vibration::ALL.iter().position(|(v, _)| *v == chosen),
+                    |w, at| {
+                        w.prefs.put(Vibration::KEY, &Vibration::ALL[at].1);
+                        w.mobile.feels = (at > 0).then_some(Haptic::Impact(ImpactStrength::Light));
+                    },
+                )
+                .label(tr("Vibration")),
+            ),
+        ));
+    }
+    rows
 }
 
 fn animations(w: &Window) -> Vec<El> {

@@ -46,7 +46,7 @@ pub enum RetainedObject {
     CommandPool(VulkanCommandPool),
     UploadSlabPin(Arc<UploadSlab>),
     Buffer { raw: vk::Buffer, allocation: Option<VulkanAllocation> },
-    Image { raw: vk::Image, allocation: Option<VulkanAllocation> },
+    Image { raw: vk::Image, allocation: Option<VulkanAllocation>, shape: super::spare_images::ImageShape },
     ImageView(vk::ImageView),
     Sampler(vk::Sampler),
     DescriptorSet { pool_id: u64, set: vk::DescriptorSet },
@@ -761,11 +761,10 @@ pub(crate) fn release_retained_one(shared: &VulkanDeviceShared, item: RetainedOb
             // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
             if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
         }
-        RetainedObject::Image { raw, allocation } => {
+        RetainedObject::Image { raw, allocation: Some(alloc), shape } => shared.retire_image(shape, raw, alloc),
+        RetainedObject::Image { raw, allocation: None, .. } => {
             // SAFETY: submission using `raw` has completed (or device is lost).
             unsafe { shared.raw.destroy_image(raw) };
-            // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
-            if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
         }
         RetainedObject::ImageView(view) => {
             // SAFETY: submission using `view` has completed.

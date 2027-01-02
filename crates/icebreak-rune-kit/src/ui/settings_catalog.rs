@@ -200,6 +200,9 @@ catalog! {
         later("Themes' animations stay still, and animated images stop playing."), "";
     SyncReducedMotion in Motion: later("Sync with computer setting"),
         later("Reduced motion follows whether your desktop turns its animations off."), "", "";
+    Vibration in Motion: later("Vibration"), later("What your device vibrates for as you touch it."),
+        later("Basic is menus you hold for, reactions and swiped messages. More adds sending, switching pages and call buttons. Your device's own touch feedback setting can still turn all of it off."),
+        "haptic haptics buzz touch feedback";
     Animations in Animations: later("Play animations"), later("When GIFs, stickers, emoji and other moving pictures play."), "", "gif autoplay";
     AnimateGifs in Animations: later("Animate GIFs"), "", "", "";
     AnimateStickers in Animations: later("Animate stickers"), "", "", "";

@@ -190,6 +190,7 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         Key::WindowsEffects => linked && cfg!(any(windows, target_os = "android")),
         Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),
+        Key::Vibration => w.touch(),
         Key::BackgroundConnection => keeps_connected(w),
         Key::OpenOnStartup | Key::StartMinimized => platform.autostart.is_some(),
         Key::DiscordLinks => platform.discord_links.is_some(),

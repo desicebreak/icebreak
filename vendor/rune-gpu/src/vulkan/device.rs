@@ -128,6 +128,8 @@ pub struct VulkanDeviceShared {
     pub(crate) encoder_scratch: EncoderScratchPool,
     pub(crate) descriptor_arena: DescriptorArena,
     pub(crate) upload_ring: UploadRing,
+    /// Icebreak: `spare_images.rs`.
+    pub(crate) spare_images: Mutex<super::spare_images::SpareImages>,
     pub(crate) pending_init_textures: Mutex<Vec<Weak<VulkanTextureInner>>>,
     pub(crate) pending_writes: super::sync::PendingWritesSlot,
     pub(crate) sync: VulkanSync,
@@ -180,6 +182,7 @@ impl Drop for VulkanDeviceShared {
             core::mem::forget(Arc::clone(&self.instance));
             return;
         }
+        self.trim_spare_images(true);
         self.upload_ring.destroy_all(&self.raw, &self.allocator);
         self.descriptor_arena.destroy_all(&self.raw);
         self.command_pools.destroy_all(&self.raw);
@@ -384,6 +387,7 @@ impl VulkanDevice {
             encoder_scratch: EncoderScratchPool::default(),
             descriptor_arena: DescriptorArena::new(),
             upload_ring: UploadRing::new(),
+            spare_images: Mutex::default(),
             pending_init_textures: Mutex::new(Vec::new()),
             pending_writes: super::sync::PendingWritesSlot::default(),
             sync,
@@ -447,8 +451,8 @@ impl VulkanDevice {
         VulkanBuffer::new(&self.shared, desc)
     }
 
-    pub fn create_texture(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<VulkanTexture, VulkanError> {
-        super::texture::validate_texture_desc(&self.shared, desc)?;
+    /// A new `VkImage` for a validated `desc`, bound to memory of its own.
+    fn create_image(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<(vk::Image, super::allocator::VulkanAllocation), VulkanError> {
         let vk_format = super::texture_format_to_vk(desc.format);
         let mut vk_view_formats = vec![vk_format];
         let mut has_distinct_alias = false;
@@ -522,6 +526,28 @@ impl VulkanDevice {
             unsafe { self.shared.allocator.free(&self.shared.raw, alloc) };
             return Err(VulkanError::from_vk("vkBindImageMemory", err));
         }
+        Ok((raw, alloc))
+    }
+
+    pub fn create_texture(&self, desc: &TextureDescriptor<Label<'_>, &[TextureFormat]>) -> Result<VulkanTexture, VulkanError> {
+        super::texture::validate_texture_desc(&self.shared, desc)?;
+        // Icebreak: an image let go a moment ago is one not allocated now.
+        let shape = super::spare_images::ImageShape {
+            format: desc.format,
+            extent: desc.size,
+            mip_level_count: desc.mip_level_count,
+            sample_count: desc.sample_count,
+            dimension: desc.dimension,
+            usage: desc.usage,
+            view_formats: Arc::from(desc.view_formats),
+        };
+        let (raw, alloc) = match self.shared.take_spare_image(&shape) {
+            Some(spare) => spare,
+            None => self.create_image(desc)?,
+        };
+        let is_transient = desc.usage.contains(TextureUsages::TRANSIENT_ATTACHMENT);
+        let array_layers = if desc.dimension == TextureDimension::D3 { 1 } else { desc.size.depth_or_array_layers };
+        let mip_levels = desc.mip_level_count;
 
         let init_layout = super::texture::initial_texture_layout(desc.usage);
         let init_state = super::state_for_layout(init_layout);
@@ -541,7 +567,7 @@ impl VulkanDevice {
                 sample_count: desc.sample_count,
                 dimension: desc.dimension,
                 usage: desc.usage,
-                view_formats: Arc::from(desc.view_formats),
+                view_formats: shape.view_formats,
                 view_components: vk::ComponentMapping::default(),
                 subresource_states: Mutex::new(vec![init_state; subresources]),
                 transient_valid_aspects,

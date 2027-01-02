@@ -14,10 +14,7 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_text::i18n::tr;
-use rune::{
-    Autocapitalize, Color, ColorScheme, El, EnterKeyHint, Haptic, ImpactStrength, ScrollSpec, Tx,
-    col, row,
-};
+use rune::{Autocapitalize, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col, row};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
@@ -59,15 +56,6 @@ impl Window {
     /// to share, so the window keeps clear of its bars and the keyboard.
     pub fn touch(&self) -> bool {
         self.mobile.touch
-    }
-
-    /// A long press that opens a menu, and a reaction, are felt, as in
-    /// Discord's phone app. The system's own touch feedback setting decides
-    /// whether they are.
-    pub fn felt(&self, tx: &mut Tx) {
-        if self.touch() {
-            tx.haptic(Haptic::Impact(ImpactStrength::Light));
-        }
     }
 
     /// Whether a finger let go of a row or tile about where holding it
