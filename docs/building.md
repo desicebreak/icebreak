@@ -695,7 +695,7 @@ nix develop path:./nix#android --command bash -c \
   'LK_CUSTOM_WEBRTC=$ICEBREAK_ANDROID_WEBRTC_AARCH64 cargo check --locked --profile fast --target aarch64-linux-android -p icebreak-core'
 ```
 
-`scripts/build-android [--final] [arm64-v8a|x86_64]...` builds an APK for each
+`scripts/build-android [--final | --test | --beside [--final]] [arm64-v8a|x86_64]...` builds an APK for each
 ABI into `dist/android/`, from the same shell, named
 `Icebreak-VERSION-android-arm64.apk` or `…-x86_64.apk`. It is debug-signed
 unless the environment names the release key, and takes its version and
@@ -872,6 +872,24 @@ screen. It taps (the on-screen keyboard's keys for the message) and types with
 `adb shell input`. The extras and the socket do nothing in an APK that isn't
 debuggable, which every other build is, and such a build has no inspect socket
 in it at all.
+
+`scripts/build-android --beside arm64-v8a` makes a test APK for a phone that has
+Icebreak on it: "Icebreak sample", an app of its own (`dev.icebreak.sample`),
+which takes nothing from the installed one. `testing/phone.py` drives it on a
+phone connected by USB, against `testing/fake_discord.ts`: it installs it, signs
+in, taps and swipes, takes screenshots, and measures. `frames` counts the frames
+that came late while a finger scrolled, and `cold` times a start. It touches no
+other app, and takes a screenshot only while the sample is in front. With
+`--final` too the sample is optimized as a release is: measure that one.
+
+```sh
+nix develop path:./nix --command testing/phone.py start -- --channels 80 --authors 20
+nix develop path:./nix --command testing/phone.py frames 'swipe 200 250 200 600 100' 'sleep 1'
+nix develop path:./nix --command testing/phone.py stop --remove
+```
+
+`testing/phone_profile.py` reads a simpleperf recording of it and says what ran
+in the late frames.
 
 `testing/android_install.py`, on the same emulator, takes release APKs: it
 installs `--older`, updates it with `--apk`, checks that the older one and an
