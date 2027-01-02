@@ -572,7 +572,7 @@ msgstr ""
 msgid "Add to Channel List"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr ""
 
@@ -3880,7 +3880,7 @@ msgstr ""
 msgid "Forward To"
 msgstr ""
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr ""
 
@@ -4912,7 +4912,7 @@ msgstr ""
 msgid "Jump to"
 msgstr ""
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr ""
 
@@ -7614,7 +7614,7 @@ msgstr ""
 msgid "Remove from Channel List"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr ""
 
@@ -8932,6 +8932,10 @@ msgstr ""
 
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
+msgstr ""
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
 msgstr ""
 
 #: crates/icebreak-releases/src/build_info.rs
@@ -11312,7 +11316,7 @@ msgstr ""
 msgid "You're up to date."
 msgstr ""
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr ""
 

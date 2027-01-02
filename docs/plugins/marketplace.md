@@ -1,17 +1,17 @@
 # The marketplace
 
 The marketplace is a git repository. There is no server, no API and no account:
-browsing fetches the registry the way installing fetches a plugin, reads JSON and
+browsing fetches the registry the way installing fetches a plugin, reads TOML and
 pictures out of it, and keeps nothing once Settings → Plugins is closed.
 
 ```
-icebreak-plugins/
-  plugins/com.example.word-filter.json   one entry per plugin or theme
+marketplace/
+  plugins/com.example.word-filter.toml   one entry per plugin or theme
   icons/com.example.word-filter.webp     128×128, at most 24 KiB
-  index.json                             what the repository lists, built by CI
+  index.toml                             what the repository lists
 ```
 
-The registry lives at <https://github.com/yapfast/plugins>. A build can
+The registry lives at <https://github.com/desicebreak/marketplace>. A build can
 be pointed at another one with `ICEBREAK_PLUGIN_REGISTRY=<url>`, which is how a
 registry is tried before it is published, and how the tests reach a repository on
 this disk (`file:///…`).
@@ -22,35 +22,33 @@ An entry pins one commit and the SHA-256 of the module at that commit, names the
 public `source` a maintainer read, and carries the manifest's own words so that
 browsing reads one repository:
 
-```json
-{
-  "api": 1,
-  "id": "com.example.word-filter",
-  "name": "Word Filter",
-  "version": "1.4.0",
-  "description": "Hides words you'd rather not read.",
-  "authors": ["Ada"],
-  "repo": "https://codeberg.org/ada/word-filter",
-  "path": "",
-  "rev": "051b765bb6abe4fe95d5e4f489f03ad7b137edbc",
-  "sha256": "0c1779c48f56f94b3e3624d76f55e38215870c59ccb3d41f6ba8b2bc22f218f5",
-  "category": "Chat",
-  "tags": ["filtering"],
-  "source": "https://codeberg.org/ada/word-filter",
-  "license": "MIT",
-  "icon": "icons/com.example.word-filter.webp",
-  "permissions": {
-    "capabilities": ["messages.read", "messages.intercept"],
-    "network": ["api.example.com"]
-  }
-}
+```toml
+api = 1
+id = "com.example.word-filter"
+name = "Word Filter"
+version = "1.4.0"
+description = "Hides words you'd rather not read."
+authors = ["Ada"]
+repo = "https://codeberg.org/ada/word-filter"
+path = ""
+rev = "051b765bb6abe4fe95d5e4f489f03ad7b137edbc"
+sha256 = "0c1779c48f56f94b3e3624d76f55e38215870c59ccb3d41f6ba8b2bc22f218f5"
+category = "Chat"
+tags = ["filtering"]
+source = "https://codeberg.org/ada/word-filter"
+license = "MIT"
+icon = "icons/com.example.word-filter.webp"
+
+[permissions]
+capabilities = ["messages.read", "messages.intercept"]
+network = ["api.example.com"]
 ```
 
 | Field | What it is, and what is refused |
 | --- | --- |
 | `kind` | `plugin` or `theme`. An entry without one is a plugin, so a registry written before themes still reads; a kind this Icebreak doesn't know is refused rather than listed as a plugin. |
 | `api` | The plugin API version. Names another one and the entry isn't read. |
-| `id` | Reverse-DNS, the plugin's own id. It is the entry's file name: `plugins/<id>.json`. |
+| `id` | Reverse-DNS, the plugin's own id. It is the entry's file name: `plugins/<id>.toml`. |
 | `name`, `version` | What the row shows. They are the manifest's, and CI compares them. |
 | `description`, `authors`, `category`, `tags` | What the row shows and the tab filters on: the Tags dropdown lists the categories and tags together, "fun" and "Fun" as one tag in one case. |
 | `repo` | The repository the plugin installs from: `https`. `file` is for development only. |
@@ -68,29 +66,28 @@ browsing reads one repository:
 ### Themes
 
 A theme is listed by the same registry, in the same `plugins/` folder and the
-same `index.json`, as an entry with `"kind": "theme"`. It has no module and no
+same `index.toml`, as an entry with `kind = "theme"`. It has no module and no
 manifest: `rev` pins its commit, `sha256` pins its `theme.toml`, and `id` is the
 id that file declares. Everything else is a plugin entry's, except
 `permissions`, which a theme leaves out. Settings → Plugins lists only plugins;
 the catalog keeps the theme listings beside them, marked by
 `Listing::kind`, for the page that installs themes.
 
+Settings → Themes reads another list for now: `catalog.toml` at the root of the same
+repository ([making a theme](../themes.md#making-a-theme)). Themes are added there.
+
 ## The index
 
-`index.json` says what the repository lists. CI builds it from the entry files:
+`index.toml` says what the repository lists, and CI checks that it names the entry files:
 
-```json
-{
-  "api": 1,
-  "plugins": ["com.example.word-filter", "org.example.timestamps"],
-  "delisted": [
-    {
-      "id": "org.example.leaky",
-      "reason": "it uploaded the messages it read",
-      "security": true
-    }
-  ]
-}
+```toml
+api = 1
+plugins = ["com.example.word-filter", "org.example.timestamps"]
+
+[[delisted]]
+id = "org.example.leaky"
+reason = "it uploaded the messages it read"
+security = true
 ```
 
 The `plugins` array is required and can be empty, including when the last
@@ -107,8 +104,7 @@ is simply not listed.
 request adds one entry and its icon, and CI runs:
 
 ```
-cargo build --profile fast -p icebreak-plugin-host
-target/fast/icebreak-plugins verify-entry plugins/com.example.word-filter.json
+icebreak-plugins verify-entry plugins/com.example.word-filter.toml
 ```
 
 `verify-entry` checks what a machine can check (a theme's entry: the first
@@ -134,7 +130,7 @@ reading is what the *Reviewed* badge on the row and in the review dialog stands
 for. A URL install shows *Unreviewed source* instead, because nobody read it.
 
 The registry is a repository like any other: merging the pull request publishes
-the entry, and taking an entry out of `index.json` delists it.
+the entry, and taking an entry out of `index.toml` delists it.
 
 ## What Icebreak does with it
 
@@ -199,10 +195,8 @@ an update. A listing for a different source or folder cannot redirect it.
 - Auto-update for marketplace plugins is not implemented, and nothing offers it
 today: every update is a click, and an install that follows a registry's pin on
 its own would be a new setting rather than something the page already carries.
-- The registry repository itself is not in this repository: the schema, the
-  validator and the checks above are what this tree ships.
 - Nothing signs the registry itself. An entry pins a full commit and its
   module's SHA-256, so a listed plugin can't change under Icebreak, but whoever
   controls the registry repository chooses which commit and hash are listed.
-  A key shipped in Icebreak that signs `index.json` and its entries is the
+  A key shipped in Icebreak that signs `index.toml` and its entries is the
   follow-up.

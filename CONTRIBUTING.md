@@ -1,8 +1,7 @@
 # Contributing
 
 Bug fixes and features are both welcome. Before a large change, say what you're
-building in an issue or on the
-[Icebreak Discord server](https://yapfast.com/discord-invite). A small fix can go
+building in a draft pull request. A small fix can go
 straight to a pull request.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md) when taking part in the
@@ -68,7 +67,7 @@ how a UI change flows from the window to the application.
 
 On Linux, `nix develop path:./nix` gives you the pinned toolchain and
 libraries; run the Cargo commands below inside that shell. Nix is optional:
-without it, [Without Nix](README.md#without-nix) lists what Linux needs. On
+without it, [Without Nix](docs/building.md#without-nix) lists what Linux needs. On
 Windows, use Cargo directly in PowerShell with the native prerequisites in
 [Building](docs/building.md#windows); Nix is not required.
 Build with the `fast` profile, and format before you check:

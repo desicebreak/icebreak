@@ -571,7 +571,7 @@ msgstr "اضافه کردن برچسب‌ها"
 msgid "Add to Channel List"
 msgstr "به فهرست کانال اضافه کنید"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "به علاقه‌مندی اضافه کن"
 
@@ -3879,7 +3879,7 @@ msgstr "ارسال مجدد"
 msgid "Forward To"
 msgstr "به چه کدام ارسال کنید"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "انتقال شده"
 
@@ -4911,7 +4911,7 @@ msgstr "رفتن به"
 msgid "Jump to"
 msgstr "پرش به"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "به انتهای مکالمه برو"
 
@@ -7613,7 +7613,7 @@ msgstr "حذف دوست"
 msgid "Remove from Channel List"
 msgstr "حذف از لیست کانال"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "حذف از علاقه‌مندی"
 
@@ -8932,6 +8932,10 @@ msgstr "سریع (سیم)"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "اسپویلر"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "حمایت مالی"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11311,7 +11315,7 @@ msgstr "در این سرور تا {} مسدود شده‌اید."
 msgid "You're up to date."
 msgstr "شما به‌روز است."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "شما در پیام‌های قدیمی مشاهده می‌کنید"
 

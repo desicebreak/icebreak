@@ -571,7 +571,7 @@ msgstr "Adicionar tags"
 msgid "Add to Channel List"
 msgstr "Adicionar à lista de canais"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -3879,7 +3879,7 @@ msgstr "Encaminhar"
 msgid "Forward To"
 msgstr "Encaminhar para"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "Encaminhada"
 
@@ -4911,7 +4911,7 @@ msgstr "Ir para mensagem"
 msgid "Jump to"
 msgstr "Ir para"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "Avançar para mensagens recentes"
 
@@ -7613,7 +7613,7 @@ msgstr "Desfazer amizade"
 msgid "Remove from Channel List"
 msgstr "Remover da lista de canais"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "Remover dos favoritos"
 
@@ -8932,6 +8932,10 @@ msgstr "SPOLIERS"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "Spoiler"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "Patrocinar"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11311,7 +11315,7 @@ msgstr "Você foi desativado nesse servidor até {}"
 msgid "You're up to date."
 msgstr "Você está atualizado."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "Você está visualizando mensagens antigas"
 

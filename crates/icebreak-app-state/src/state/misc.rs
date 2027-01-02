@@ -92,7 +92,7 @@ pub enum SignInPhase {
 
 /// Where setting up a keyring on Linux is explained, for
 /// [`SettingsAction::OpenKeyringGuide`].
-pub const KEYRING_GUIDE: &str = "https://yapfast.com/docs/keyring/";
+pub const KEYRING_GUIDE: &str = "https://github.com/desicebreak/icebreak/blob/main/docs/keyring.md";
 
 /// Why Icebreak stopped reconnecting to Discord.
 #[derive(Clone, Debug, PartialEq, Eq)]

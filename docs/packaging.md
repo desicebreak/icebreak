@@ -613,9 +613,15 @@ changes what it serves.
 
 ## The app icon
 
-`assets/icons/app/icon.svg` is Icebreak's icon: the logo in marigold, its dots in
-on-accent ink, so it reads on a light taskbar as well as a dark one. The UI
-keeps drawing `assets/icons/ui/logo.svg`.
+`assets/icons/app/icon.svg` is Icebreak's icon, Breakaway: a speech
+bubble in two pieces on a black tile, the large bright one with the tail pulling
+away from the small grey one left behind. The tile keeps it readable on a light
+taskbar as well as a dark one. A theme chosen for the icon puts its accent on the
+piece ahead and the ink that reads on it behind both (`src/icon.rs`, which finds
+the colours by their hex in the file). The UI draws the two pieces in one colour,
+`assets/icons/ui/logo.svg`. After changing the icon, run each of
+`scripts/make-windows-icon`, `make-macos-icon`, `make-ios-icon` and
+`make-android-icon`.
 
 On Linux the window's app ID is `io.github.desicebreak.Icebreak` (`src/icon.rs`).
 Wayland desktops show a window's icon only through the desktop entry of that

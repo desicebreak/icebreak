@@ -573,7 +573,7 @@ msgstr "Добавить теги"
 msgid "Add to Channel List"
 msgstr "Добавить в список каналов"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "Добавить в избранное"
 
@@ -3883,7 +3883,7 @@ msgstr "Переслать"
 msgid "Forward To"
 msgstr "Переслать"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "Переслано"
 
@@ -4915,7 +4915,7 @@ msgstr "Перейти"
 msgid "Jump to"
 msgstr "Перейти к"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "Перейти к последним сообщениям"
 
@@ -7618,7 +7618,7 @@ msgstr "Удалить из друзей"
 msgid "Remove from Channel List"
 msgstr "Удалить из списка каналов"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "Удалить из избранного"
 
@@ -8937,6 +8937,10 @@ msgstr "СПОЙЛЕР"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "Спойлер"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "Поддержать"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11317,7 +11321,7 @@ msgstr "Вы отключены в этом сервере до {}"
 msgid "You're up to date."
 msgstr "У вас последняя версия."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "Вы просматриваете старые сообщения"
 

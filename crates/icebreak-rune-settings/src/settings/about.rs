@@ -16,9 +16,9 @@ use icebreak_rune_kit::{
 };
 
 /// About's links.
-const WEBSITE: &str = "https://yapfast.com";
+const WEBSITE: &str = "https://desu.re";
 const GITHUB: &str = "https://github.com/desicebreak/icebreak";
-const DISCORD: &str = "https://yapfast.com/discord-invite";
+const SPONSOR: &str = "https://github.com/sponsors/blockgameentity";
 
 /// The tallest the release's notes stand before they scroll.
 const NOTES_MOST: f32 = 220.0;
@@ -181,7 +181,7 @@ pub(super) fn about_page(w: &Window) -> El {
         .flex_wrap()
         .child(link("website", tr("Website"), WEBSITE))
         .child(link("github", "GitHub", GITHUB))
-        .child(link("discord", "Discord", DISCORD));
+        .child(link("sponsor", tr("Sponsor"), SPONSOR));
     let icons = form::note(
         w,
         tr(

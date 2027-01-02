@@ -32,9 +32,10 @@ mod listing;
 pub use listing::*;
 
 /// Where the marketplace's catalog is read from: `catalog.toml` in the
-/// project's yapfast/themes repository, which a theme's author asks to be
-/// listed in with a pull request (its README says how).
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/yapfast/themes/main/catalog.toml";
+/// marketplace repository (<https://github.com/desicebreak/marketplace>), which a theme's author asks to be
+/// listed in with a pull request (its CONTRIBUTING.md says how).
+pub const CATALOG_URL: &str =
+    "https://raw.githubusercontent.com/desicebreak/marketplace/main/catalog.toml";
 
 /// The catalog version this Icebreak reads. A later one is refused whole, as
 /// its entries may mean something this build doesn't know.

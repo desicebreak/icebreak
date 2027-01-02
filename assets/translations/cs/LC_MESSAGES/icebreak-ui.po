@@ -573,7 +573,7 @@ msgstr "Přidat štítky"
 msgid "Add to Channel List"
 msgstr "Přidat na seznam kanálů"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "Přidat do oblíbených"
 
@@ -3883,7 +3883,7 @@ msgstr "Přeposlat"
 msgid "Forward To"
 msgstr "Přeposlat uživateli"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "Přeposláno"
 
@@ -4915,7 +4915,7 @@ msgstr "Skočit"
 msgid "Jump to"
 msgstr "Přejít na"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "Skočit do současnosti"
 
@@ -7618,7 +7618,7 @@ msgstr "Odebrat přítele"
 msgid "Remove from Channel List"
 msgstr "Odebrat ze seznamu kanálů"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "Odebrat z oblíbených"
 
@@ -8937,6 +8937,10 @@ msgstr "SPOILER"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "Spoiler"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "Sponzorovat"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11317,7 +11321,7 @@ msgstr "Jsou jste zablokováni v tomto serveru do {}"
 msgid "You're up to date."
 msgstr "Jejste aktualizovaní."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "Prohlížíš si starší zprávy"
 

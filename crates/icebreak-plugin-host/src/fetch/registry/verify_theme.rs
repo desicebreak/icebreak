@@ -1,6 +1,6 @@
 use super::*;
 
-/// A theme's half: the hash of its `theme.json` at the pinned commit, and the
+/// A theme's half: the hash of its `theme.toml` at the pinned commit, and the
 /// id it declares. What a theme may contain is the themes code's to check, as
 /// an install of it does; a listing promises the file review read.
 pub(super) fn verify_theme(entry: &Entry, snapshot: &Snapshot) -> anyhow::Result<String> {

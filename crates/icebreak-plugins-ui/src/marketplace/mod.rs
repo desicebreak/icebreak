@@ -5,10 +5,10 @@
 //! (`docs/plugins/marketplace.md`):
 //!
 //! ```text
-//! icebreak-plugins/
-//!   plugins/com.example.word-filter.json   an entry, one per plugin
+//! marketplace/
+//!   plugins/com.example.word-filter.toml   an entry, one per plugin
 //!   icons/com.example.word-filter.webp     128×128, at most 24 KiB
-//!   index.json                             what the repository lists
+//!   index.toml                             what the repository lists
 //! ```
 //!
 //! Browsing fetches that repository through the same machinery a URL install
@@ -67,7 +67,7 @@ pub use entry::*;
 pub const ICON_SCHEME: &str = "plugin-icon://";
 
 /// The Icebreak organization's registry.
-pub const REGISTRY: &str = "https://github.com/yapfast/plugins";
+pub const REGISTRY: &str = "https://github.com/desicebreak/marketplace";
 
 /// The variable that points browsing at another registry, which is how a
 /// registry is tried before it is published and how the tests reach a
@@ -95,7 +95,7 @@ pub fn icon_id(url: &str) -> Option<&str> {
     url.strip_prefix(ICON_SCHEME).filter(|id| !id.is_empty())
 }
 
-/// One plugin's entry, as `plugins/<id>.json` holds it.
+/// One plugin's entry, as `plugins/<id>.toml` holds it.
 ///
 /// The fields the listing draws are the ones the plugin's own manifest
 /// declares, copied here by the registry's CI so that browsing reads one
@@ -117,7 +117,7 @@ pub struct Entry {
     /// The commit the entry pins: a full git object name.
     pub rev: String,
     /// The SHA-256 of the module at that commit, checked again at install; a
-    /// theme's is of its `theme.json`.
+    /// theme's is of its `theme.toml`.
     pub sha256: String,
     pub category: String,
     pub tags: Vec<String>,

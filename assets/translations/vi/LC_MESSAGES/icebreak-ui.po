@@ -569,7 +569,7 @@ msgstr "Thêm tag"
 msgid "Add to Channel List"
 msgstr "Thêm vào Danh sách kênh"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Add to Favorites"
 msgstr "Thêm vào Ưa thích"
 
@@ -3875,7 +3875,7 @@ msgstr "Chuyển tiếp"
 msgid "Forward To"
 msgstr "Chuyển tiếp tới"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_forward.rs
 msgid "Forwarded"
 msgstr "Đã chuyển tiếp"
 
@@ -4907,7 +4907,7 @@ msgstr "Chuyển"
 msgid "Jump to"
 msgstr "Chuyển đến"
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "Jump to present"
 msgstr "Chuyển đến hiện tại"
 
@@ -7608,7 +7608,7 @@ msgstr "Xóa Bạn"
 msgid "Remove from Channel List"
 msgstr "Gỡ khỏi Danh sách kênh"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/gif_star.rs
 msgid "Remove from Favorites"
 msgstr "Xóa khỏi Ưa thích"
 
@@ -8927,6 +8927,10 @@ msgstr "BÓNG GIÁN"
 #: crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/interactions.rs
 msgid "Spoiler"
 msgstr "Spoiler"
+
+#: crates/icebreak-rune-settings/src/settings/about.rs
+msgid "Sponsor"
+msgstr "Tài trợ"
 
 #: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
@@ -11305,7 +11309,7 @@ msgstr "Bạn bị tạm ngưng trong server này đến {}."
 msgid "You're up to date."
 msgstr "Bạn đã cập nhật đến phiên bản mới nhất."
 
-#: crates/icebreak-rune-timeline/src/conversation.rs
+#: crates/icebreak-rune-timeline/src/present_pill.rs
 msgid "You're viewing older messages"
 msgstr "Bạn Đang Xem Các Tin Nhắn Cũ"
 
