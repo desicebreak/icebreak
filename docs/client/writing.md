@@ -216,7 +216,12 @@ the results. Back returns to the categories. Picking a GIF or an available stick
 sends it and closes the picker. Shift-click inserts a GIF link into the
 draft. Stickers are grouped by collection in
 96 px tiles with the same rail and hover controls as emoji. GIF preview
-loads run eight at a time, four on a phone. Scrolling past a tile or closing the picker cancels
+loads run eight at a time, four on a phone: the tiles on screen now first,
+a tall one that starts above it too, then the nearest, with the order taken
+anew at each scroll. The favorites decoded at a start to be held take the
+turns no tile waits for, three at a time. A video's
+frame times are read from its packets, so that only its first picture is
+decoded before it shows. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
 

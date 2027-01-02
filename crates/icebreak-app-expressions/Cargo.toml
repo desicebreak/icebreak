@@ -25,6 +25,5 @@ icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-state = { path = "../icebreak-app-state" }
-tokio.workspace = true
 tracing.workspace = true
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }

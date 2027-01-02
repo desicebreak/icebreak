@@ -84,14 +84,18 @@ pub(super) fn near(w: &mut Window) -> Option<(Wanted, bool)> {
             (gif.src.as_str(), size)
         }));
     } else {
-        let bands = &plan.masonry.bands;
-        for band in rows::around(&w.picker.rows, bands.len()) {
-            wanted.extend(bands[band].iter().map(|&index| {
-                let item = &plan.items[index];
-                (item.src.as_str(), masonry::pixels(item.size, side))
-            }));
-        }
-        near_end = w.picker.rows.end + END_BANDS >= bands.len();
+        let (bands, shown) = (&plan.masonry.bands, &w.picker.rows);
+        // A tall one in view may start in a band well above it.
+        let on_screen = (!shown.is_empty()).then(|| {
+            let (from, to) = (shown.start as f32 * BAND, shown.end as f32 * BAND);
+            plan.masonry.between(from, to)
+        });
+        let around = rows::around(shown, bands.len()).flat_map(|band| bands[band].iter().copied());
+        wanted.extend(on_screen.into_iter().flatten().chain(around).map(|index| {
+            let item = &plan.items[index];
+            (item.src.as_str(), masonry::pixels(item.size, side))
+        }));
+        near_end = shown.end + END_BANDS >= bands.len();
     }
     let mut seen = std::collections::HashSet::new();
     let wanted = wanted

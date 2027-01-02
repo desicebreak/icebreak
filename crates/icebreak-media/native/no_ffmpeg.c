@@ -52,6 +52,12 @@ int icebreak_video_next(struct icebreak_video *video, int64_t *time_ms, int pict
   return -1;
 }
 
+int icebreak_video_next_time(struct icebreak_video *video, int64_t *time_ms) {
+  (void)video;
+  (void)time_ms;
+  return -1;
+}
+
 int icebreak_video_picture(struct icebreak_video *video, unsigned char *rgba, int width,
                           int height) {
   (void)video;

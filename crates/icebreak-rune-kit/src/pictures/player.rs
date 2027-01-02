@@ -50,6 +50,8 @@ struct Player {
     in_view: Option<bool>,
     /// Its list told of it, or it was built, since the clock last ticked.
     told: bool,
+    /// Its list has scrolled past it: nothing more is decoded.
+    passed: bool,
     /// The tick it was last drawn at, or told of.
     seen: Option<f64>,
 }
@@ -95,6 +97,7 @@ impl Player {
             rests: false,
             in_view: listed.then_some(false),
             told: true,
+            passed: false,
             seen: None,
         })
     }
@@ -152,6 +155,10 @@ impl Player {
     /// frame it was for, starts at `began`.
     fn advance(&mut self, now: f64, began: f64) -> Option<f64> {
         if self.finished || self.rests {
+            return None;
+        }
+        if self.passed {
+            self.want(0, NEAR);
             return None;
         }
         if !self.in_view.unwrap_or_else(|| self.drawn()) {
@@ -334,7 +341,9 @@ pub fn tick(now: f64, tx: &mut Tx) -> bool {
             if !playing::moves(id) {
                 return false;
             }
-            if std::mem::take(&mut player.told) || (!listed && player.drawn()) {
+            let told = std::mem::take(&mut player.told);
+            player.passed = listed && !told;
+            if told || (!listed && player.drawn()) {
                 player.seen = Some(now);
                 // An element kept whole came back without being built again.
                 if !listed && std::mem::take(&mut player.rests) {

@@ -37,6 +37,8 @@ type Fill = Box<dyn FnOnce() + Send>;
 #[derive(Default)]
 struct State {
     first: Option<Fill>,
+    /// It's in view without even that one.
+    bare: bool,
     /// A thread is at it.
     filling: bool,
     /// Where the decoding is; away while a thread decodes one.
@@ -108,10 +110,12 @@ impl Reel {
         self.rest();
     }
 
-    /// Asks for the first frame, which shows in `within`.
+    /// Asks for the first frame, which shows in `within`; at once goes before
+    /// every other picture's.
     pub fn queue_first(self: &Arc<Self>, within: Duration) {
         let mut state = lock(&self.state);
         if state.first.is_some() {
+            state.bare = within.is_zero();
             let by = Instant::now() + within;
             state.runs_out = Some(state.runs_out.map_or(by, |at| at.min(by)));
             self.ask(state);
@@ -238,8 +242,11 @@ impl Reel {
         more
     }
 
-    fn runs_out(&self) -> Option<Instant> {
-        lock(&self.state).runs_out
+    /// What it waits behind: a first frame in view comes before any that
+    /// follows one, then the one that runs out first.
+    fn place(&self) -> (bool, Option<Instant>) {
+        let state = lock(&self.state);
+        (!(state.bare && state.first.is_some()), state.runs_out)
     }
 }
 
@@ -297,13 +304,16 @@ impl Queue {
 fn work() {
     let mut queue = lock(&QUEUE);
     loop {
-        if let Some(spent) = queue.spent.pop() {
+        let next = soonest(&queue.waiting);
+        let bare = next.is_some_and(|(_, bare)| bare);
+        if !bare && let Some(spent) = queue.spent.pop() {
             drop(queue);
             drop(spent);
             queue = lock(&QUEUE);
             continue;
         }
-        if let Some(reel) = soonest(&mut queue.waiting) {
+        if let Some((at, _)) = next {
+            let reel = queue.waiting.swap_remove(at);
             drop(queue);
             let more = reel.decode();
             queue = lock(&QUEUE);
@@ -329,11 +339,11 @@ fn work() {
     }
 }
 
-/// Takes the one whose frames run out first.
-fn soonest(waiting: &mut Vec<Arc<Reel>>) -> Option<Arc<Reel>> {
-    let soonest = waiting.iter().enumerate();
-    let (at, _) = soonest.min_by_key(|(_, reel)| reel.runs_out())?;
-    Some(waiting.swap_remove(at))
+/// Where the one to do next waits, and whether it's in view without a frame.
+fn soonest(waiting: &[Arc<Reel>]) -> Option<(usize, bool)> {
+    let places = waiting.iter().map(|reel| reel.place());
+    let (at, (follows, _)) = places.enumerate().min_by_key(|(_, place)| *place)?;
+    Some((at, !follows))
 }
 
 #[cfg(test)]
@@ -378,6 +388,31 @@ mod tests {
         for (at, rgba) in came {
             assert_eq!(rgba[0], at as u8 * 20);
         }
+    }
+
+    #[test]
+    fn a_first_frame_in_view_goes_before_those_that_follow_one() {
+        let reels = [0, 1, 2].map(|_| {
+            let (source, delays) = source(4);
+            Reel::new(source, &delays)
+        });
+        let past = Instant::now().checked_sub(Duration::from_secs(1));
+        // One plays late, one is near with no frame, one in view with none.
+        for (reel, bare) in reels.iter().zip([None, Some(false), Some(true)]) {
+            let mut state = lock(&reel.state);
+            state.want = 3;
+            state.bare = bare == Some(true);
+            state.first = bare.map(|_| Box::new(|| ()) as Fill);
+            state.runs_out = if bare.is_none() {
+                past
+            } else {
+                Some(Instant::now())
+            };
+        }
+        assert_eq!(soonest(&reels), Some((2, true)));
+        reels[2].fill_first();
+        lock(&reels[2].state).runs_out = Some(Instant::now());
+        assert_eq!(soonest(&reels), Some((0, false)));
     }
 
     #[test]

@@ -4543,7 +4543,6 @@ dependencies = [
  "icebreak-plugin-api",
  "icebreak-protocol",
  "icebreak-text",
- "tokio",
  "tracing",
 ]
 

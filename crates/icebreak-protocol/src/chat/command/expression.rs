@@ -48,6 +48,8 @@ pub enum ExpressionCommand {
         width: u32,
         height: u32,
         favorite: bool,
+        /// The higher this is the sooner it goes, also while it waits.
+        urgency: std::sync::Arc<std::sync::atomic::AtomicU64>,
         cancelled: tokio::sync::watch::Receiver<bool>,
     },
     /// Discord's default sticker packs, as its own client offers them;

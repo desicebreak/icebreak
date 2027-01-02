@@ -1,7 +1,7 @@
 //! The GIF picker, as Discord's client has it beside the emoji: a home of
 //! (the behaviour is in the expressions area; this file holds the types)
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::atomic::AtomicU64};
 
 use super::*;
 use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
@@ -31,6 +31,9 @@ pub enum GifPicture {
 pub struct AskedPicture {
     pub picture: GifPicture,
     pub size: (u32, u32),
+    /// The higher the sooner it's loaded: what's on screen now before what a
+    /// scroll has left or may bring.
+    pub urgency: Arc<AtomicU64>,
     pub cancel: tokio::sync::watch::Sender<bool>,
 }
 
@@ -40,8 +43,29 @@ impl AskedPicture {
         Self {
             picture: GifPicture::Shown(picture),
             size,
+            urgency: Arc::default(),
             cancel: tokio::sync::watch::channel(false).0,
         }
+    }
+
+    /// One to load, as soon as `urgency` has it, once it's [asked](Self::ask)
+    /// for.
+    pub fn loading(urgency: u64) -> Self {
+        Self {
+            picture: GifPicture::Loading,
+            size: (0, 0),
+            urgency: Arc::new(AtomicU64::new(urgency)),
+            cancel: tokio::sync::watch::channel(false).0,
+        }
+    }
+
+    /// It's loaded at `size`, and no longer at what it was before: what tells
+    /// the one that loads it once nobody waits for it.
+    pub fn ask(&mut self, size: (u32, u32)) -> tokio::sync::watch::Receiver<bool> {
+        let (cancel, cancelled) = tokio::sync::watch::channel(false);
+        self.size = size;
+        std::mem::replace(&mut self.cancel, cancel).send_replace(true);
+        cancelled
     }
 
     /// The picture, once it came.
@@ -97,6 +121,8 @@ pub struct GifPicker {
     /// The pictures of the GIFs in sight and near it, and on a desktop those
     /// of every favourite and of the home, whether or not the picker is open.
     pub pictures: HashMap<String, AskedPicture>,
+    /// How often the list has said what's near it.
+    pub shown: u64,
     /// The favourites were asked for, and those shown are Discord's rather
     /// than those kept on disk.
     pub favorites_asked: bool,

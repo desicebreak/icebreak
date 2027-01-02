@@ -12,13 +12,16 @@ use std::{
 use anyhow::{Context, Result, bail};
 
 pub use crate::decoders::fit;
+mod animation;
+pub use animation::decode_animation;
+pub(crate) use animation::decode_kept_animation;
 #[cfg(target_os = "linux")]
 mod packets;
 #[cfg(target_os = "linux")]
 pub(crate) use packets::Decodable;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod phone;
-use icebreak_model::chat::{AnimationReader, Frames, Picture, Pixels};
+use icebreak_model::chat::{AnimationReader, Frames};
 
 #[repr(C)]
 struct Raw {
@@ -48,6 +51,7 @@ unsafe extern "C" {
         info: *mut Info,
     ) -> *mut Raw;
     fn icebreak_video_next(video: *mut Raw, time_ms: *mut i64, pictures: c_int) -> c_int;
+    fn icebreak_video_next_time(video: *mut Raw, time_ms: *mut i64) -> c_int;
     fn icebreak_video_picture(
         video: *mut Raw,
         rgba: *mut c_uchar,
@@ -73,11 +77,6 @@ const SOUND_ONLY: c_int = 2;
 /// video.c's `MAY_PACKET`: the caller can decode pictures' packets itself.
 #[cfg(target_os = "linux")]
 const MAY_PACKET: c_int = 4;
-
-/// How much of a video becomes an animation; the rest is left out.
-const ANIMATION_MS: u64 = 60_000;
-/// The most pictures such an animation keeps: a minute at 60 a second.
-const ANIMATION_FRAMES: usize = 3600;
 
 /// Whether the bytes start as a video file does: an MP4 or MOV's `ftyp`
 /// box, or WebM's EBML header.
@@ -299,6 +298,19 @@ impl<'a> Video<'a> {
         }
     }
 
+    /// Reads on to the next picture's packet: when it shows, in the order the
+    /// file has them, without decoding it. None at the file's end; fails when
+    /// the file doesn't say.
+    fn next_time(&mut self) -> Result<Option<u64>> {
+        let mut time_ms = -1;
+        // SAFETY: as in `next`.
+        match unsafe { icebreak_video_next_time(self.raw, &mut time_ms) } {
+            1 => Ok(Some(u64::try_from(time_ms)?)),
+            0 => Ok(None),
+            _ => bail!("the file doesn't say when the video's pictures show"),
+        }
+    }
+
     /// Writes the picture [`Self::decode`] gave last into `rgba` at `width` by
     /// `height`.
     pub fn picture(&mut self, rgba: &mut [u8], width: u32, height: u32) -> Result<()> {
@@ -380,81 +392,6 @@ impl Drop for Video<'_> {
             unsafe { icebreak_video_free(self.raw) };
         }
     }
-}
-
-/// A video as an animation that fits `width` by `height`, as a GIF is:
-/// silent, looping, at most a minute of it. Each picture shows until the
-/// next one's time, and the last until the video's end, as a GIF's often
-/// lingers; any without a time, and a last the file gives no end, as long as
-/// the one before. A video that fails partway shows what came before.
-pub fn decode_animation(data: &[u8], width: u32, height: u32) -> Option<Picture> {
-    decode_kept_animation(data, width, height, None)
-}
-
-/// [`decode_animation`], reading the frames from `kept` when it's `data`'s
-/// file, rather than from a copy of `data`.
-pub(crate) fn decode_kept_animation(
-    data: &[u8],
-    width: u32,
-    height: u32,
-    kept: Option<&std::path::Path>,
-) -> Option<Picture> {
-    let mut video = Video::open(std::io::Cursor::new(data), false)?;
-    let (width, height) = fit(video.width, video.height, width, height);
-    let mut first = None;
-    let mut delays = Vec::new();
-    let (mut start, mut delay) = (None::<u64>, 100);
-    let mut ended = false;
-    loop {
-        let time = match video.decode() {
-            Ok(Next::Picture(time)) => time,
-            Ok(Next::Sound(_) | Next::Packet) => continue,
-            Ok(Next::End) => {
-                ended = true;
-                break;
-            }
-            Err(error) => {
-                tracing::debug!(%error, "could not decode a video's picture");
-                break;
-            }
-        };
-        if first.is_none() {
-            let mut rgba = vec![0; width as usize * height as usize * 4];
-            video.picture(&mut rgba, width, height).ok()?;
-            first = Some(rgba);
-        }
-        let shows = match start {
-            None => time.unwrap_or(0),
-            Some(before) => {
-                let time = time.unwrap_or(before + u64::from(delay));
-                if time > before {
-                    delay = (time - before).min(10_000) as u32;
-                }
-                delays.push(delay);
-                time.max(before)
-            }
-        };
-        start = Some(shows);
-        // Pictures whose times don't move on would otherwise run to the end
-        // of the file.
-        if shows >= ANIMATION_MS || delays.len() >= ANIMATION_FRAMES {
-            break;
-        }
-    }
-    let last = start?;
-    delays.push(match video.duration_ms {
-        Some(end) if ended && end > last => (end - last).min(10_000) as u32,
-        _ => delay,
-    });
-    let rgba = first?;
-    let animation =
-        (delays.len() > 1).then(|| crate::decoders::video_animation(data, kept, delays));
-    Some(Picture {
-        width,
-        height,
-        rgba: Pixels::new(width, height, rgba),
-        animation,
-    })
 }
 
 /// A video animation's pictures from the first, at `width` by `height`, each

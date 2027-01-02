@@ -303,7 +303,9 @@ Frames are decoded on threads of their own (`pictures/reel.rs`), for two
 thirds of the processor's, sixteen at most, which end when idle: 120 ms of
 frames ahead of each that plays, three to eight, the picture that
 runs out first going first. One that isn't decoded in time holds up that
-picture alone, and wakes the window once it's there.
+picture alone, and wakes the window once it's there. Before any of that go
+the first frames of what's in view with none; once a list has scrolled past
+a picture, no more of it is decoded.
 
 A picker's list says which of its pictures are in view or near
 (`pictures::play`, `image_in_list`); elsewhere a picture plays while an

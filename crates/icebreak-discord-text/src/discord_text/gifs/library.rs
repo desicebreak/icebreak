@@ -5,7 +5,6 @@ use super::{ahead::is_own_thumbnail, *};
 use futures_util::StreamExt;
 use icebreak_discord_api::{
     cache::{self, KeptGif},
-    media_policy,
     service::{Asked, SIGNED_AT_ONCE},
 };
 use icebreak_model::chat::GIF_TILE;
@@ -15,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-/// Favourites decoded at once, beside what a tile asks for.
+/// Favourites decoded at once, of the turns no tile asks for.
 const DECODES: usize = 3;
 /// How long to wait once a host has had enough, and how often.
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
@@ -232,7 +231,12 @@ impl Library {
             return true;
         }
         let address = url.to_owned();
+        // After every tile that waits for its own.
+        let Some(turn) = PICTURE_TURNS.take(&Arc::default()).await else {
+            return true;
+        };
         let picture = tokio::task::spawn_blocking(move || {
+            let _turn = turn;
             let file = cache::kept_gif(&address)?;
             let picture = decode_held(&file, GIF_TILE.0, GIF_TILE.1);
             if picture.is_none() {

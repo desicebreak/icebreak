@@ -11,6 +11,7 @@ use crate::prelude::*;
 use crate::*;
 use icebreak_model::chat::{FavoriteGif, GIF_CARD, GIF_TILE, Gif, GifCategory, HOLDS_EXPRESSIONS};
 use icebreak_protocol::chat::SendOptions;
+use std::{collections::hash_map::Entry, sync::atomic::Ordering};
 
 #[doc(hidden)]
 pub trait GifsActions {
@@ -230,33 +231,26 @@ impl GifsActions for Application {
             .map(|favorite| favorite.src.as_str())
             .collect();
         let mut effects = vec![];
-        for (url, width, height) in shown {
+        picker.shown += 1;
+        // The nearest come first in the list, and each list before the last.
+        let urgencies = (0..(picker.shown + 1) << 16).rev();
+        for ((url, width, height), urgency) in shown.into_iter().zip(urgencies) {
             if url.is_empty() {
                 continue;
             }
-            let asked = picker.pictures.get_mut(&url);
-            if asked
-                .as_ref()
-                .is_some_and(|asked| !asked.outgrown(width, height))
-            {
-                continue;
-            }
-            let (cancel, cancelled) = tokio::sync::watch::channel(false);
-            match asked {
-                Some(asked) => {
-                    asked.size = (width, height);
-                    asked.cancel.send_replace(true);
-                    asked.cancel = cancel;
+            let asked = match picker.pictures.entry(url.clone()) {
+                Entry::Occupied(asked) => {
+                    let asked = asked.into_mut();
+                    asked.urgency.store(urgency, Ordering::Relaxed);
+                    if !asked.outgrown(width, height) {
+                        continue;
+                    }
+                    asked
                 }
-                None => {
-                    let asked = AskedPicture {
-                        picture: GifPicture::Loading,
-                        size: (width, height),
-                        cancel,
-                    };
-                    picker.pictures.insert(url.clone(), asked);
-                }
-            }
+                Entry::Vacant(new) => new.insert(AskedPicture::loading(urgency)),
+            };
+            let cancelled = asked.ask((width, height));
+            let urgency = asked.urgency.clone();
             let favorite = favorites.contains(url.as_str());
             effects.push(Effect::Backend(Command::Expressions(
                 ExpressionCommand::GifPicture {
@@ -264,6 +258,7 @@ impl GifsActions for Application {
                     width,
                     height,
                     favorite,
+                    urgency,
                     cancelled,
                 },
             )));
